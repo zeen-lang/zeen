@@ -460,19 +460,19 @@ impl ObjectLinker {
     fn resolve_mingw(target: &Target) -> Result<Toolchain, String> {
         let prefixed = format!("{}-w64-mingw32-gcc", target.arch);
         if probe(&prefixed) {
-            return Ok(Toolchain::command(&prefixed, &[]));
+            return Ok(Toolchain::command(&prefixed, &["-lws2_32"]));
         }
 
         if Self::is_native(target) {
             for candidate in ["gcc", "cc"] {
                 if probe(candidate) {
-                    return Ok(Toolchain::command(candidate, &[]));
+                    return Ok(Toolchain::command(candidate, &["-lws2_32"]));
                 }
             }
         }
 
         if probe("clang") {
-            return Ok(Toolchain::clang("clang", &target.triple, &[]));
+            return Ok(Toolchain::clang("clang", &target.triple, &["-lws2_32"]));
         }
 
         let tried = [prefixed, "clang".to_owned()];
