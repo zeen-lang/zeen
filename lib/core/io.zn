@@ -10,6 +10,10 @@ pub interface StrWriter {
   pub fn write_str_single(*self, value: char) void;
 }
 
+pub interface ToBytes {
+  pub fn to_bytes(*const self) []const u8;
+}
+
 /// Compiler provided stdout writer function.
 extern fn __zeen_stdout_write(ptr: [*]const char, len: usize) void;
 
