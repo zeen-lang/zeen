@@ -924,10 +924,6 @@ implement FromIterator : String {
 
 // ===| Helper Functions |===
 
-pub fn to_string[T: Display](value: T) String {
-  return @format("{}", value);
-}
-
 fn next_capacity(size: usize) usize {
   let capacity: usize = 8;
 

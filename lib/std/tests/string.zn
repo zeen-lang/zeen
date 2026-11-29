@@ -66,9 +66,3 @@ pub fn string_exposes_its_bytes() {
   assert_eq(owned.len(), @as(usize, 4));
   assert_eq(owned.get(3).unwrap(), @as(u8, 110));
 }
-
-/// @test
-pub fn to_string_formats_display_values() {
-  assert_eq(to_string(42), String.from("42"));
-  assert_eq(to_string("hi"), String.from("hi"));
-}
