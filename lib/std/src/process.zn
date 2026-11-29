@@ -64,15 +64,15 @@ pub struct Process {
   /// * IoErrorKind.Uncategorized
   pub fn cwd() Result[String, IoError] {
     @os[windows] {
-      let buf = Allocator.alloc(4096);
-      let n = GetCurrentDirectoryA(4096, @as([*]char, buf));
+      const buf = Allocator.alloc(4096);
+      const n = GetCurrentDirectoryA(4096, @as([*]char, buf));
 
       if (n == 0) {
         Allocator.dealloc(buf);
         return Result.Err(IoError.last_os_error());
       };
 
-      let out = String.from_cstr(@as([*]const char, buf));
+      const out = String.from_cstr(@as([*]const char, buf));
       Allocator.dealloc(buf);
       return Result.Ok(out);
     } else {
@@ -253,7 +253,7 @@ implement Child {
         return Option.None;
       };
 
-      let handle = self.win_in;
+      const handle = self.win_in;
       self.win_in = nullptr;
 
       return Option.Some(PipeWriter { .fd = -1, .handle = handle });
@@ -276,7 +276,7 @@ implement Child {
         return Option.None;
       };
 
-      let handle = self.win_out;
+      const handle = self.win_out;
       self.win_out = nullptr;
 
       return Option.Some(PipeReader { .fd = -1, .handle = handle });
@@ -299,7 +299,7 @@ implement Child {
         return Option.None;
       };
 
-      let handle = self.win_err;
+      const handle = self.win_err;
       self.win_err = nullptr;
 
       return Option.Some(PipeReader { .fd = -1, .handle = handle });
@@ -319,7 +319,7 @@ implement Child {
   pub fn wait(*self) Result[ExitStatus, IoError] {
     @os[windows] {
       let code: WinDWORD = 0;
-      let r = WaitForSingleObject(self.handle, INFINITE);
+      const r = WaitForSingleObject(self.handle, INFINITE);
 
       if (r == WAIT_FAILED) {
         return Result.Err(IoError.last_os_error());
@@ -355,14 +355,14 @@ implement Child {
   pub fn try_wait(*self) Result[Option[ExitStatus], IoError] {
     @os[windows] {
       let code: WinDWORD = 0;
-      let r = WaitForSingleObject(self.handle, 0);
+      const r = WaitForSingleObject(self.handle, 0);
 
       if (r == WAIT_FAILED) {
         return Result.Err(IoError.last_os_error());
       };
 
       if (r == WAIT_TIMEOUT) {
-        let idle: Option[ExitStatus] = Option.None;
+        const idle: Option[ExitStatus] = Option.None;
 
         return Result.Ok(idle);
       };
@@ -583,19 +583,19 @@ implement Command {
     let child = spawned.unwrap();
 
     @os[windows] {
-      let out_handle = child.win_out;
-      let err_handle = child.win_err;
+      const out_handle = child.win_out;
+      const err_handle = child.win_err;
 
-      let out_thread = Thread.spawn(|| -> Result[String, IoError] {
+      const out_thread = Thread.spawn(|| -> Result[String, IoError] {
         return drain_handle_to_string(out_handle);
       });
 
-      let err_thread = Thread.spawn(|| -> Result[String, IoError] {
+      const err_thread = Thread.spawn(|| -> Result[String, IoError] {
         return drain_handle_to_string(err_handle);
       });
 
-      let out_text = out_thread.join();
-      let err_text = err_thread.join();
+      const out_text = out_thread.join();
+      const err_text = err_thread.join();
 
       if (out_text.is_err()) {
         return Result.Err(out_text.unwrap_err());
@@ -605,7 +605,7 @@ implement Command {
         return Result.Err(err_text.unwrap_err());
       };
 
-      let waited = child.wait();
+      const waited = child.wait();
 
       if (waited.is_err()) {
         return Result.Err(waited.unwrap_err());
@@ -680,7 +680,7 @@ fn is_env_removed(cmd: *const Command, key: []const char) bool {
   let i: usize = 0;
 
   while (i < (*cmd).envs.len()) {
-    let spec = (*cmd).envs.get_ptr(i).unwrap();
+    const spec = (*cmd).envs.get_ptr(i).unwrap();
 
     if ((*spec).remove && streq((*spec).key.slice(..), key)) {
       return true;
@@ -696,7 +696,7 @@ fn is_env_overridden(cmd: *const Command, key: []const char) bool {
   let i: usize = 0;
 
   while (i < (*cmd).envs.len()) {
-    let spec = (*cmd).envs.get_ptr(i).unwrap();
+    const spec = (*cmd).envs.get_ptr(i).unwrap();
 
     if (!(*spec).remove && streq((*spec).key.slice(..), key)) {
       return true;
@@ -712,7 +712,7 @@ fn removed_after(cmd: *const Command, from: usize, key: []const char) bool {
   let i = from + 1;
 
   while (i < (*cmd).envs.len()) {
-    let spec = (*cmd).envs.get_ptr(i).unwrap();
+    const spec = (*cmd).envs.get_ptr(i).unwrap();
 
     if ((*spec).remove && streq((*spec).key.slice(..), key)) {
       return true;
@@ -728,7 +728,7 @@ fn overridden_after(cmd: *const Command, from: usize, key: []const char) bool {
   let i = from + 1;
 
   while (i < (*cmd).envs.len()) {
-    let spec = (*cmd).envs.get_ptr(i).unwrap();
+    const spec = (*cmd).envs.get_ptr(i).unwrap();
 
     if (!(*spec).remove && streq((*spec).key.slice(..), key)) {
       return true;
@@ -748,7 +748,7 @@ fn merged_env(cmd: *const Command) List[String] {
     let i: usize = 0;
 
     while (i < current.len()) {
-      let entry = current.get_ptr(i).unwrap();
+      const entry = current.get_ptr(i).unwrap();
       const key = (*entry).key.slice(..);
 
       if (!is_env_removed(cmd, key) && !is_env_overridden(cmd, key)) {
@@ -766,7 +766,7 @@ fn merged_env(cmd: *const Command) List[String] {
   let j: usize = 0;
 
   while (j < (*cmd).envs.len()) {
-    let spec = (*cmd).envs.get_ptr(j).unwrap();
+    const spec = (*cmd).envs.get_ptr(j).unwrap();
     const key = (*spec).key.slice(..);
 
     if (!(*spec).remove && !removed_after(cmd, j, key) && !overridden_after(cmd, j, key)) {
@@ -781,12 +781,6 @@ fn merged_env(cmd: *const Command) List[String] {
   };
 
   return out;
-}
-
-@os[windows] {
-  fn find_program(program: []const char) Option[String] {
-    return Option.Some(String.from(program));
-  }
 }
 
 @os[linux | android | darwin | freebsd] {
@@ -1240,9 +1234,9 @@ fn merged_env(cmd: *const Command) List[String] {
     let index: usize = 0;
 
     while (index < text.len) {
-      let rune = Rune.decode_lossy(text, &index);
+      const rune = Rune.decode_lossy(text, &index);
       let units: [2]u16 = {0, 0};
-      let len = rune.encode_utf16(&units);
+      const len = rune.encode_utf16(&units);
       let i: usize = 0;
 
       while (i < len) {
@@ -1277,7 +1271,7 @@ fn merged_env(cmd: *const Command) List[String] {
     let s: usize = 0;
 
     while (s < arg.len) {
-      let c = arg[s];
+      const c = arg[s];
 
       if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '"') {
         need = true;
@@ -1298,7 +1292,7 @@ fn merged_env(cmd: *const Command) List[String] {
     let j: usize = 0;
 
     while (j < arg.len) {
-      let c = arg[j];
+      const c = arg[j];
 
       if (@as(u32, c) == 92) {
         slashes += 1;
@@ -1349,10 +1343,10 @@ fn merged_env(cmd: *const Command) List[String] {
   }
 
   fn open_win_null(write: bool) Result[WinHANDLE, IoError] {
-    let name = wide_from("NUL");
-    let access = if (write) { GENERIC_WRITE } else { GENERIC_READ };
+    const name = wide_from("NUL");
+    const access = if (write) { GENERIC_WRITE } else { GENERIC_READ };
 
-    let h = CreateFileW(
+    const h = CreateFileW(
       @as([*]const c_wchar_t, name.get_ptr(0).unwrap()),
       access,
       FILE_SHARE_READ,
@@ -1394,7 +1388,7 @@ fn merged_env(cmd: *const Command) List[String] {
     while (true) {
       let chunk: [256]char = @uninit();
       let got: WinDWORD = 0;
-      let ok = ReadFile(@as(WinHANDLE, handle), @as(*void, &chunk[0]), 256, &got, nullptr);
+      const ok = ReadFile(@as(WinHANDLE, handle), @as(*void, &chunk[0]), 256, &got, nullptr);
 
       if (ok == WinFALSE) {
         if (GetLastError() == ERROR_BROKEN_PIPE) {
@@ -1419,10 +1413,10 @@ fn merged_env(cmd: *const Command) List[String] {
     let off: usize = 0;
 
     while (off < buf.len) {
-      let rest = buf[off..buf.len];
+      const rest = buf[off..buf.len];
       let written: WinDWORD = 0;
 
-      let ok = WriteFile(
+      const ok = WriteFile(
         @as(WinHANDLE, handle),
         @as(*const void, rest.ptr),
         @as(WinDWORD, rest.len),
@@ -1442,7 +1436,7 @@ fn merged_env(cmd: *const Command) List[String] {
 
   fn drain_handle_to_string(handle: *void) Result[String, IoError] {
     let out = String.new();
-    let r = read_handle_to_string(handle, &out);
+    const r = read_handle_to_string(handle, &out);
 
     if (r.is_err()) {
       return Result.Err(r.unwrap_err());
@@ -1467,13 +1461,13 @@ fn merged_env(cmd: *const Command) List[String] {
 
     line.push(@as(u16, 0));
 
-    let cmdline = @as([*]c_wchar_t, line.get_ptr(0).unwrap());
+    const cmdline = @as([*]c_wchar_t, line.get_ptr(0).unwrap());
 
     let env_block = List#[u16].new();
-    let use_custom_env = cmd_has_env_changes(cmd);
+    const use_custom_env = cmd_has_env_changes(cmd);
 
     if (use_custom_env) {
-      let pairs = merged_env(cmd);
+      const pairs = merged_env(cmd);
       let pi: usize = 0;
       while (pi < pairs.len()) {
         utf16_push(&env_block, pairs.get_ptr(pi).unwrap().slice(..));
@@ -1505,20 +1499,20 @@ fn merged_env(cmd: *const Command) List[String] {
     let parent_stderr: WinHANDLE = nullptr;
 
     if ((*cmd).stdin_mode == Stdio.Piped) {
-      let made = make_win_pipe();
+      const made = make_win_pipe();
 
       if (made.is_err()) {
         return Result.Err(made.unwrap_err());
       };
 
-      let ends = made.unwrap();
+      const ends = made.unwrap();
 
       stdin_h = ends.read_end;
       parent_stdin = ends.write_end;
 
       let _ = SetHandleInformation(parent_stdin, HANDLE_FLAG_INHERIT, 0);
     } else if ((*cmd).stdin_mode == Stdio.Null) {
-      let opened = open_win_null(false);
+      const opened = open_win_null(false);
 
       if (opened.is_err()) {
         return Result.Err(opened.unwrap_err());
@@ -1530,7 +1524,7 @@ fn merged_env(cmd: *const Command) List[String] {
     };
 
     if ((*cmd).stdout_mode == Stdio.Piped) {
-      let made = make_win_pipe();
+      const made = make_win_pipe();
 
       if (made.is_err()) {
         if ((*cmd).stdin_mode != Stdio.Inherit) {
@@ -1540,14 +1534,14 @@ fn merged_env(cmd: *const Command) List[String] {
         return Result.Err(made.unwrap_err());
       };
 
-      let ends = made.unwrap();
+      const ends = made.unwrap();
 
       stdout_h = ends.write_end;
       parent_stdout = ends.read_end;
 
       let _ = SetHandleInformation(parent_stdout, HANDLE_FLAG_INHERIT, 0);
     } else if ((*cmd).stdout_mode == Stdio.Null) {
-      let opened = open_win_null(true);
+      const opened = open_win_null(true);
 
       if (opened.is_err()) {
         if ((*cmd).stdin_mode != Stdio.Inherit) {
@@ -1563,7 +1557,7 @@ fn merged_env(cmd: *const Command) List[String] {
     };
 
     if ((*cmd).stderr_mode == Stdio.Piped) {
-      let made = make_win_pipe();
+      const made = make_win_pipe();
 
       if (made.is_err()) {
         if ((*cmd).stdin_mode != Stdio.Inherit) {
@@ -1577,14 +1571,14 @@ fn merged_env(cmd: *const Command) List[String] {
         return Result.Err(made.unwrap_err());
       };
 
-      let ends = made.unwrap();
+      const ends = made.unwrap();
 
       stderr_h = ends.write_end;
       parent_stderr = ends.read_end;
 
       let _ = SetHandleInformation(parent_stderr, HANDLE_FLAG_INHERIT, 0);
     } else if ((*cmd).stderr_mode == Stdio.Null) {
-      let opened = open_win_null(true);
+      const opened = open_win_null(true);
 
       if (opened.is_err()) {
         if ((*cmd).stdin_mode != Stdio.Inherit) {
@@ -1628,7 +1622,7 @@ fn merged_env(cmd: *const Command) List[String] {
     if (use_custom_env) {
       creation_flags = CREATE_UNICODE_ENVIRONMENT;
     };
-    let ok = CreateProcessW(
+    const ok = CreateProcessW(
       @as([*]const c_wchar_t, nullptr),
       cmdline,
       nullptr,
@@ -1641,7 +1635,7 @@ fn merged_env(cmd: *const Command) List[String] {
       &pi,
     );
     if (ok == WinFALSE) {
-      let err = IoError.last_os_error();
+      const err = IoError.last_os_error();
       if ((*cmd).stdin_mode != Stdio.Inherit) {
         close_win_handle(stdin_h);
       };

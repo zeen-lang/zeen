@@ -147,20 +147,7 @@ pub struct Instant {
 implement Instant {
   /// Current monotonic time.
   pub fn now() Self {
-    @os[windows] {
-      let freq: i64 = 0;
-      QueryPerformanceFrequency(&freq);
-
-      let cur: i64 = 0;
-      QueryPerformanceCounter(&cur);
-
-      return Instant {
-        .secs = cur / freq,
-        .nanos = cur % freq * 1000000000 / freq,
-      };
-    } else {
-      return Instant.wall();
-    }
+    return Instant.wall();
   }
 
   /// Time passed since this instant.
@@ -179,7 +166,16 @@ implement Instant {
 
   fn wall() Self {
     @os[windows] {
-      return Instant.wall_secs();
+      let freq: i64 = 0;
+      let _ = QueryPerformanceFrequency(&freq);
+
+      let cur: i64 = 0;
+      let _ = QueryPerformanceCounter(&cur);
+
+      return Instant {
+        .secs = cur / freq,
+        .nanos = cur % freq * 1000000000 / freq,
+      };
     } else @os[linux | android | darwin | freebsd] {
       let ts = c_Timespec { .tv_sec = 0, .tv_nsec = 0 };
       const rc = clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -188,13 +184,8 @@ implement Instant {
       };
       return Instant { .secs = @as(i64, ts.tv_sec), .nanos = @as(i64, ts.tv_nsec) };
     } else {
-      return Instant.wall_secs();
+      return Instant { .secs = @as(i64, time(nullptr)), .nanos = 0 };
     }
-  }
-
-  fn wall_secs() Self {
-    const t = time(nullptr);
-    return Instant { .secs = @as(i64, t), .nanos = 0 };
   }
 }
 

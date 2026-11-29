@@ -150,15 +150,6 @@ fn chars_to_bytes(src: []const char, dst: *[16]u8) {
   };
 }
 
-fn bytes_to_chars(src: *const [16]u8, dst: []char) {
-  let i: usize = 0;
-
-  while (i < 16) {
-    dst[i] = @as(char, src[i]);
-    i += 1;
-  };
-}
-
 fn ghash_mul(state: *[16]u8, h: *const [16]u8) {
   let z: [16]u8 = {0; 16};
   let v: [16]u8 = {0; 16};

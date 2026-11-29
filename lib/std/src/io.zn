@@ -144,7 +144,7 @@ implement IoError {
   /// * IoErrorKind.OutOfMemory
   /// * IoErrorKind.Uncategorized
   pub fn win_error(code: WinDWORD) IoError {
-    let kind = switch (code) {
+    const kind = switch (code) {
       ERROR_FILE_NOT_FOUND => IoErrorKind.NotFound,
       ERROR_PATH_NOT_FOUND => IoErrorKind.NotFound,
       ERROR_ACCESS_DENIED => IoErrorKind.PermissionDenied,
@@ -175,7 +175,7 @@ pub struct Stdin {
   /// Read one line, keeping trailing newline.
   pub fn read_line(buf: *String) bool {
     @os[windows] {
-      let ok = read_line_fgets(buf);
+      const ok = read_line_fgets(buf);
     } else {
       const ok = read_line_getline(buf);
     }
@@ -243,11 +243,11 @@ pub struct Stdin {
 /// Line reader through `fgets` chunks (no `getline` here).
 @os[windows] {
   fn read_line_fgets(buf: *String) bool {
-    let chunk: [256]char = @uninit();
+    const chunk: [256]char = @uninit();
     let any = false;
 
     while (true) {
-      let got = fgets(chunk, 256, stdin);
+      const got = fgets(chunk, 256, stdin);
 
       if (@as(*void, got) == nullptr) {
         break;

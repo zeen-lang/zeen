@@ -238,7 +238,6 @@ fn find_str(text: []const char, needle: []const char, from: usize) Option[usize]
   let i = from;
 
   while (i + needle.len <= text.len) {
-    const end = i + needle.len;
     let same = true;
     let k: usize = 0;
 

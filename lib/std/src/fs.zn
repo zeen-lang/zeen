@@ -55,9 +55,9 @@ implement File {
   /// * IoErrorKind.Uncategorized
   pub fn open(path: []const char) Result[File, IoError] {
     @os[windows] {
-      let c = CString.new(path);
-      let arg = @as([*]const c_char, c.as_ptr());
-      let handle = CreateFileA(
+      const c = CString.new(path);
+      const arg = @as([*]const c_char, c.as_ptr());
+      const handle = CreateFileA(
         arg,
         GENERIC_READ,
         FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -93,9 +93,9 @@ implement File {
   /// * IoErrorKind.Uncategorized
   pub fn create(path: []const char) Result[File, IoError] {
     @os[windows] {
-      let c = CString.new(path);
-      let arg = @as([*]const c_char, c.as_ptr());
-      let handle = CreateFileA(
+      const c = CString.new(path);
+      const arg = @as([*]const c_char, c.as_ptr());
+      const handle = CreateFileA(
         arg,
         GENERIC_WRITE,
         FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -150,7 +150,7 @@ implement File {
   pub fn metadata(*const self) Result[Metadata, IoError] {
     @os[windows] {
       let high: WinDWORD = 0;
-      let low = GetFileSize(@as(WinHANDLE, self.handle), &high);
+      const low = GetFileSize(@as(WinHANDLE, self.handle), &high);
 
       if (low == INVALID_FILE_ATTRIBUTES && GetLastError() != 0) {
         return Result.Err(IoError.last_os_error());
@@ -249,7 +249,7 @@ implement Read : File {
   fn read(*self, buf: []char) Result[usize, IoError] {
     @os[windows] {
       let got: WinDWORD = 0;
-      let ok = ReadFile(
+      const ok = ReadFile(
         @as(WinHANDLE, self.handle),
         @as(*void, buf.ptr),
         @as(WinDWORD, buf.len),
@@ -283,7 +283,7 @@ implement Write : File {
   fn write(*self, buf: []const char) Result[usize, IoError] {
     @os[windows] {
       let written: WinDWORD = 0;
-      let ok = WriteFile(
+      const ok = WriteFile(
         @as(WinHANDLE, self.handle),
         @as(*const void, buf.ptr),
         @as(WinDWORD, buf.len),
@@ -490,8 +490,8 @@ implement OpenOptions {
         disposition = TRUNCATE_EXISTING;
       };
 
-      let c = CString.new(path);
-      let handle = CreateFileA(
+      const c = CString.new(path);
+      const handle = CreateFileA(
         @as([*]const c_char, c.as_ptr()),
         access,
         FILE_SHARE_READ | FILE_SHARE_WRITE,
@@ -719,14 +719,14 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn metadata(path: []const char) Result[Metadata, IoError] {
     @os[windows] {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let data: c_FileAttrData = @uninit();
 
       if (GetFileAttributesExA(@as([*]const c_char, c.as_ptr()), 0, &data) == 0) {
         return Result.Err(IoError.last_os_error());
       };
 
-      let dir = (data.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+      const dir = (data.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
       return Result.Ok(Metadata {
         ._len = (@as(u64, data.size_high) << @as(u64, 32)) | @as(u64, data.size_low),
@@ -776,7 +776,7 @@ pub struct Fs {
   /// `true` when `path` can be stated.
   pub fn exists(path: []const char) bool {
     @os[windows] {
-      let c = CString.new(path);
+      const c = CString.new(path);
 
       return GetFileAttributesA(@as([*]const c_char, c.as_ptr())) != INVALID_FILE_ATTRIBUTES;
     } else {
@@ -796,7 +796,7 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn remove_file(path: []const char) Result[void, IoError] {
     @os[windows] {
-      let c = CString.new(path);
+      const c = CString.new(path);
 
       if (DeleteFileA(@as([*]const c_char, c.as_ptr())) == 0) {
         return Result.Err(IoError.last_os_error());
@@ -823,7 +823,7 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn remove_dir(path: []const char) Result[void, IoError] {
     @os[windows] {
-      let c = CString.new(path);
+      const c = CString.new(path);
 
       if (RemoveDirectoryA(@as([*]const c_char, c.as_ptr())) == 0) {
         return Result.Err(IoError.last_os_error());
@@ -850,7 +850,7 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn create_dir(path: []const char) Result[void, IoError] {
     @os[windows] {
-      let c = CString.new(path);
+      const c = CString.new(path);
 
       if (CreateDirectoryA(@as([*]const c_char, c.as_ptr()), nullptr) == 0) {
         return Result.Err(IoError.last_os_error());
@@ -877,8 +877,8 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn rename(from: []const char, to: []const char) Result[void, IoError] {
     @os[windows] {
-      let cfrom = CString.new(from);
-      let cto = CString.new(to);
+      const cfrom = CString.new(from);
+      const cto = CString.new(to);
 
       if (MoveFileA(@as([*]const c_char, cfrom.as_ptr()), @as([*]const c_char, cto.as_ptr())) == 0) {
         return Result.Err(IoError.last_os_error());
@@ -909,10 +909,10 @@ pub struct Fs {
       let pattern = String.from(path);
       pattern.push('/');
       pattern.push('*');
-      let cpattern = CString.new(pattern.slice(..));
+      const cpattern = CString.new(pattern.slice(..));
 
       let data: c_FindData = @uninit();
-      let dir = FindFirstFileA(@as([*]const c_char, cpattern.as_ptr()), &data);
+      const dir = FindFirstFileA(@as([*]const c_char, cpattern.as_ptr()), &data);
 
       if (dir == INVALID_HANDLE_VALUE) {
         return Result.Err(IoError.last_os_error());
@@ -921,7 +921,7 @@ pub struct Fs {
       let out = List#[DirEntry].new();
 
       while (true) {
-        let raw = @as([*]const char, &data.name[0]);
+        const raw = @as([*]const char, &data.name[0]);
 
         if (raw[0] == '.') {
           if (raw[1] == '\0') {
@@ -939,13 +939,13 @@ pub struct Fs {
           };
         };
 
-        let name = String.from_cstr(raw);
+        const name = String.from_cstr(raw);
 
         let full = String.from(path);
         full.push('/');
         full.push_str(name.slice(..));
 
-        let dir_flag = (data.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        const dir_flag = (data.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
         out.push(DirEntry {
           ._name = name,
@@ -1241,8 +1241,8 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn hard_link(from: []const char, to: []const char) Result[void, IoError] {
     @os[windows] {
-      let cfrom = CString.new(from);
-      let cto = CString.new(to);
+      const cfrom = CString.new(from);
+      const cto = CString.new(to);
 
       if (CreateHardLinkA(@as([*]const c_char, cto.as_ptr()), @as([*]const c_char, cfrom.as_ptr()), nullptr) == 0) {
         return Result.Err(IoError.last_os_error());
@@ -1269,8 +1269,8 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn symlink(target: []const char, link_path: []const char) Result[void, IoError] {
     @os[windows] {
-      let ctarget = CString.new(target);
-      let clink = CString.new(link_path);
+      const ctarget = CString.new(target);
+      const clink = CString.new(link_path);
 
       if (CreateSymbolicLinkA(@as([*]const c_char, clink.as_ptr()), @as([*]const c_char, ctarget.as_ptr()), 0) == 0) {
         return Result.Err(IoError.last_os_error());
@@ -1321,9 +1321,14 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn canonicalize(path: []const char) Result[String, IoError] {
     @os[windows] {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let buf: [4096]char = @uninit();
-      const got = GetFullPathNameA(@as([*]const c_char, c.as_ptr()), 4096, &buf[0], nullptr);
+      const got = GetFullPathNameA(
+        @as([*]const c_char, c.as_ptr()),
+        4096,
+        @as([*]c_char, &buf[0]),
+        nullptr,
+      );
 
       if (got == 0 || got >= 4096) {
         return Result.Err(IoError.last_os_error());
@@ -1353,7 +1358,7 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn set_permissions(path: []const char, perms: Permissions) Result[void, IoError] {
     @os[windows] {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let attrs = GetFileAttributesA(@as([*]const c_char, c.as_ptr()));
 
       if (attrs == INVALID_FILE_ATTRIBUTES) {

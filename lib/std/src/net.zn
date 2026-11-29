@@ -16,6 +16,14 @@ use std.c.posix.sys.socket;
   use std.c.posix.sys.time;
 }
 
+@os[windows] {
+  const SocketRecvTimeout: c_int = SO_RCVTIMEO_WIN;
+  const SocketSendTimeout: c_int = SO_SNDTIMEO_WIN;
+} else {
+  const SocketRecvTimeout: c_int = SO_RCVTIMEO;
+  const SocketSendTimeout: c_int = SO_SNDTIMEO;
+}
+
 pub struct Ipv4Addr {
   _octets: [4]u8,
 }
@@ -556,7 +564,7 @@ implement SocketAddr {
       return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad socket address"));
     };
 
-    let c = CString.new(s[0..cut]);
+    const c = CString.new(s[0..cut]);
     let raw: u32 = 0;
 
     if (inet_pton_ip(@as([*]const char, c.as_ptr()), &raw) != 1) {
@@ -741,7 +749,7 @@ implement Display : SocketAddr {
     };
 
     let scratch: [512]u8 = @uninit();
-    let rc = WSAStartup(514, @as(*void, &scratch[0]));
+    const rc = WSAStartup(514, @as(*void, &scratch[0]));
 
     if (rc != 0) {
       return Result.Err(win_error(@as(WinDWORD, rc)));
@@ -753,7 +761,7 @@ implement Display : SocketAddr {
   }
 
   fn new_socket(kind: c_int) Result[usize, IoError] {
-    let s = socket(AF_INET, kind, 0);
+    const s = socket(AF_INET, kind, 0);
 
     if (s == INVALID_SOCKET) {
       return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
@@ -941,7 +949,7 @@ implement TcpListener {
     @os[windows] {
       let sa: c_SockAddrInWin = @uninit();
       let len: c_int = 16;
-      let peer = accept(self.sock, @as(*c_SockAddrWin, &sa), &len);
+      const peer = accept(self.sock, @as(*c_SockAddrWin, &sa), &len);
 
       if (peer == INVALID_SOCKET) {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
@@ -1074,11 +1082,11 @@ implement TcpStream {
   }
 
   pub fn set_read_timeout(*const self, timeout: Duration) Result[void, IoError] {
-    set_socket_timeout(self.sock, SO_RCVTIMEO, timeout)
+    set_socket_timeout(self.sock, SocketRecvTimeout, timeout)
   }
 
   pub fn set_write_timeout(*const self, timeout: Duration) Result[void, IoError] {
-    set_socket_timeout(self.sock, SO_SNDTIMEO, timeout)
+    set_socket_timeout(self.sock, SocketSendTimeout, timeout)
   }
 }
 
@@ -1214,7 +1222,7 @@ implement UdpSocket {
     @os[windows] {
       let sa: c_SockAddrInWin = @uninit();
       fill_v4(addr, &sa);
-      let n = sendto(
+      const n = sendto(
         self.sock,
         @as([*]const c_char, buf.ptr),
         @as(c_int, buf.len),
@@ -1258,7 +1266,7 @@ implement UdpSocket {
       let chunk: [2048]char = @uninit();
       let sa: c_SockAddrInWin = @uninit();
       let len: c_int = 16;
-      let got = recvfrom(
+      const got = recvfrom(
         self.sock,
         @as([*]c_char, &chunk[0]),
         2048,
@@ -1306,7 +1314,7 @@ implement UdpSocket {
   }
 
   pub fn set_read_timeout(*const self, timeout: Duration) Result[void, IoError] {
-    set_socket_timeout(self.sock, SO_RCVTIMEO, timeout)
+    set_socket_timeout(self.sock, SocketRecvTimeout, timeout)
   }
 }
 
