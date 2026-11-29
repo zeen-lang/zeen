@@ -1317,7 +1317,11 @@ fn apply_borrow_stmt(state: &mut BorrowState, stmt: &MirStatement) {
             if place_is_global(ref_place) {
                 write(state, HashSet::default());
             } else {
-                write(state, HashSet::from_iter([ref_place.local]));
+                let mut roots = state.get(&ref_place.local).cloned().unwrap_or_default();
+                if roots.is_empty() {
+                    roots.insert(ref_place.local);
+                }
+                write(state, roots);
             }
         }
 
