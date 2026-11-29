@@ -41,7 +41,32 @@ struct CachedDeps {
 struct Document {
     version: i32,
     text: String,
+    analysis_text: String,
     analysis: analysis::Analysis,
+}
+
+impl Document {
+    fn fresh_analysis(&self) -> Option<&analysis::Analysis> {
+        (self.analysis_text == self.text).then_some(&self.analysis)
+    }
+}
+
+async fn store_if_current(
+    documents: &Arc<RwLock<HashMap<Uri, Document>>>,
+    uri: &Uri,
+    document: Document,
+) -> bool {
+    let mut documents = documents.write().await;
+
+    if documents
+        .get(uri)
+        .is_some_and(|current| current.version != document.version)
+    {
+        return false;
+    }
+
+    documents.insert(uri.clone(), document);
+    true
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1172,7 +1197,9 @@ impl LanguageServer for Backend {
             return Ok(None);
         };
 
-        let tokens = semantic::tokens_for(&document.text, &document.analysis);
+        let empty = analysis::Analysis::default();
+        let analysis = document.fresh_analysis().unwrap_or(&empty);
+        let tokens = semantic::tokens_for(&document.text, analysis);
 
         Ok(Some(
             SemanticTokens {
@@ -1295,12 +1322,15 @@ impl LanguageServer for Backend {
             return Ok(None);
         };
 
+        let empty = analysis::Analysis::default();
+        let analysis = document.fresh_analysis().unwrap_or(&empty);
+
         Ok(Some(
             SemanticTokens {
                 result_id: None,
                 data: semantic::tokens_in_range(
                     &document.text,
-                    &document.analysis,
+                    analysis,
                     params.range.start.line,
                     params.range.end.line,
                 ),
@@ -1578,18 +1608,21 @@ impl LanguageServer for Backend {
             return Ok(Some(Vec::new()));
         }
 
+        let Some(analysis) = document.fresh_analysis() else {
+            return Ok(Some(Vec::new()));
+        };
+
         let start = position::position_to_offset(&document.text, params.range.start);
         let end = position::position_to_offset(&document.text, params.range.end);
 
         let mut hints = Vec::new();
 
-        for call in &document.analysis.calls {
+        for call in &analysis.calls {
             if call.callee_offset < start || call.callee_offset > end {
                 continue;
             }
 
-            if let Some(generics) = document
-                .analysis
+            if let Some(generics) = analysis
                 .call_generics
                 .get(&(call.callee_offset, call.callee_len))
             {
@@ -1634,7 +1667,7 @@ impl LanguageServer for Backend {
             }
         }
 
-        for occurrence in &document.analysis.occurrences {
+        for occurrence in &analysis.occurrences {
             if !occurrence.type_hint {
                 continue;
             }
@@ -1662,7 +1695,7 @@ impl LanguageServer for Backend {
             });
         }
 
-        for hint in &document.analysis.field_hints {
+        for hint in &analysis.field_hints {
             if hint.offset < start || hint.offset > end {
                 continue;
             }
@@ -1885,6 +1918,7 @@ impl LanguageServer for Backend {
             Document {
                 version,
                 text: text.clone(),
+                analysis_text: text.clone(),
                 analysis: output.analysis.clone(),
             },
         );
@@ -1916,14 +1950,17 @@ impl LanguageServer for Backend {
             let mut documents = self.documents.write().await;
             let previous = documents
                 .get(&uri)
-                .map(|document| document.analysis.clone());
+                .map(|document| (document.analysis.clone(), document.analysis_text.clone()));
+
+            let (analysis, analysis_text) = previous.unwrap_or_default();
 
             documents.insert(
                 uri.clone(),
                 Document {
                     version,
                     text: change.text,
-                    analysis: previous.unwrap_or_default(),
+                    analysis_text,
+                    analysis,
                 },
             );
         }
@@ -1950,21 +1987,26 @@ impl LanguageServer for Backend {
 
             let packages = packages_for_cache(&deps, root.as_deref()).await;
             let output = diagnostics::check(&uri, &current.text, &packages.0);
+            let parsed = !output.analysis.occurrences.is_empty();
 
-            let analysis = if output.analysis.occurrences.is_empty() {
-                current.analysis.clone()
-            } else {
-                output.analysis.clone()
+            let document = Document {
+                version,
+                analysis: if parsed {
+                    output.analysis.clone()
+                } else {
+                    current.analysis.clone()
+                },
+                analysis_text: if parsed {
+                    current.text.clone()
+                } else {
+                    current.analysis_text.clone()
+                },
+                text: current.text.clone(),
             };
 
-            documents.write().await.insert(
-                uri.clone(),
-                Document {
-                    version,
-                    text: current.text.clone(),
-                    analysis,
-                },
-            );
+            if !store_if_current(&documents, &uri, document).await {
+                return;
+            }
 
             publish_event(
                 client.clone(),
@@ -2197,14 +2239,21 @@ impl LanguageServer for Backend {
             for (uri, text, version) in open {
                 let output = diagnostics::check(&uri, &text, &packages);
 
-                self.documents.write().await.insert(
-                    uri.clone(),
+                let stored = store_if_current(
+                    &self.documents,
+                    &uri,
                     Document {
                         version,
                         text: text.clone(),
+                        analysis_text: text.clone(),
                         analysis: output.analysis.clone(),
                     },
-                );
+                )
+                .await;
+
+                if !stored {
+                    continue;
+                }
 
                 publish_event(
                     self.client.clone(),
@@ -2228,14 +2277,21 @@ impl LanguageServer for Backend {
         for (uri, text, version, packages) in dependents {
             let output = diagnostics::check(&uri, &text, &packages);
 
-            self.documents.write().await.insert(
-                uri.clone(),
+            let stored = store_if_current(
+                &self.documents,
+                &uri,
                 Document {
                     version,
                     text: text.clone(),
+                    analysis_text: text.clone(),
                     analysis: output.analysis.clone(),
                 },
-            );
+            )
+            .await;
+
+            if !stored {
+                continue;
+            }
 
             publish_event(
                 self.client.clone(),
@@ -2248,5 +2304,73 @@ impl LanguageServer for Backend {
             )
             .await;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn document(version: i32, text: &str, analysis_text: &str) -> Document {
+        Document {
+            version,
+            text: text.to_string(),
+            analysis_text: analysis_text.to_string(),
+            analysis: analysis::Analysis::default(),
+        }
+    }
+
+    fn uri() -> Uri {
+        "file:///tmp/opencode/backend_test.zn".parse().unwrap()
+    }
+
+    #[tokio::test]
+    async fn store_if_current_keeps_the_newer_text() {
+        let documents = Arc::new(RwLock::new(HashMap::new()));
+
+        documents
+            .write()
+            .await
+            .insert(uri(), document(2, "let b = 2;", "let b = 2;"));
+
+        let stored =
+            store_if_current(&documents, &uri(), document(1, "let a = 1;", "let a = 1;")).await;
+
+        assert!(!stored);
+        assert_eq!(documents.read().await[&uri()].text, "let b = 2;");
+    }
+
+    #[tokio::test]
+    async fn store_if_current_accepts_the_same_version() {
+        let documents = Arc::new(RwLock::new(HashMap::new()));
+
+        documents
+            .write()
+            .await
+            .insert(uri(), document(3, "let a = 1;", "let a = 1;"));
+
+        let stored = store_if_current(
+            &documents,
+            &uri(),
+            document(3, "let a = 12;", "let a = 12;"),
+        )
+        .await;
+
+        assert!(stored);
+        assert_eq!(documents.read().await[&uri()].text, "let a = 12;");
+    }
+
+    #[test]
+    fn analysis_is_fresh_only_when_texts_match() {
+        assert!(
+            document(1, "let a = 1;", "let a = 1;")
+                .fresh_analysis()
+                .is_some()
+        );
+        assert!(
+            document(1, "let a = 12;", "let a = 1;")
+                .fresh_analysis()
+                .is_none()
+        );
     }
 }
