@@ -15,7 +15,11 @@ comptime EmptySlot = 65535;
 /// Raw DEFLATE streams (RFC 1951).
 pub struct Deflate {
   /// Compress `data` into a raw DEFLATE stream.
-  pub fn compress(data: []const u8) List[u8] {
+  pub fn compress[T](data: []const T) List[u8] {
+    return Self.compress_bytes(@as([]const u8, data));
+  }
+
+  fn compress_bytes(data: []const u8) List[u8] {
     let out = List#[u8].new();
     let writer = BitWriter.new(&out);
     let offset: usize = 0;

@@ -4,7 +4,11 @@ use std.compress.deflate;
 /// Zlib streams (RFC 1950).
 pub struct Zlib {
   /// Compress `data` into a zlib stream.
-  pub fn compress(data: []const u8) List[u8] {
+  pub fn compress[T](data: []const T) List[u8] {
+    return Self.compress_bytes(@as([]const u8, data));
+  }
+
+  fn compress_bytes(data: []const u8) List[u8] {
     let out = List#[u8].new();
 
     out.push(120);

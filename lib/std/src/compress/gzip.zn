@@ -5,7 +5,11 @@ use std.compress.deflate;
 /// Gzip streams (RFC 1952).
 pub struct Gzip {
   /// Compress `data` into a gzip stream.
-  pub fn compress(data: []const u8) List[u8] {
+  pub fn compress[T](data: []const T) List[u8] {
+    return Self.compress_bytes(@as([]const u8, data));
+  }
+
+  fn compress_bytes(data: []const u8) List[u8] {
     let out = List#[u8].new();
 
     out.push(31);
@@ -143,9 +147,7 @@ pub struct Gzip {
 }
 
 fn crc32(data: []const u8) u32 {
-  const chars = @as([*]const char, data.ptr);
-
-  return Crc32.hash(chars[0..data.len]);
+  return Crc32.hash(@as([]const char, data));
 }
 
 fn read_le_u32(data: []const u8, at: usize) u32 {
