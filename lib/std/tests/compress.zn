@@ -10,15 +10,7 @@ const BaseText: []const char = "The quick brown fox jumps over the lazy dog. Zee
 const Sentence: []const char = "The quick brown fox jumps over the lazy dog. ";
 
 fn to_bytes(text: []const char) List[u8] {
-  let out = List#[u8].new();
-  let i: usize = 0;
-
-  while (i < text.len) {
-    out.push(@as(u8, text[i]));
-    i += 1;
-  };
-
-  return out;
+  return List#[u8].from(@as([]const u8, text));
 }
 
 fn from_hex(text: []const char) List[u8] {
@@ -265,4 +257,18 @@ pub fn gzip_rejects_corrupt_input() {
   let _ = reserved.set(3, @as(u8, 32));
 
   assert(Gzip.decompress(reserved.slice(..)).is_none());
+}
+
+/// @test
+pub fn compress_accepts_char_slices() {
+  const text: []const char = "char slices go straight to bytes";
+  const packed = Gzip.compress(text);
+  const unpacked = Gzip.decompress(packed.slice(..)).unwrap();
+
+  assert(unpacked.slice(..).eql(to_bytes(text).slice(..)));
+
+  const raw = Deflate.compress(text);
+  const inflated = Deflate.decompress(raw.slice(..)).unwrap();
+
+  assert(inflated.slice(..).eql(to_bytes(text).slice(..)));
 }

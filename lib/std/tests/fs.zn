@@ -55,6 +55,25 @@ pub fn fs_writes_and_reads() {
 }
 
 /// @test
+pub fn fs_reads_bytes_into_a_list() {
+  @os[windows] {
+    return;
+  }
+
+  clean();
+  Fs.create_dir(base()).unwrap();
+  Fs.write(file(), "hello fs").unwrap();
+
+  const bytes = Fs.read_bytes(file()).unwrap();
+
+  assert_eq(bytes.len(), @as(usize, 8));
+  assert_eq(bytes.get(0).unwrap(), @as(u8, 104));
+  assert_eq(bytes.get(7).unwrap(), @as(u8, 115));
+
+  clean();
+}
+
+/// @test
 pub fn fs_lists_directory_entries() {
   @os[windows] {
     return;
