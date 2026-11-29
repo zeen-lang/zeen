@@ -147,8 +147,11 @@ impl Toolchain {
                     .arg("/ENTRY:mainCRTStartup")
                     .arg("/NODEFAULTLIB:msvcrt.lib")
                     .arg("libcmt.lib")
+                    .arg("libvcruntime.lib")
+                    .arg("libucrt.lib")
                     .arg("kernel32.lib")
-                    .arg("advapi32.lib");
+                    .arg("advapi32.lib")
+                    .arg("ws2_32.lib");
 
                 for lib in link_libs {
                     command.arg(format!("{lib}.lib"));
@@ -1036,6 +1039,8 @@ mod tests {
         assert!(args.contains(&"/LIBPATH:C:/libs".to_owned()));
         assert!(args.contains(&"/LIBPATH:C:/raylib/lib".to_owned()));
         assert!(args.contains(&"raylib.lib".to_owned()));
+        assert!(args.contains(&"ws2_32.lib".to_owned()));
+        assert!(args.contains(&"libucrt.lib".to_owned()));
     }
 
     #[test]
