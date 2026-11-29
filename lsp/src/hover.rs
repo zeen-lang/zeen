@@ -935,10 +935,6 @@ fn binding_hover(text: &str, name: &str, occurrence: &Occurrence, filename: &str
 fn type_hover(text: &str, name: &str, occurrence: &Occurrence, filename: &str) -> HoverResult {
     let mut info = Vec::new();
 
-    if let Some(caps) = occurrence.caps.as_deref() {
-        info.push(caps.to_string());
-    }
-
     if let Some(location) = defined_at(text, occurrence, filename) {
         info.push(location);
     }
@@ -1055,6 +1051,14 @@ mod tests {
             "{markdown}"
         );
         assert!(markdown.contains("Move-only, needs Drop"), "{markdown}");
+    }
+
+    #[test]
+    fn type_name_shows_no_value_caps() {
+        let markdown = hovering(SAMPLE, "Point.make");
+
+        assert!(markdown.contains("```zeen\nPoint\n```"), "{markdown}");
+        assert!(!markdown.contains("Copy, no Drop"), "{markdown}");
     }
 
     #[test]
