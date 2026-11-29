@@ -10,7 +10,9 @@ pub interface StrWriter {
   pub fn write_str_single(*self, value: char) void;
 }
 
+/// Values that expose their bytes without copying them.
 pub interface ToBytes {
+  /// Returns the bytes of `self`.
   pub fn to_bytes(*const self) []const u8;
 }
 
