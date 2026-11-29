@@ -1,5 +1,6 @@
 use std.alloc;
 use std.string;
+use std.collections.list;
 use std.c.types;
 use std.c.stdio;
 use std.c.string;
@@ -367,6 +368,34 @@ pub interface Read {
           break;
         } else {
           (*buf).push_str(chunk[0..got]);
+          total += got;
+        },
+        .Err(e) => {
+          return Result.Err(e);
+        },
+      };
+    };
+
+    return Result.Ok(total);
+  }
+
+  pub fn read_to_end(*self, buf: *List[u8]) Result[usize, IoError] {
+    let total: usize = 0;
+
+    while (true) {
+      let chunk: [256]u8 = @uninit();
+
+      switch (self.read(@as([]char, chunk[..]))) {
+        .Ok(got) => if (got == 0) {
+          break;
+        } else {
+          let i: usize = 0;
+
+          while (i < got) {
+            (*buf).push(chunk[i]);
+            i += 1;
+          };
+
           total += got;
         },
         .Err(e) => {

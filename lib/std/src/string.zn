@@ -137,6 +137,10 @@ implement String {
     self._len == 0
   }
 
+  pub fn to_byte_list(*const self) List[u8] {
+    return List#[u8].from(@as([]const u8, self.slice(..)));
+  }
+
   fn __capacity_extend(*self) {
     if (self._capacity - 1 < self._len) {
       self._capacity = next_capacity(self._len + 1);
@@ -881,6 +885,12 @@ implement Sliceable : String {
     };
 
     self.ptr[0..end]
+  }
+}
+
+implement ToBytes : String {
+  pub fn to_bytes(*const self) []const u8 {
+    return @as([]const u8, self.slice(..));
   }
 }
 

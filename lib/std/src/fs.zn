@@ -1042,6 +1042,25 @@ pub struct Fs {
     }
   }
 
+  pub fn read_bytes(path: []const char) Result[List[u8], IoError] {
+    switch (File.open(path)) {
+      .Ok(f) => {
+        let buf: List[u8] = List.new();
+        let mut_file = f;
+
+        switch (mut_file.read_to_end(&buf)) {
+          .Ok(_bytes) => Result.Ok(buf),
+          .Err(e) => {
+            return Result.Err(e);
+          }
+        }
+      },
+      .Err(e) => {
+        return Result.Err(e);
+      }
+    }
+  }
+
   /// Create or truncate the file at `path` and write `contents` into it.
   ///
   /// Possible IoError variants:
