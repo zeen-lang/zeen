@@ -466,7 +466,13 @@ impl Analysis {
                         .interner
                         .display_type(id, interner.clone(), resolution),
                 );
-                occurrence.caps = Some(caps_display(types, id));
+
+                if matches!(
+                    occurrence.role,
+                    Role::Variable | Role::Parameter | Role::Property
+                ) {
+                    occurrence.caps = Some(caps_display(types, id));
+                }
 
                 match types.interner.get(id) {
                     Type::Struct { def_id, .. } | Type::Enum { def_id, .. } => {

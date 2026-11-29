@@ -1,4 +1,5 @@
 use std.alloc;
+use std.collections.deque;
 
 use std.c.types;
 use std.c.errno;
@@ -8,13 +9,15 @@ use std.c.errno;
   use std.c.windows.winbase;
   use std.c.windows.synchapi;
 
-  alias OsMutex = WinCriticalSection;
+  pub alias OsMutex = WinCriticalSection;
   alias OsRwLock = WinSrwLock;
+  pub alias OsCond = WinConditionVariable;
 } else {
   use std.c.posix.pthread;
 
-  alias OsMutex = c_pthread_mutex_t;
+  pub alias OsMutex = c_pthread_mutex_t;
   alias OsRwLock = c_pthread_rwlock_t;
+  pub alias OsCond = c_pthread_cond_t;
 }
 
 /// Mutual exclusion lock protecting shared data.
@@ -32,7 +35,7 @@ implement[T] Mutex[T] {
     @os[windows] {
       InitializeCriticalSection(&m.os);
     } else {
-      let rc = pthread_mutex_init(&m.os, nullptr);
+      const rc = pthread_mutex_init(&m.os, nullptr);
       if (rc != 0) {
         @panic("mutex init failed");
       };
@@ -46,7 +49,7 @@ implement[T] Mutex[T] {
     @os[windows] {
       EnterCriticalSection(&self.os);
     } else {
-      let rc = pthread_mutex_lock(&self.os);
+      const rc = pthread_mutex_lock(&self.os);
       if (rc != 0) {
         @panic("mutex lock failed");
       };
@@ -105,10 +108,16 @@ implement[T] Drop : Mutex[T] {
   }
 }
 
-/// Held mutex, bind in scope
+/// Held mutex, bind in scope.
 pub struct MutexGuard[T] {
-  lock: *OsMutex,
+  pub lock: *OsMutex,
   got: *T,
+}
+
+implement[T] MutexGuard[T] {
+  pub fn data(*const self) *T {
+    return self.got;
+  }
 }
 
 implement[T: Copy] Deref : MutexGuard[T] {
@@ -137,7 +146,7 @@ implement[T] Drop : MutexGuard[T] {
   }
 }
 
-/// Shared read, exclusive write lock
+/// Shared read, exclusive write lock.
 pub struct RwLock[T] {
   os: OsRwLock,
   data: T,
@@ -145,6 +154,7 @@ pub struct RwLock[T] {
 }
 
 implement[T] RwLock[T] {
+  /// Creates an unlocked lock holding `value`.
   pub fn new(value: T) Self {
     @os[windows] {
       return RwLock { .os = WinSrwLock { .ptr = nullptr }, .data = value, .open = true };
@@ -160,6 +170,7 @@ implement[T] RwLock[T] {
     }
   }
 
+  /// Takes a shared read guard, blocking while a writer holds the lock.
   pub fn read(*self) RwReadGuard[T] {
     @os[windows] {
       AcquireSRWLockShared(&self.os);
@@ -174,6 +185,7 @@ implement[T] RwLock[T] {
     return RwReadGuard { .lock = &self.os, .got = &self.data };
   }
 
+  /// Tries a shared read guard without blocking, `None` when a writer holds the lock.
   pub fn try_read(*self) Option[RwReadGuard[T]] {
     @os[windows] {
       let ok = TryAcquireSRWLockShared(&self.os);
@@ -196,6 +208,7 @@ implement[T] RwLock[T] {
     return Option.Some(RwReadGuard { .lock = &self.os, .got = &self.data });
   }
 
+  /// Takes an exclusive write guard, blocking until the lock is free.
   pub fn write(*self) RwWriteGuard[T] {
     @os[windows] {
       AcquireSRWLockExclusive(&self.os);
@@ -210,6 +223,7 @@ implement[T] RwLock[T] {
     return RwWriteGuard { .lock = &self.os, .got = &self.data };
   }
 
+  /// Tries an exclusive write guard without blocking, `None` when the lock is held.
   pub fn try_write(*self) Option[RwWriteGuard[T]] {
     @os[windows] {
       let ok = TryAcquireSRWLockExclusive(&self.os);
@@ -232,6 +246,7 @@ implement[T] RwLock[T] {
     return Option.Some(RwWriteGuard { .lock = &self.os, .got = &self.data });
   }
 
+  /// Consumes the lock, returning the data.
   pub fn into_inner(self) T {
     @os[windows] {
     } else {
@@ -259,7 +274,7 @@ implement[T] Drop : RwLock[T] {
   }
 }
 
-/// Held shared read, bind in scope
+/// Held shared read, bind in scope.
 pub struct RwReadGuard[T] {
   lock: *OsRwLock,
   got: *T,
@@ -291,7 +306,7 @@ implement[T] Drop : RwReadGuard[T] {
   }
 }
 
-/// Held exclusive write, bind in scope
+/// Held exclusive write, bind in scope.
 pub struct RwWriteGuard[T] {
   lock: *OsRwLock,
   got: *T,
@@ -364,7 +379,7 @@ implement[T] Arc[T] {
 
 fn arc_fetch_add(count: *i64, value: i64) i64 {
   @os[windows] {
-    return InterlockedExchangeAdd64(count, value);
+    return arc_win_add(count, value);
   } else @os[linux | android | darwin | freebsd] {
     return __atomic_fetch_add_8(count, value, ArcSeqCst);
   } else {
@@ -374,11 +389,23 @@ fn arc_fetch_add(count: *i64, value: i64) i64 {
 
 fn arc_fetch_sub(count: *i64) i64 {
   @os[windows] {
-    return InterlockedDecrement64(count);
+    return arc_win_add(count, -1);
   } else @os[linux | android | darwin | freebsd] {
     return __atomic_fetch_sub_8(count, 1, ArcSeqCst);
   } else {
     @panic("threads unsupported");
+  }
+}
+
+@os[windows] {
+  let arc_lock: WinSrwLock = WinSrwLock { .ptr = nullptr };
+
+  fn arc_win_add(count: *i64, value: i64) i64 {
+    AcquireSRWLockExclusive(&arc_lock);
+    const old = *count;
+    *count = old + value;
+    ReleaseSRWLockExclusive(&arc_lock);
+    return old;
   }
 }
 
@@ -432,5 +459,213 @@ implement[T: Display] Display : Arc[T] {
 implement[T: Debug] Debug : Arc[T] {
   fn debug[W: StrWriter](*const self, out: *W) {
     (*self.ptr).debug(out);
+  }
+}
+
+pub struct Once {
+  state: Mutex[bool],
+}
+
+implement Once {
+  pub fn new() Self {
+    return Self { .state = Mutex.new(false) };
+  }
+
+  pub fn is_done(*self) bool {
+    const guard = self.state.lock();
+
+    return *guard;
+  }
+
+  pub fn call_once[F: CallableOnce() void](*self, f: F) {
+    const guard = self.state.lock();
+
+    if (*guard) {
+      return;
+    };
+
+    f();
+    *guard = true;
+  }
+}
+
+pub struct Condvar {
+  os: OsCond,
+}
+
+implement Condvar {
+  pub fn new() Self {
+    let cond = Condvar { .os = @uninit() };
+
+    @os[windows] {
+      InitializeConditionVariable(&cond.os);
+    } else {
+      const rc = pthread_cond_init(&cond.os, nullptr);
+
+      if (rc != 0) {
+        @panic("condvar init failed");
+      };
+    }
+
+    return cond;
+  }
+
+  pub fn wait[T](*self, guard: *MutexGuard[T]) {
+    @os[windows] {
+      let _ = SleepConditionVariableCS(&self.os, guard.lock, INFINITE);
+    } else {
+      const rc = pthread_cond_wait(&self.os, guard.lock);
+
+      if (rc != 0) {
+        @panic("condvar wait failed");
+      };
+    }
+  }
+
+  pub fn notify_one(*self) {
+    @os[windows] {
+      WakeConditionVariable(&self.os);
+    } else {
+      let _ = pthread_cond_signal(&self.os);
+    }
+  }
+
+  pub fn notify_all(*self) {
+    @os[windows] {
+      WakeAllConditionVariable(&self.os);
+    } else {
+      let _ = pthread_cond_broadcast(&self.os);
+    }
+  }
+}
+
+implement Drop : Condvar {
+  fn drop(self) {
+    @os[windows] {
+      return;
+    } else {
+      let _ = pthread_cond_destroy(&self.os);
+    }
+  }
+}
+
+pub struct ChannelState[T] {
+  pub items: Deque[T],
+  pub capacity: usize,
+  pub closed: bool,
+}
+
+pub struct Channel[T] {
+  state: Mutex[ChannelState[T]],
+  not_empty: Condvar,
+  not_full: Condvar,
+}
+
+implement[T] Channel[T] {
+  pub fn new(capacity: usize) Self {
+    if (capacity == 0) {
+      @panic("channel capacity must be positive");
+    };
+
+    const state: ChannelState[T] = ChannelState#[T] {
+      .items = Deque#[T].new(),
+      .capacity = capacity,
+      .closed = false,
+    };
+    const mutex: Mutex[ChannelState[T]] = Mutex.new(state);
+
+    return Self {
+      .state = mutex,
+      .not_empty = Condvar.new(),
+      .not_full = Condvar.new(),
+    };
+  }
+
+  pub fn send(*self, value: T) bool {
+    let guard = self.state.lock();
+    let state = guard.data();
+
+    while (state.items.len() >= state.capacity && !state.closed) {
+      self.not_full.wait(&guard);
+    };
+
+    if (state.closed) {
+      return false;
+    };
+
+    state.items.push_back(value);
+    self.not_empty.notify_one();
+
+    return true;
+  }
+
+  pub fn recv(*self) Option[T] {
+    let guard = self.state.lock();
+    let state = guard.data();
+
+    while (state.items.len() == 0 && !state.closed) {
+      self.not_empty.wait(&guard);
+    };
+
+    if (state.items.len() == 0) {
+      return Option.None;
+    };
+
+    const value = state.items.pop_front().unwrap();
+
+    self.not_full.notify_one();
+
+    return Option.Some(value);
+  }
+
+  pub fn try_send(*self, value: T) bool {
+    let guard = self.state.lock();
+    let state = guard.data();
+
+    if (state.closed || state.items.len() >= state.capacity) {
+      return false;
+    };
+
+    state.items.push_back(value);
+    self.not_empty.notify_one();
+
+    return true;
+  }
+
+  pub fn try_recv(*self) Option[T] {
+    let guard = self.state.lock();
+    let state = guard.data();
+
+    if (state.items.len() == 0) {
+      return Option.None;
+    };
+
+    const value = state.items.pop_front().unwrap();
+
+    self.not_full.notify_one();
+
+    return Option.Some(value);
+  }
+
+  pub fn close(*self) {
+    const guard = self.state.lock();
+    let state = guard.data();
+
+    state.closed = true;
+
+    self.not_empty.notify_all();
+    self.not_full.notify_all();
+  }
+
+  pub fn is_closed(*self) bool {
+    const guard = self.state.lock();
+
+    return guard.data().closed;
+  }
+
+  pub fn len(*self) usize {
+    const guard = self.state.lock();
+
+    return guard.data().items.len();
   }
 }

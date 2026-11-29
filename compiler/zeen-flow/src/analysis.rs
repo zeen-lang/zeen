@@ -6,6 +6,7 @@ use miette::{Diagnostic, Severity};
 use smol_str::SmolStr;
 use zeen_ast::Source;
 use zeen_ast::expressions::UnaryOp;
+use zeen_hir::HirMacroKind;
 use zeen_mir::{
     BasicBlock, BlockId, CallTarget, LocalId, LocalKind, MirFunctionId, MirProgram, MirStatement,
     Mutability, Operand, Place, PlaceElem, Rvalue, Terminator, place_is_global,
@@ -826,6 +827,16 @@ impl<'ctx> DataFlow<'ctx> {
                     mutated.insert(place.local);
                 }
             }
+
+            if let Terminator::MacroCall {
+                kind: HirMacroKind::MemSet | HirMacroKind::MemCpy,
+                args,
+                ..
+            } = &block.terminator
+                && let Some(Operand::Copy(place, _) | Operand::Move(place, _)) = args.first()
+            {
+                mutated.insert(place.local);
+            }
         }
 
         for (index, info) in snapshot.locals.iter().enumerate() {
@@ -1306,7 +1317,11 @@ fn apply_borrow_stmt(state: &mut BorrowState, stmt: &MirStatement) {
             if place_is_global(ref_place) {
                 write(state, HashSet::default());
             } else {
-                write(state, HashSet::from_iter([ref_place.local]));
+                let mut roots = state.get(&ref_place.local).cloned().unwrap_or_default();
+                if roots.is_empty() {
+                    roots.insert(ref_place.local);
+                }
+                write(state, roots);
             }
         }
 

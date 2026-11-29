@@ -15,6 +15,8 @@ use std.c.types;
   pub extern fn close(fd: c_int) c_int;
 
   pub extern fn dup(fd: c_int) c_int;
+  pub extern fn lseek(fd: c_int, offset: c_off_t, whence: c_int) c_off_t;
+  pub extern fn ftruncate(fd: c_int, length: c_off_t) c_int;
   pub extern fn dup2(src: c_int, dst: c_int) c_int;
   pub extern fn pipe(fds: *c_int) c_int;
 
@@ -36,6 +38,8 @@ use std.c.types;
   pub extern fn unlink(path: [*]const char) c_int;
   pub extern fn rmdir(path: [*]const char) c_int;
   pub extern fn readlink(path: [*]const char, buf: [*]char, size: c_size_t) c_ssize_t;
+  pub extern fn symlink(target: [*]const char, link_path: [*]const char) c_int;
+  pub extern fn linkat(old_dir: c_int, old_path: [*]const char, new_dir: c_int, new_path: [*]const char, flags: c_int) c_int;
 
   pub extern let environ: [*][*]char;
 

@@ -145,7 +145,9 @@ mod tests {
             self.resolution
                 .defs
                 .iter()
-                .find(|(_, def)| self.name(def) == name)
+                .find(|(_, def)| {
+                    !matches!(def.kind, DefKind::InterfaceSelfPlaceholder) && self.name(def) == name
+                })
                 .map(|(id, _)| *id)
         }
     }

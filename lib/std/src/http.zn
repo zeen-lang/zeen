@@ -2,6 +2,8 @@ use std.string;
 use std.collections.list;
 use std.io;
 use std.net;
+use std.fmt;
+use std.url;
 
 comptime MaxRequestBodySize = 8 * 1024 * 1024;
 
@@ -29,10 +31,24 @@ pub struct Headers {
 }
 
 implement Headers {
+  pub fn new() Self {
+    return Self { .inner = List#[Header].new() };
+  }
+
+  pub fn len(*const self) usize {
+    return self.inner.len();
+  }
+
+  pub fn at(*const self, index: usize) Option[*Header] {
+    return self.inner.get_ptr(index);
+  }
+
+  /// Adds one header field.
   pub fn push(*self, name: String, value: String) {
     self.inner.push(Header { .name = name, .value = value });
   }
 
+  /// Value of the first header with `name`.
   pub fn get(*const self, name: []const char) Option[String] {
     let i: usize = 0;
 
@@ -88,6 +104,7 @@ pub struct Request {
 }
 
 implement Request {
+  /// Value of the first header with `name`.
   pub fn header(*const self, name: []const char) Option[String] {
     self.headers.get(name)
   }
@@ -100,6 +117,7 @@ pub struct Response {
 }
 
 implement Response {
+  /// Response with `status` and `body`.
   pub fn new(status: u16, body: []const char) Self {
     Self {
       .status = status,
@@ -107,6 +125,7 @@ implement Response {
     }
   }
 
+  /// Response with `status` and an empty body.
   pub fn empty(status: u16) Self {
     Self {
       .status = status,
@@ -114,14 +133,17 @@ implement Response {
     }
   }
 
+  /// Status code.
   pub fn status_code(*const self) u16 {
     self.status
   }
 
+  /// Changes the status code.
   pub fn set_status_code(*self, code: u16) {
     self.status = code;
   }
 
+  /// `200 OK` response.
   pub fn ok(body: []const char) Self {
     Self {
       .status = 200,
@@ -129,6 +151,7 @@ implement Response {
     }
   }
 
+  /// `404 Not Found` response.
   pub fn not_found() Self {
     Self {
       .status = 404,
@@ -136,6 +159,7 @@ implement Response {
     }
   }
 
+  /// `100 Continue` response.
   pub fn continue_() Self {
     Self {
       .status = 100,
@@ -143,6 +167,7 @@ implement Response {
     }
   }
 
+  /// `101 Switching Protocols` response.
   pub fn switching_protocols() Self {
     Self {
       .status = 101,
@@ -150,6 +175,7 @@ implement Response {
     }
   }
 
+  /// `102 Processing` response.
   pub fn processing() Self {
     Self {
       .status = 102,
@@ -157,6 +183,7 @@ implement Response {
     }
   }
 
+  /// `103 Early Hints` response.
   pub fn early_hints() Self {
     Self {
       .status = 103,
@@ -164,6 +191,7 @@ implement Response {
     }
   }
 
+  /// `201 Created` response.
   pub fn created(body: []const char) Self {
     Self {
       .status = 201,
@@ -171,6 +199,7 @@ implement Response {
     }
   }
 
+  /// `202 Accepted` response.
   pub fn accepted(body: []const char) Self {
     Self {
       .status = 202,
@@ -178,6 +207,7 @@ implement Response {
     }
   }
 
+  /// `203 Non-Authoritative Information` response.
   pub fn non_authoritative_information(body: []const char) Self {
     Self {
       .status = 203,
@@ -185,6 +215,7 @@ implement Response {
     }
   }
 
+  /// `204 No Content` response.
   pub fn no_content() Self {
     Self {
       .status = 204,
@@ -192,6 +223,7 @@ implement Response {
     }
   }
 
+  /// `205 Reset Content` response.
   pub fn reset_content() Self {
     Self {
       .status = 205,
@@ -199,6 +231,7 @@ implement Response {
     }
   }
 
+  /// `206 Partial Content` response.
   pub fn partial_content(body: []const char) Self {
     Self {
       .status = 206,
@@ -206,6 +239,7 @@ implement Response {
     }
   }
 
+  /// `207 Multi-Status` response.
   pub fn multi_status(body: []const char) Self {
     Self {
       .status = 207,
@@ -213,6 +247,7 @@ implement Response {
     }
   }
 
+  /// `208 Already Reported` response.
   pub fn already_reported(body: []const char) Self {
     Self {
       .status = 208,
@@ -220,6 +255,7 @@ implement Response {
     }
   }
 
+  /// `226 IM Used` response.
   pub fn im_used(body: []const char) Self {
     Self {
       .status = 226,
@@ -227,6 +263,7 @@ implement Response {
     }
   }
 
+  /// `300 Multiple Choices` response.
   pub fn multiple_choices(body: []const char) Self {
     Self {
       .status = 300,
@@ -234,6 +271,7 @@ implement Response {
     }
   }
 
+  /// `301 Moved Permanently` response.
   pub fn moved_permanently(body: []const char) Self {
     Self {
       .status = 301,
@@ -241,6 +279,7 @@ implement Response {
     }
   }
 
+  /// `302 Found` response.
   pub fn found(body: []const char) Self {
     Self {
       .status = 302,
@@ -248,6 +287,7 @@ implement Response {
     }
   }
 
+  /// `303 See Other` response.
   pub fn see_other(body: []const char) Self {
     Self {
       .status = 303,
@@ -255,6 +295,7 @@ implement Response {
     }
   }
 
+  /// `304 Not Modified` response.
   pub fn not_modified() Self {
     Self {
       .status = 304,
@@ -262,6 +303,7 @@ implement Response {
     }
   }
 
+  /// `305 Use Proxy` response.
   pub fn use_proxy(body: []const char) Self {
     Self {
       .status = 305,
@@ -269,6 +311,7 @@ implement Response {
     }
   }
 
+  /// `307 Temporary Redirect` response.
   pub fn temporary_redirect(body: []const char) Self {
     Self {
       .status = 307,
@@ -276,6 +319,7 @@ implement Response {
     }
   }
 
+  /// `308 Permanent Redirect` response.
   pub fn permanent_redirect(body: []const char) Self {
     Self {
       .status = 308,
@@ -283,6 +327,7 @@ implement Response {
     }
   }
 
+  /// `400 Bad Request` response.
   pub fn bad_request(body: []const char) Self {
     Self {
       .status = 400,
@@ -290,6 +335,7 @@ implement Response {
     }
   }
 
+  /// `401 Unauthorized` response.
   pub fn unauthorized(body: []const char) Self {
     Self {
       .status = 401,
@@ -297,6 +343,7 @@ implement Response {
     }
   }
 
+  /// `402 Payment Required` response.
   pub fn payment_required(body: []const char) Self {
     Self {
       .status = 402,
@@ -304,6 +351,7 @@ implement Response {
     }
   }
 
+  /// `403 Forbidden` response.
   pub fn forbidden(body: []const char) Self {
     Self {
       .status = 403,
@@ -311,6 +359,7 @@ implement Response {
     }
   }
 
+  /// `405 Method Not Allowed` response.
   pub fn method_not_allowed(body: []const char) Self {
     Self {
       .status = 405,
@@ -318,6 +367,7 @@ implement Response {
     }
   }
 
+  /// `406 Not Acceptable` response.
   pub fn not_acceptable(body: []const char) Self {
     Self {
       .status = 406,
@@ -325,6 +375,7 @@ implement Response {
     }
   }
 
+  /// `407 Proxy Authentication Required` response.
   pub fn proxy_authentication_required(body: []const char) Self {
     Self {
       .status = 407,
@@ -332,6 +383,7 @@ implement Response {
     }
   }
 
+  /// `408 Request Timeout` response.
   pub fn request_timeout(body: []const char) Self {
     Self {
       .status = 408,
@@ -339,6 +391,7 @@ implement Response {
     }
   }
 
+  /// `409 Conflict` response.
   pub fn conflict(body: []const char) Self {
     Self {
       .status = 409,
@@ -346,6 +399,7 @@ implement Response {
     }
   }
 
+  /// `410 Gone` response.
   pub fn gone(body: []const char) Self {
     Self {
       .status = 410,
@@ -353,6 +407,7 @@ implement Response {
     }
   }
 
+  /// `411 Length Required` response.
   pub fn length_required(body: []const char) Self {
     Self {
       .status = 411,
@@ -360,6 +415,7 @@ implement Response {
     }
   }
 
+  /// `412 Precondition Failed` response.
   pub fn precondition_failed(body: []const char) Self {
     Self {
       .status = 412,
@@ -367,6 +423,7 @@ implement Response {
     }
   }
 
+  /// `413 Payload Too Large` response.
   pub fn payload_too_large(body: []const char) Self {
     Self {
       .status = 413,
@@ -374,6 +431,7 @@ implement Response {
     }
   }
 
+  /// `414 URI Too Long` response.
   pub fn uri_too_long(body: []const char) Self {
     Self {
       .status = 414,
@@ -381,6 +439,7 @@ implement Response {
     }
   }
 
+  /// `415 Unsupported Media Type` response.
   pub fn unsupported_media_type(body: []const char) Self {
     Self {
       .status = 415,
@@ -388,6 +447,7 @@ implement Response {
     }
   }
 
+  /// `416 Range Not Satisfiable` response.
   pub fn range_not_satisfiable(body: []const char) Self {
     Self {
       .status = 416,
@@ -395,6 +455,7 @@ implement Response {
     }
   }
 
+  /// `417 Expectation Failed` response.
   pub fn expectation_failed(body: []const char) Self {
     Self {
       .status = 417,
@@ -402,6 +463,7 @@ implement Response {
     }
   }
 
+  /// `418 I Am A Teapot` response.
   pub fn im_a_teapot(body: []const char) Self {
     Self {
       .status = 418,
@@ -409,6 +471,7 @@ implement Response {
     }
   }
 
+  /// `421 Misdirected Request` response.
   pub fn misdirected_request(body: []const char) Self {
     Self {
       .status = 421,
@@ -416,6 +479,7 @@ implement Response {
     }
   }
 
+  /// `422 Unprocessable Content` response.
   pub fn unprocessable_content(body: []const char) Self {
     Self {
       .status = 422,
@@ -423,6 +487,7 @@ implement Response {
     }
   }
 
+  /// `423 Locked` response.
   pub fn locked(body: []const char) Self {
     Self {
       .status = 423,
@@ -430,6 +495,7 @@ implement Response {
     }
   }
 
+  /// `424 Failed Dependency` response.
   pub fn failed_dependency(body: []const char) Self {
     Self {
       .status = 424,
@@ -437,6 +503,7 @@ implement Response {
     }
   }
 
+  /// `425 Too Early` response.
   pub fn too_early(body: []const char) Self {
     Self {
       .status = 425,
@@ -444,6 +511,7 @@ implement Response {
     }
   }
 
+  /// `426 Upgrade Required` response.
   pub fn upgrade_required(body: []const char) Self {
     Self {
       .status = 426,
@@ -451,6 +519,7 @@ implement Response {
     }
   }
 
+  /// `428 Precondition Required` response.
   pub fn precondition_required(body: []const char) Self {
     Self {
       .status = 428,
@@ -458,6 +527,7 @@ implement Response {
     }
   }
 
+  /// `429 Too Many Requests` response.
   pub fn too_many_requests(body: []const char) Self {
     Self {
       .status = 429,
@@ -465,6 +535,7 @@ implement Response {
     }
   }
 
+  /// `431 Request Header Fields Too Large` response.
   pub fn request_header_fields_too_large(body: []const char) Self {
     Self {
       .status = 431,
@@ -472,6 +543,7 @@ implement Response {
     }
   }
 
+  /// `451 Unavailable For Legal Reasons` response.
   pub fn unavailable_for_legal_reasons(body: []const char) Self {
     Self {
       .status = 451,
@@ -479,6 +551,7 @@ implement Response {
     }
   }
 
+  /// `500 Internal Server Error` response.
   pub fn internal_server_error(body: []const char) Self {
     Self {
       .status = 500,
@@ -486,6 +559,7 @@ implement Response {
     }
   }
 
+  /// `501 Not Implemented` response.
   pub fn not_implemented(body: []const char) Self {
     Self {
       .status = 501,
@@ -493,6 +567,7 @@ implement Response {
     }
   }
 
+  /// `502 Bad Gateway` response.
   pub fn bad_gateway(body: []const char) Self {
     Self {
       .status = 502,
@@ -500,6 +575,7 @@ implement Response {
     }
   }
 
+  /// `503 Service Unavailable` response.
   pub fn service_unavailable(body: []const char) Self {
     Self {
       .status = 503,
@@ -507,6 +583,7 @@ implement Response {
     }
   }
 
+  /// `504 Gateway Timeout` response.
   pub fn gateway_timeout(body: []const char) Self {
     Self {
       .status = 504,
@@ -514,6 +591,7 @@ implement Response {
     }
   }
 
+  /// `505 HTTP Version Not Supported` response.
   pub fn http_version_not_supported(body: []const char) Self {
     Self {
       .status = 505,
@@ -521,6 +599,7 @@ implement Response {
     }
   }
 
+  /// `506 Variant Also Negotiates` response.
   pub fn variant_also_negotiates(body: []const char) Self {
     Self {
       .status = 506,
@@ -528,6 +607,7 @@ implement Response {
     }
   }
 
+  /// `507 Insufficient Storage` response.
   pub fn insufficient_storage(body: []const char) Self {
     Self {
       .status = 507,
@@ -535,6 +615,7 @@ implement Response {
     }
   }
 
+  /// `508 Loop Detected` response.
   pub fn loop_detected(body: []const char) Self {
     Self {
       .status = 508,
@@ -542,6 +623,7 @@ implement Response {
     }
   }
 
+  /// `510 Not Extended` response.
   pub fn not_extended(body: []const char) Self {
     Self {
       .status = 510,
@@ -549,6 +631,7 @@ implement Response {
     }
   }
 
+  /// `511 Network Authentication Required` response.
   pub fn network_authentication_required(body: []const char) Self {
     Self {
       .status = 511,
@@ -556,16 +639,17 @@ implement Response {
     }
   }
 
+  /// Writes the response into the stream.
   pub fn send(*self, stream: *TcpStream) Result[void, IoError] {
-    let head = @format(
+    const head = @format(
       "HTTP/1.1 {} {}\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
       self.status,
       status_text(self.status),
       self.body.len(),
     );
 
-    (*stream).write_all(head.slice(..))?;
-    (*stream).write_all(self.body.slice(..))?;
+    const _ = stream.write_all(head.slice(..))?;
+    const _ = stream.write_all(self.body.slice(..))?;
 
     return Result.Ok(.{});
   }
@@ -639,12 +723,417 @@ fn status_text(status: u16) []const char {
   }
 }
 
+/// Plain HTTP/1.1 client. Only `http://` URLs are supported.
+pub struct Client {}
+
+/// Parsed client response.
+pub struct ClientResponse {
+  status: u16,
+  headers: Headers,
+  _body: String,
+}
+
+implement ClientResponse {
+  pub fn status_code(*const self) u16 {
+    return self.status;
+  }
+
+  pub fn header(*const self, name: []const char) Option[String] {
+    return self.headers.get(name);
+  }
+
+  pub fn body(*const self) []const char {
+    return self._body.slice(..);
+  }
+}
+
+implement Client {
+  pub fn new() Self {
+    return Self {};
+  }
+
+  pub fn get(*const self, url: []const char) Result[ClientResponse, IoError] {
+    const headers = Headers.new();
+    return self.request(Method.Get, url, &headers, "");
+  }
+
+  pub fn post(*const self, url: []const char, body: []const char) Result[ClientResponse, IoError] {
+    const headers = Headers.new();
+    return self.request(Method.Post, url, &headers, body);
+  }
+
+  pub fn request(
+    *const self,
+    method: Method,
+    url: []const char,
+    headers: *const Headers,
+    body: []const char,
+  ) Result[ClientResponse, IoError] {
+    const parsed = Url.parse(url);
+
+    if (parsed.is_none()) {
+      return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad url"));
+    };
+
+    const target = parsed.unwrap();
+
+    if (!is_http_scheme(target.scheme())) {
+      return Result.Err(IoError.new(IoErrorKind.Unsupported, "only http is supported"));
+    };
+
+    const port = if (target.port().is_some()) { target.port().unwrap() } else { @as(u16, 80) };
+    const addr = SocketAddr.resolve(target.host(), port)?;
+    let stream = TcpStream.connect(&addr)?;
+
+    const request = build_request(method, &target, headers, body);
+    const _ = stream.write_all(request.slice(..))?;
+
+    const raw = String.new();
+    const _ = stream.read_to_string(&raw)?;
+
+    return parse_response(method, &raw);
+  }
+}
+
+fn is_http_scheme(scheme: []const char) bool {
+  if (scheme.len != 4) {
+    return false;
+  };
+
+  return lower_byte(scheme.ptr[0]) == 'h'
+    && lower_byte(scheme.ptr[1]) == 't'
+    && lower_byte(scheme.ptr[2]) == 't'
+    && lower_byte(scheme.ptr[3]) == 'p';
+}
+
+fn method_name(method: Method) []const char {
+  return switch (method) {
+    .Get => "GET",
+    .Post => "POST",
+    .Put => "PUT",
+    .Delete => "DELETE",
+    .Patch => "PATCH",
+    .Head => "HEAD",
+    .Options => "OPTIONS",
+    .Unknown => "GET",
+  };
+}
+
+fn build_request(method: Method, url: *const Url, headers: *const Headers, body: []const char) String {
+  let out = String.new();
+  out.push_str(method_name(method));
+  out.push(' ');
+  out.push_str(url.path());
+
+  switch (url.query()) {
+    .Some(query) => {
+      out.push('?');
+      out.push_str(query);
+    },
+    .None => {},
+  };
+
+  out.push_str(" HTTP/1.1\r\n");
+
+  if (headers.get("host").is_none()) {
+    out.push_str("Host: ");
+    out.push_str(url.host());
+
+    if (url.port().is_some() && url.port().unwrap() != 80) {
+      out.push(':');
+      Fmt.write_uint(&out, @as(u64, url.port().unwrap()));
+    };
+
+    out.push_str("\r\n");
+  };
+
+  let i: usize = 0;
+
+  while (i < headers.len()) {
+    const header = headers.at(i).unwrap();
+    out.push_str((*header).name.slice(..));
+    out.push_str(": ");
+    out.push_str((*header).value.slice(..));
+    out.push_str("\r\n");
+    i += 1;
+  };
+
+  out.push_str("Connection: close\r\n");
+
+  if (body.len > 0 || method == Method.Post || method == Method.Put || method == Method.Patch) {
+    out.push_str("Content-Length: ");
+    Fmt.write_uint(&out, @as(u64, body.len));
+    out.push_str("\r\n");
+  };
+
+  out.push_str("\r\n");
+  out.push_str(body);
+
+  return out;
+}
+
+fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoError] {
+  const split = (*raw).find_str("\r\n\r\n");
+
+  if (split.is_none()) {
+    return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad response"));
+  };
+
+  const at = split.unwrap();
+  const body_start = at + 4;
+  const head = String.from((*raw).slice(..)[0..at]);
+  const body_raw = (*raw).slice(..)[body_start..(*raw).len()];
+
+  const lines = head.split('\n');
+
+  if (lines.is_empty()) {
+    return Result.Err(IoError.new(IoErrorKind.InvalidData, "empty response"));
+  };
+
+  const status_line = String.from(lines.get_ptr(0).unwrap().trim_end());
+  const parts = status_line.split(' ');
+
+  if (parts.len() < 2) {
+    return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status line"));
+  };
+
+  const status = parse_status(parts.get_ptr(1).unwrap())?;
+  let headers = Headers.new();
+  let i: usize = 1;
+
+  while (i < lines.len()) {
+    const line = lines.get_ptr(i).unwrap();
+    const text = (*line).trim_end();
+
+    if (text.len == 0) {
+      break;
+    };
+
+    switch (find_colon(text)) {
+      .Some(colon) => {
+        const value_start = colon + 1;
+        headers.push(
+          String.from(trim_view(text.ptr, colon)),
+          String.from(trim_view(text.ptr + value_start, text.len - value_start)),
+        );
+      },
+      .None => {
+        return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad header line"));
+      },
+    };
+
+    i += 1;
+  };
+
+  if (method == Method.Head || status == 204 || status == 304) {
+    return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = String.new() });
+  };
+
+  let chunked = false;
+  const encoding = headers.get("transfer-encoding");
+
+  if (encoding.is_some()) {
+    const encoding_text = encoding.unwrap();
+
+    if (contains_ci(encoding_text.slice(..), "chunked")) {
+      chunked = true;
+    };
+  };
+
+  if (chunked) {
+    const body = decode_chunked(body_raw)?;
+    return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = body });
+  };
+
+  const length = headers.get("content-length");
+
+  if (length.is_some()) {
+    const length_text = length.unwrap();
+    const parsed = Fmt.parse_u64(length_text.slice(..));
+
+    if (parsed.is_none()) {
+      return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad content length"));
+    };
+
+    const want = parsed.unwrap();
+
+    if (want > @as(u64, body_raw.len)) {
+      return Result.Err(IoError.new(IoErrorKind.UnexpectedEof, "short response body"));
+    };
+
+    const body = String.from(body_raw[0..@as(usize, want)]);
+    return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = body });
+  };
+
+  return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = String.from(body_raw) });
+}
+
+fn parse_status(text: *String) Result[u16, IoError] {
+  if ((*text).len() != 3) {
+    return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
+  };
+
+  let value: u32 = 0;
+  let i: usize = 0;
+
+  while (i < 3) {
+    const c = @as(u32, (*text).get(i).unwrap());
+
+    if (c < @as(u32, '0') || c > @as(u32, '9')) {
+      return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
+    };
+
+    value = value * 10 + (c - @as(u32, '0'));
+    i += 1;
+  };
+
+  return Result.Ok(@as(u16, value));
+}
+
+fn decode_chunked(raw: []const char) Result[String, IoError] {
+  let out = String.new();
+  let pos: usize = 0;
+
+  while (true) {
+    const line_end = find_crlf(raw, pos);
+
+    if (line_end.is_none()) {
+      return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk"));
+    };
+
+    const line = raw[pos..line_end.unwrap()];
+    const size = parse_chunk_size(line, raw.len)?;
+    pos = line_end.unwrap() + 2;
+
+    if (size == 0) {
+      break;
+    };
+
+    if (pos + size + 2 > raw.len) {
+      return Result.Err(IoError.new(IoErrorKind.UnexpectedEof, "short chunk"));
+    };
+
+    out.push_str(raw[pos..pos + size]);
+    pos += size;
+
+    if (raw.ptr[pos] != '\r' || raw.ptr[pos + 1] != '\n') {
+      return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk terminator"));
+    };
+
+    pos += 2;
+  };
+
+  return Result.Ok(out);
+}
+
+fn parse_chunk_size(line: []const char, limit: usize) Result[usize, IoError] {
+  let value: u64 = 0;
+  let digits: usize = 0;
+  let i: usize = 0;
+
+  while (i < line.len) {
+    const c = line.ptr[i];
+
+    if (c == ';' || c == ' ' || c == '\t') {
+      break;
+    };
+
+    const digit = hex_value(c);
+
+    if (digit.is_none()) {
+      return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk size"));
+    };
+
+    if (value > @as(u64, limit) / 16) {
+      return Result.Err(IoError.new(IoErrorKind.InvalidData, "chunk too large"));
+    };
+
+    value = value * 16 + @as(u64, digit.unwrap());
+
+    if (value > @as(u64, limit)) {
+      return Result.Err(IoError.new(IoErrorKind.InvalidData, "chunk too large"));
+    };
+
+    digits += 1;
+    i += 1;
+  };
+
+  if (digits == 0) {
+    return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk size"));
+  };
+
+  return Result.Ok(@as(usize, value));
+}
+
+fn hex_value(c: char) Option[u32] {
+  const value = @as(u32, c);
+
+  if (value >= @as(u32, '0') && value <= @as(u32, '9')) {
+    return Option.Some(value - @as(u32, '0'));
+  };
+
+  if (value >= @as(u32, 'a') && value <= @as(u32, 'f')) {
+    return Option.Some(value - @as(u32, 'a') + 10);
+  };
+
+  if (value >= @as(u32, 'A') && value <= @as(u32, 'F')) {
+    return Option.Some(value - @as(u32, 'A') + 10);
+  };
+
+  return Option.None;
+}
+
+fn find_crlf(text: []const char, from: usize) Option[usize] {
+  let i = from;
+
+  while (i + 1 < text.len) {
+    if (text.ptr[i] == '\r' && text.ptr[i + 1] == '\n') {
+      return Option.Some(i);
+    };
+
+    i += 1;
+  };
+
+  return Option.None;
+}
+
+fn contains_ci(text: []const char, needle: []const char) bool {
+  if (needle.len == 0 || text.len < needle.len) {
+    return false;
+  };
+
+  let i: usize = 0;
+
+  while (i + needle.len <= text.len) {
+    let same = true;
+    let k: usize = 0;
+
+    while (k < needle.len) {
+      if (lower_byte(text.ptr[i + k]) != lower_byte(needle.ptr[k])) {
+        same = false;
+        break;
+      };
+
+      k += 1;
+    };
+
+    if (same) {
+      return true;
+    };
+
+    i += 1;
+  };
+
+  return false;
+}
+
 /// Blocking single threaded HTTP server.
 pub struct HttpServer {
   listener: TcpListener,
 }
 
 implement HttpServer {
+  /// Listener for the address.
   pub fn bind(addr: *const SocketAddr) Result[Self, IoError] {
     switch (TcpListener.bind(addr)) {
       .Ok(listener) => Result.Ok(Self { .listener = listener }),
@@ -654,6 +1143,7 @@ implement HttpServer {
     };
   }
 
+  /// Next incoming connection, waits until one arrives.
   pub fn accept(*const self) Result[TcpStream, IoError] {
     self.listener.accept()
   }
@@ -670,10 +1160,14 @@ implement HttpServer {
     let head = String.new();
 
     while (true) {
-      switch ((*stream).read(&head)) {
+      let chunk: [256]char = @uninit();
+
+      switch ((*stream).read(chunk[..])) {
         .Ok(got) => if (got == 0) {
           break;
-        } else {},
+        } else {
+          head.push_str(chunk[0..got]);
+        },
         .Err(e) => {
           return Result.Err(e);
         },

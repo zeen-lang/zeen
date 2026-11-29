@@ -1,0 +1,102 @@
+use std.collections.list;
+use std.compress.deflate;
+
+/// Zlib streams (RFC 1950).
+pub struct Zlib {
+  /// Compress `data` into a zlib stream.
+  pub fn compress[T](data: []const T) List[u8] {
+    return Self.compress_bytes(@as([]const u8, data));
+  }
+
+  fn compress_bytes(data: []const u8) List[u8] {
+    let out = List#[u8].new();
+
+    out.push(120);
+    out.push(1);
+
+    const body = Deflate.compress(data);
+    const bytes = body.slice(..);
+
+    let i: usize = 0;
+    while (i < bytes.len) {
+      out.push(bytes[i]);
+      i += 1;
+    };
+
+    const checksum = Adler32.hash(data);
+
+    out.push(@as(u8, (checksum >> 24) & 255));
+    out.push(@as(u8, (checksum >> 16) & 255));
+    out.push(@as(u8, (checksum >> 8) & 255));
+    out.push(@as(u8, checksum & 255));
+
+    return out;
+  }
+
+  /// Decompress a zlib stream, `None` on malformed input.
+  pub fn decompress(data: []const u8) Option[List[u8]] {
+    if (data.len < 6) {
+      return Option.None;
+    };
+
+    const cmf = @as(u32, data[0]);
+    const flg = @as(u32, data[1]);
+
+    if ((cmf & 15) != 8) {
+      return Option.None;
+    };
+
+    if ((cmf >> 4) > 7) {
+      return Option.None;
+    };
+
+    if ((cmf * 256 + flg) % 31 != 0) {
+      return Option.None;
+    };
+
+    if ((flg & 32) != 0) {
+      return Option.None;
+    };
+
+    const end = data.len - 4;
+    const inflated = Deflate.decompress(data[2..end]);
+
+    if (inflated.is_none()) {
+      return Option.None;
+    };
+
+    const out = inflated.unwrap();
+    const expected = read_be_u32(data, end);
+
+    if (Adler32.hash(out.slice(..)) != expected) {
+      return Option.None;
+    };
+
+    return Option.Some(out);
+  }
+}
+
+struct Adler32 {
+  pub fn hash(data: []const u8) u32 {
+    let a: u32 = 1;
+    let b: u32 = 0;
+    let i: usize = 0;
+
+    while (i < data.len) {
+      a = (a + @as(u32, data[i])) % 65521;
+      b = (b + a) % 65521;
+      i += 1;
+    };
+
+    return (b << 16) | a;
+  }
+}
+
+fn read_be_u32(data: []const u8, at: usize) u32 {
+  const b0 = @as(u32, data[at]) << 24;
+  const b1 = @as(u32, data[at + 1]) << 16;
+  const b2 = @as(u32, data[at + 2]) << 8;
+  const b3 = @as(u32, data[at + 3]);
+
+  return (b0 | b1) | (b2 | b3);
+}

@@ -20,7 +20,7 @@ use zeen_hir::{
 use zeen_resolve::{DefId, DefKind, ResolutionResult};
 use zeen_typecheck::{
     coerce::builtin_is_integer,
-    format_str::{FormatChunk, FormatSpec},
+    format_str::{FormatChunk, FormatKind, FormatSpec},
     result::{CallResolution, OperatorResolution, TypeCheckResult},
 };
 use zeen_types::{
@@ -75,6 +75,7 @@ fn is_generic_fn(hir_fn: &HirFn, owner: Option<DefId>, typecheck: &TypeCheckResu
 
     has_params(typecheck.struct_generics.get(&owner))
         || has_params(typecheck.enum_generics.get(&owner))
+        || has_params(typecheck.builtin_shape_generics.get(&owner))
 }
 
 fn is_library_root(resolution: &ResolutionResult, def_id: DefId, hir_fn: &HirFn) -> bool {
@@ -485,11 +486,20 @@ impl<'ctx> MirLowering<'ctx> {
     }
 
     fn collect_struct_layout(&self, ty: TypeId, missing: &mut Vec<(TypeId, DefId)>) {
-        if let Type::Struct { def_id, .. } = self.typecheck.interner.get(ty).clone()
-            && !self.program.struct_layouts.contains_key(&ty)
-            && !missing.iter().any(|(t, _)| *t == ty)
-        {
-            missing.push((ty, def_id));
+        match self.typecheck.interner.get(ty).clone() {
+            Type::Struct { def_id, .. } => {
+                if !self.program.struct_layouts.contains_key(&ty)
+                    && !missing.iter().any(|(t, _)| *t == ty)
+                {
+                    missing.push((ty, def_id));
+                }
+            }
+            Type::Pointer { inner, .. } | Type::ManyPointer { inner, .. } => {
+                self.collect_struct_layout(inner, missing);
+            }
+            Type::Slice { element, .. } => self.collect_struct_layout(element, missing),
+            Type::Array { element, .. } => self.collect_struct_layout(element, missing),
+            _ => {}
         }
     }
 
@@ -2786,9 +2796,9 @@ impl<'ctx> MirLowering<'ctx> {
                     kind: HirMacroKind::Panic,
                     format_chunks: Some(vec![
                         FormatChunk::Literal("enum tag mismatch: requested tag `".into()),
-                        FormatChunk::Arg(FormatSpec::Display),
+                        FormatChunk::Arg(FormatSpec::plain(FormatKind::Display)),
                         FormatChunk::Literal("` but found `".into()),
-                        FormatChunk::Arg(FormatSpec::Display),
+                        FormatChunk::Arg(FormatSpec::plain(FormatKind::Display)),
                         FormatChunk::Literal("`".into()),
                     ]),
                     args: vec![
@@ -5226,6 +5236,43 @@ impl<'ctx> MirLowering<'ctx> {
 
                 HirMacroKind::Uninit => (block, Operand::Constant(ConstValue::Void, None)),
 
+                HirMacroKind::MemSet | HirMacroKind::MemCpy => {
+                    let kind = kind.0;
+                    let mut block = block;
+                    let mut operands = Vec::with_capacity(args.len());
+                    let mut arg_types = Vec::with_capacity(args.len());
+
+                    for arg in args {
+                        let ty = self.expr_type(fb, arg);
+                        let (next_block, operand) = self.lower_expr_to_operand(fb, arg, block);
+                        block = next_block;
+                        operands.push(operand);
+                        arg_types.push(ty);
+                    }
+
+                    let void_ty = self.typecheck.interner.intern(Type::Void);
+                    let dest = fb.new_temp(void_ty);
+                    let next = fb.new_block();
+
+                    fb.set_terminator(
+                        block,
+                        Terminator::MacroCall {
+                            kind,
+                            format_chunks: None,
+                            args: operands,
+                            arg_types,
+                            destination: Place::from_local(dest),
+                            target: Some(next),
+                            source: Some(expr.source.clone()),
+                        },
+                    );
+
+                    (
+                        next,
+                        Operand::Constant(ConstValue::Void, Some(expr.source.clone())),
+                    )
+                }
+
                 HirMacroKind::Unknown => panic!("unknown macro reached MIR lowering"),
             },
 
@@ -6747,9 +6794,9 @@ impl<'ctx> MirLowering<'ctx> {
                 kind: HirMacroKind::Panic,
                 format_chunks: Some(vec![
                     FormatChunk::Literal("index out of bounds: the len is ".into()),
-                    FormatChunk::Arg(FormatSpec::Display),
+                    FormatChunk::Arg(FormatSpec::plain(FormatKind::Display)),
                     FormatChunk::Literal(" but the index is ".into()),
-                    FormatChunk::Arg(FormatSpec::Display),
+                    FormatChunk::Arg(FormatSpec::plain(FormatKind::Display)),
                 ]),
                 args: vec![
                     len_operand,
@@ -7075,11 +7122,11 @@ impl<'ctx> MirLowering<'ctx> {
                 kind: HirMacroKind::Panic,
                 format_chunks: Some(vec![
                     FormatChunk::Literal("slice index out of bounds: the len is ".into()),
-                    FormatChunk::Arg(FormatSpec::Display),
+                    FormatChunk::Arg(FormatSpec::plain(FormatKind::Display)),
                     FormatChunk::Literal(" but the range is ".into()),
-                    FormatChunk::Arg(FormatSpec::Display),
+                    FormatChunk::Arg(FormatSpec::plain(FormatKind::Display)),
                     FormatChunk::Literal("..".into()),
-                    FormatChunk::Arg(FormatSpec::Display),
+                    FormatChunk::Arg(FormatSpec::plain(FormatKind::Display)),
                 ]),
                 args: vec![
                     len_operand,
@@ -7388,11 +7435,11 @@ impl<'ctx> MirLowering<'ctx> {
                             let ty = arg.map(|a| self.expr_type(fb, a));
                             let err_ty = self.typecheck.interner.error();
                             let rendered_ty = ty.unwrap_or(err_ty);
-                            let is_container_debug = matches!(spec, FormatSpec::Debug)
+                            let is_container_debug = matches!(spec.kind, FormatKind::Debug)
                                 && self.container_debug_target(rendered_ty);
                             let is_struct_display = !is_container_debug
                                 && self.format_display_target(rendered_ty)
-                                && matches!(spec, FormatSpec::Display | FormatSpec::Debug);
+                                && matches!(spec.kind, FormatKind::Display | FormatKind::Debug);
 
                             if is_container_debug || is_struct_display {
                                 if is_panic && !seg_chunks.is_empty() {
@@ -7416,8 +7463,8 @@ impl<'ctx> MirLowering<'ctx> {
                                         Some(&source),
                                     )
                                 } else {
-                                    let iface = match spec {
-                                        FormatSpec::Debug => ("Debug", "debug"),
+                                    let iface = match spec.kind {
+                                        FormatKind::Debug => ("Debug", "debug"),
                                         _ => ("Display", "display"),
                                     };
                                     let (block_w, writer_place, writer_ty) =
@@ -7593,11 +7640,11 @@ impl<'ctx> MirLowering<'ctx> {
                         let ty = arg.map(|a| self.expr_type(fb, a));
                         let err_ty = self.typecheck.interner.error();
                         let rendered_ty = ty.unwrap_or(err_ty);
-                        let is_container_debug = matches!(spec, FormatSpec::Debug)
+                        let is_container_debug = matches!(spec.kind, FormatKind::Debug)
                             && self.container_debug_target(rendered_ty);
                         let is_struct_display = !is_container_debug
                             && self.format_display_target(rendered_ty)
-                            && matches!(spec, FormatSpec::Display | FormatSpec::Debug);
+                            && matches!(spec.kind, FormatKind::Display | FormatKind::Debug);
 
                         if is_container_debug || is_struct_display {
                             if !seg_chunks.is_empty() {
@@ -7621,8 +7668,8 @@ impl<'ctx> MirLowering<'ctx> {
                                     Some(&source),
                                 )
                             } else {
-                                let iface = match spec {
-                                    FormatSpec::Debug => ("Debug", "debug"),
+                                let iface = match spec.kind {
+                                    FormatKind::Debug => ("Debug", "debug"),
                                     _ => ("Display", "display"),
                                 };
                                 let (block_w, writer_place, writer_ty) =
@@ -7793,11 +7840,11 @@ impl<'ctx> MirLowering<'ctx> {
                         let ty = arg.map(|a| self.expr_type(fb, a));
                         let err_ty = self.typecheck.interner.error();
                         let rendered_ty = ty.unwrap_or(err_ty);
-                        let is_container_debug = matches!(spec, FormatSpec::Debug)
+                        let is_container_debug = matches!(spec.kind, FormatKind::Debug)
                             && self.container_debug_target(rendered_ty);
                         let is_struct_display = !is_container_debug
                             && self.format_display_target(rendered_ty)
-                            && matches!(spec, FormatSpec::Display | FormatSpec::Debug);
+                            && matches!(spec.kind, FormatKind::Display | FormatKind::Debug);
 
                         if is_container_debug || is_struct_display {
                             if !seg_chunks.is_empty() {
@@ -7826,8 +7873,8 @@ impl<'ctx> MirLowering<'ctx> {
                                     Some(&source),
                                 )
                             } else {
-                                let iface = match spec {
-                                    FormatSpec::Debug => ("Debug", "debug"),
+                                let iface = match spec.kind {
+                                    FormatKind::Debug => ("Debug", "debug"),
                                     _ => ("Display", "display"),
                                 };
                                 self.lower_struct_display_call(
@@ -8034,8 +8081,8 @@ impl<'ctx> MirLowering<'ctx> {
             r.resolve(&self.resolution.defs[&fn_def].name).to_string()
         };
         let spec = match method_name.as_str() {
-            "debug" => FormatSpec::Debug,
-            "display" => FormatSpec::Display,
+            "debug" => FormatSpec::plain(FormatKind::Debug),
+            "display" => FormatSpec::plain(FormatKind::Display),
             _ => return None,
         };
 
@@ -9021,7 +9068,7 @@ impl<'ctx> MirLowering<'ctx> {
         block: BlockId,
         source: Option<&Source>,
     ) -> BlockId {
-        let chunks = vec![FormatChunk::Arg(FormatSpec::Debug)];
+        let chunks = vec![FormatChunk::Arg(FormatSpec::plain(FormatKind::Debug))];
 
         match sink {
             FormatSink::Print => {

@@ -1,32 +1,35 @@
-/// Fast hashes, not for crypto
-pub struct Hasher {
-  /// 64-bit FNV-1a.
-  pub fn fnv1a64(data: []const char) u64 {
-    const hi: u64 = 0xCBF29CE4;
-    const lo: u64 = 0x84222325;
-    let hash = (hi << 32) | lo;
-    let i: usize = 0;
+use std.encoding.hex;
+use std.crypto.util;
 
-    while (i < data.len) {
-      hash ^= @as(u64, data[i]);
-      hash *= 0x100000001B3;
-      i += 1;
-    }
+/// Error raised by a failed cryptographic check.
+pub enum CryptoError {
+  /// Compared values differ.
+  Mismatch,
+}
 
-    return hash;
+/// Streaming hash algorithm.
+pub interface Digest {
+  alias Output;
+
+  /// Absorbs a chunk of input.
+  pub fn update(*self, data: []const char);
+
+  /// Returns the digest and restores the initial state.
+  pub fn finalize(*self) Output;
+
+  /// Restores the initial state.
+  pub fn reset(*self);
+}
+
+/// Helpers shared by hash algorithms.
+pub struct Hashing {
+  /// Lowercase hex encoding of `bytes`.
+  pub fn hexdigest(bytes: []const char) String {
+    return Hex.encode(bytes);
   }
 
-  /// 32-bit FNV-1a.
-  pub fn fnv1a32(data: []const char) u32 {
-    let hash: u32 = 0x811C9DC5;
-    let i: usize = 0;
-
-    while (i < data.len) {
-      hash ^= @as(u32, data[i]);
-      hash *= 0x01000193;
-      i += 1;
-    }
-
-    return hash;
+  /// Compares two byte strings in constant time.
+  pub fn digest_eq(a: []const char, b: []const char) bool {
+    return constant_time_eq(a, b);
   }
 }
