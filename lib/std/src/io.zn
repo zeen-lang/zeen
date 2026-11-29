@@ -379,6 +379,11 @@ pub interface Read {
     return Result.Ok(total);
   }
 
+  /// Reads everything up to the end, appending the bytes to `buf`.
+  ///
+  /// Possible IoError variants:
+  /// * IoErrorKind.Interrupted
+  /// * IoErrorKind.Uncategorized
   pub fn read_to_end(*self, buf: *List[u8]) Result[usize, IoError] {
     let total: usize = 0;
 

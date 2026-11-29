@@ -137,6 +137,7 @@ implement String {
     self._len == 0
   }
 
+  /// Copies the bytes into a new `List[u8]`.
   pub fn to_byte_list(*const self) List[u8] {
     return List#[u8].from(@as([]const u8, self.slice(..)));
   }
@@ -889,6 +890,7 @@ implement Sliceable : String {
 }
 
 implement ToBytes : String {
+  /// Borrows the bytes of the string without copying them.
   pub fn to_bytes(*const self) []const u8 {
     return @as([]const u8, self.slice(..));
   }

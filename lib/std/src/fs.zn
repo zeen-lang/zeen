@@ -1042,6 +1042,14 @@ pub struct Fs {
     }
   }
 
+  /// Read the whole file at `path` into a new byte list.
+  ///
+  /// Possible IoError variants:
+  /// * IoErrorKind.NotFound
+  /// * IoErrorKind.PermissionDenied
+  /// * IoErrorKind.IsADirectory
+  /// * IoErrorKind.Interrupted
+  /// * IoErrorKind.Uncategorized
   pub fn read_bytes(path: []const char) Result[List[u8], IoError] {
     switch (File.open(path)) {
       .Ok(f) => {
