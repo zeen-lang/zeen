@@ -1,0 +1,38 @@
+fn to_bytes(s: []const char) []const u8 {
+  return @as([]const u8, s);
+}
+
+fn to_many(s: []const char) [*]const u8 {
+  return @as([*]const u8, s);
+}
+
+fn head_bytes(s: []const char) []const u8 {
+  return @as([*]const u8, @as([*]const char, &s[0]))[..s.len];
+}
+
+fn main() {
+  const text: []const char = "zeen";
+
+  const bytes = to_bytes(text);
+  @println("{} {}", bytes.len, bytes[0]);
+
+  const many = to_many(text);
+  @println("{} {}", many[1], many[3]);
+
+  @println("{}", @as([]const char, head_bytes("bytes")));
+
+  let buf: [4]char = {'a', 'b', 'c', 'd'};
+  let mutable: []char = buf;
+  let raw = @as([]u8, mutable);
+  raw[0] = 122;
+  mutable[1] = 'y';
+
+  let wide = @as([*]char, mutable);
+  wide[2] = 'z';
+
+  @println("{}", @as([]const char, raw));
+
+  const fixed: [3]i32 = {1, 2, 3};
+  const reinterp = @as([]u8, @as([]i32, fixed));
+  @println("{}", reinterp.len);
+}

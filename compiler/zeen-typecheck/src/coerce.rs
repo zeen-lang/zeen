@@ -367,6 +367,12 @@ pub fn verify_cast(interner: &mut TypeInterner, from: TypeId, to: TypeId) -> boo
         (a, b) if is_fn(a) && is_pointer(b) => true,
         (a, b) if is_pointer(a) && is_fn(b) => true,
 
+        // []T <-> []U
+        (Type::Slice { .. }, Type::Slice { .. }) => true,
+
+        // []T -> [*]T
+        (Type::Slice { .. }, Type::ManyPointer { .. }) => true,
+
         // [N]T -> [*]T
         (Type::Array { .. }, Type::ManyPointer { .. }) => true,
 

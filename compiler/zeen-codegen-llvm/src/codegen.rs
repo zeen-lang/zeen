@@ -2995,6 +2995,11 @@ impl<'ctx, 'prog> CodeGen<'ctx, 'prog> {
 
             (Slice { .. }, Type::Slice { .. }) => value,
 
+            (Slice { .. }, ManyPointer { .. }) => self
+                .builder
+                .build_extract_value(value.into_struct_value(), 0, "")
+                .unwrap(),
+
             _ => {
                 unreachable!("cast from {src:?} to {dst_ty:?} reached codegen")
             }
