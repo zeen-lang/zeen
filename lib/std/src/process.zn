@@ -817,7 +817,7 @@ fn merged_env(cmd: *const Command) List[String] {
       candidate.push('/');
       candidate.push_str(program);
 
-      let probe = CString.new(candidate.slice(..));
+      const probe = CString.new(candidate.slice(..));
 
       if (access(@as([*]const char, probe.as_ptr()), X_OK) == 0) {
         return Option.Some(candidate);
@@ -861,7 +861,7 @@ fn merged_env(cmd: *const Command) List[String] {
   }
 
   fn open_null(write: bool) Result[c_int, IoError] {
-    let path = CString.new("/dev/null");
+    const path = CString.new("/dev/null");
     const mode = if (write) { O_WRONLY } else { O_RDONLY };
     const fd = open(@as([*]const char, path.as_ptr()), mode, 0);
 
@@ -965,7 +965,7 @@ fn merged_env(cmd: *const Command) List[String] {
       return Result.Err(IoError.new(IoErrorKind.NotFound, "program not found in PATH"));
     };
 
-    let prog_path = CString.new(prog.unwrap().slice(..));
+    const prog_path = CString.new(prog.unwrap().slice(..));
     const prog_ptr = @as([*]const char, prog_path.as_ptr());
 
     let argv_strs = List#[CString].new();
@@ -1144,7 +1144,7 @@ fn merged_env(cmd: *const Command) List[String] {
       let _ = close(err_read);
 
       if ((*cmd).has_cwd) {
-        let dir = CString.new((*cmd).cwd.slice(..));
+        const dir = CString.new((*cmd).cwd.slice(..));
 
         if (chdir(@as([*]const char, dir.as_ptr())) != 0) {
           const slot = __errno_location();

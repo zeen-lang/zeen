@@ -739,7 +739,7 @@ pub struct Fs {
         ._ctime = filetime_seconds(data.created),
       });
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let st: c_Stat = @uninit();
 
       if (stat(@as([*]const char, c.as_ptr()), &st) != 0) {
@@ -762,7 +762,7 @@ pub struct Fs {
     @os[windows] {
       return Result.Err(IoError.new(IoErrorKind.Unsupported, "symlink_metadata needs reparse points"));
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let st: c_Stat = @uninit();
 
       if (lstat(@as([*]const char, c.as_ptr()), &st) != 0) {
@@ -780,7 +780,7 @@ pub struct Fs {
 
       return GetFileAttributesA(@as([*]const c_char, c.as_ptr())) != INVALID_FILE_ATTRIBUTES;
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let st: c_Stat = @uninit();
 
       return stat(@as([*]const char, c.as_ptr()), &st) == 0;
@@ -804,7 +804,7 @@ pub struct Fs {
 
       return Result.Ok(.{});
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
 
       if (unlink(@as([*]const char, c.as_ptr())) != 0) {
         return Result.Err(IoError.last_os_error());
@@ -831,7 +831,7 @@ pub struct Fs {
 
       return Result.Ok(.{});
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
 
       if (rmdir(@as([*]const char, c.as_ptr())) != 0) {
         return Result.Err(IoError.last_os_error());
@@ -858,7 +858,7 @@ pub struct Fs {
 
       return Result.Ok(.{});
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
 
       if (mkdir(@as([*]const char, c.as_ptr()), 0o755) != 0) {
         return Result.Err(IoError.last_os_error());
@@ -886,8 +886,8 @@ pub struct Fs {
 
       return Result.Ok(.{});
     } else {
-      let cfrom = CString.new(from);
-      let cto = CString.new(to);
+      const cfrom = CString.new(from);
+      const cto = CString.new(to);
 
       if (rename(@as([*]const char, cfrom.as_ptr()), @as([*]const char, cto.as_ptr())) != 0) {
         return Result.Err(IoError.last_os_error());
@@ -964,7 +964,7 @@ pub struct Fs {
 
       return Result.Ok(out);
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
       const dir = opendir(@as([*]const char, c.as_ptr()));
 
       if (dir == nullptr) {
@@ -992,7 +992,7 @@ pub struct Fs {
           };
         };
 
-        let name = String.from_cstr(raw);
+        const name = String.from_cstr(raw);
 
         let full = String.from(path);
         full.push('/');
@@ -1250,8 +1250,8 @@ pub struct Fs {
 
       return Result.Ok(.{});
     } else {
-      let cfrom = CString.new(from);
-      let cto = CString.new(to);
+      const cfrom = CString.new(from);
+      const cto = CString.new(to);
 
       if (linkat(AT_FDCWD, @as([*]const char, cfrom.as_ptr()), AT_FDCWD, @as([*]const char, cto.as_ptr()), 0) != 0) {
         return Result.Err(IoError.last_os_error());
@@ -1278,8 +1278,8 @@ pub struct Fs {
 
       return Result.Ok(.{});
     } else {
-      let ctarget = CString.new(target);
-      let clink = CString.new(link_path);
+      const ctarget = CString.new(target);
+      const clink = CString.new(link_path);
 
       if (symlink(@as([*]const char, ctarget.as_ptr()), @as([*]const char, clink.as_ptr())) != 0) {
         return Result.Err(IoError.last_os_error());
@@ -1300,7 +1300,7 @@ pub struct Fs {
     @os[windows] {
       return Result.Err(IoError.new(IoErrorKind.Unsupported, "read_link needs reparse points"));
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let buf: [4096]char = @uninit();
       const got = readlink(@as([*]const char, c.as_ptr()), @as([*]char, &buf[0]), 4096);
 
@@ -1336,7 +1336,7 @@ pub struct Fs {
 
       return Result.Ok(String.from(buf[0..@as(usize, got)]));
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
       const resolved = realpath(@as([*]const char, c.as_ptr()), @as([*]char, nullptr));
 
       if (resolved == nullptr) {
@@ -1377,7 +1377,7 @@ pub struct Fs {
 
       return Result.Ok(.{});
     } else {
-      let c = CString.new(path);
+      const c = CString.new(path);
       let st: c_Stat = @uninit();
 
       if (stat(@as([*]const char, c.as_ptr()), &st) != 0) {

@@ -25,6 +25,16 @@ fn has_prefix(raw: []const char) bool {
   }
 }
 
+fn drive_prefix(raw: []const char) []const char {
+  @os[windows] {
+    if (has_prefix(raw)) {
+      return raw[0..2];
+    };
+  }
+
+  return "";
+}
+
 fn raw_is_absolute(raw: []const char) bool {
   @os[windows] {
     if (has_prefix(raw)) {
@@ -351,13 +361,7 @@ implement Path {
   pub fn normalize(*const self) PathBuf {
     const raw = self._raw;
     const rooted = raw_is_absolute(raw);
-    let prefix: []const char = "";
-
-    @os[windows] {
-      if (has_prefix(raw)) {
-        prefix = raw[0..2];
-      };
-    }
+    const prefix = drive_prefix(raw);
 
     let kept = List#[[]const char].new();
     let it = self.iter();
