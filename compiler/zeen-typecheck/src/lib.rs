@@ -38,7 +38,7 @@ use zeen_hir::{
 };
 use zeen_resolve::{DefId, DefKind, ResolutionResult};
 use zeen_types::{
-    ARRAY_LEN_FIELD, ArrayLen, Capabilities, ConstArg, EnumTypeInfo, EnumVariantInfo,
+    ARRAY_LEN_FIELD, ArrayLen, ArrayLenOp, Capabilities, ConstArg, EnumTypeInfo, EnumVariantInfo,
     ReceiverAccess, SLICE_LEN_FIELD, SLICE_PTR_FIELD, SelfMode, StructFieldInfo, StructTypeInfo,
     Type, TypeId, VariantPayload, binary_op_interface, self_mode_of, unary_op_interface,
 };
@@ -247,6 +247,55 @@ enum ShapeMethodSelection {
         args: Vec<TypeId>,
         method: DefId,
     },
+}
+
+fn solve_len_rhs(op: ArrayLenOp, value: u64, lhs: u64) -> Option<u64> {
+    match op {
+        ArrayLenOp::Add => value.checked_sub(lhs),
+        ArrayLenOp::Sub => value.checked_add(lhs),
+        ArrayLenOp::Mul => {
+            if lhs == 0 || value.checked_rem(lhs)? != 0 {
+                return None;
+            }
+
+            value.checked_div(lhs)
+        }
+        ArrayLenOp::Div => {
+            if value == 0 || lhs.checked_rem(value)? != 0 {
+                return None;
+            }
+
+            lhs.checked_div(value)
+        }
+        ArrayLenOp::Mod => None,
+    }
+}
+
+fn solve_len_lhs(op: ArrayLenOp, value: u64, rhs: u64) -> Option<u64> {
+    match op {
+        ArrayLenOp::Add => value.checked_sub(rhs),
+        ArrayLenOp::Sub => value.checked_add(rhs),
+        ArrayLenOp::Mul => {
+            if rhs == 0 || value.checked_rem(rhs)? != 0 {
+                return None;
+            }
+
+            value.checked_div(rhs)
+        }
+        ArrayLenOp::Div => value.checked_mul(rhs),
+        ArrayLenOp::Mod => None,
+    }
+}
+
+fn array_len_op(op: BinaryOp) -> Option<ArrayLenOp> {
+    match op {
+        BinaryOp::Add => Some(ArrayLenOp::Add),
+        BinaryOp::Sub => Some(ArrayLenOp::Sub),
+        BinaryOp::Mul => Some(ArrayLenOp::Mul),
+        BinaryOp::Div => Some(ArrayLenOp::Div),
+        BinaryOp::Mod => Some(ArrayLenOp::Mod),
+        _ => None,
+    }
 }
 
 fn literal_kind_word(lit: &Literal) -> &'static str {
@@ -1875,35 +1924,26 @@ impl<'res> TypeChecker<'res> {
                 let is_const = matches!(element.kind, HirTypeKind::Const(_));
 
                 if let Some(len_expr) = len
-                    && let HirExprKind::ConstParamRef(def_id) = &len_expr.kind
+                    && let Some(len) = self.eval_array_len(len_expr)
                 {
+                    if let ArrayLen::Known(0) = len {
+                        self.report(TypeError::EmptyArrayError {
+                            src: ty.source.src(),
+                            span: ty.source.span,
+                        });
+                        return self.result.interner.error();
+                    }
+
                     return self.result.interner.intern(Type::Array {
                         element: elem_ty,
-                        len: ArrayLen::Param(*def_id),
+                        len,
                     });
                 }
 
-                let len_val = len.as_ref().and_then(|expr| self.eval_const_u64(expr));
-
-                if let Some(0) = len_val {
-                    self.report(TypeError::EmptyArrayError {
-                        src: ty.source.src(),
-                        span: ty.source.span,
-                    });
-                    return self.result.interner.error();
-                }
-
-                if let Some(len_val) = len_val {
-                    self.result.interner.intern(Type::Array {
-                        element: elem_ty,
-                        len: ArrayLen::Known(len_val),
-                    })
-                } else {
-                    self.result.interner.intern(Type::Slice {
-                        element: elem_ty,
-                        is_const,
-                    })
-                }
+                self.result.interner.intern(Type::Slice {
+                    element: elem_ty,
+                    is_const,
+                })
             }
 
             HirTypeKind::Fn { params, ret, .. } => {
@@ -1935,6 +1975,45 @@ impl<'res> TypeChecker<'res> {
             }
 
             HirTypeKind::Error => self.result.interner.error(),
+        }
+    }
+
+    fn eval_array_len(&mut self, expr: &HirExpr) -> Option<ArrayLen> {
+        match &expr.kind {
+            HirExprKind::Literal(Literal::Int(n)) if *n >= 0 => Some(ArrayLen::Known(*n as u64)),
+
+            HirExprKind::ConstParamRef(def) => Some(ArrayLen::Param(*def)),
+
+            HirExprKind::Binary { lhs, rhs, op } => {
+                let Some(op) = array_len_op(*op) else {
+                    self.report(TypeError::ArrayLengthNotConst {
+                        src: expr.source.src(),
+                        span: expr.source.span,
+                    });
+                    return None;
+                };
+
+                let lhs = self.eval_array_len(lhs)?;
+                let rhs = self.eval_array_len(rhs)?;
+
+                if let (ArrayLen::Known(_), ArrayLen::Known(_)) = (&lhs, &rhs) {
+                    return self.eval_const_u64(expr).map(ArrayLen::Known);
+                }
+
+                Some(ArrayLen::Binary {
+                    op,
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                })
+            }
+
+            _ => {
+                self.report(TypeError::ArrayLengthNotConst {
+                    src: expr.source.src(),
+                    span: expr.source.span,
+                });
+                None
+            }
         }
     }
 
@@ -5959,7 +6038,7 @@ impl<'res> TypeChecker<'res> {
                 {
                     self.check_expr(element, elem_ty, false);
 
-                    match (&len.kind, expected_len) {
+                    match (&len.kind, expected_len.clone()) {
                         (HirExprKind::ConstParamRef(def), ArrayLen::Param(expected_def))
                             if *def == expected_def =>
                         {
@@ -9454,12 +9533,59 @@ impl<'res> TypeChecker<'res> {
         expected: ArrayLen,
         bindings: &mut HashMap<DefId, TypeId>,
     ) {
-        let (ArrayLen::Param(def), ArrayLen::Known(value)) = (pattern, expected) else {
-            return;
-        };
+        self.solve_array_len(&pattern, &expected, bindings);
+    }
 
-        let arg = self.const_int_arg(value);
-        bindings.entry(def).or_insert(arg);
+    fn solve_array_len(
+        &mut self,
+        pattern: &ArrayLen,
+        expected: &ArrayLen,
+        bindings: &mut HashMap<DefId, TypeId>,
+    ) {
+        match (pattern, expected) {
+            (ArrayLen::Param(def), ArrayLen::Known(value)) => {
+                let arg = self.const_int_arg(*value);
+                bindings.entry(*def).or_insert(arg);
+            }
+
+            (ArrayLen::Binary { op, lhs, rhs }, ArrayLen::Known(value)) => {
+                if let Some(lhs_value) = self.array_len_value(lhs, bindings)
+                    && let Some(rhs_value) = solve_len_rhs(*op, *value, lhs_value)
+                {
+                    self.solve_array_len(rhs, &ArrayLen::Known(rhs_value), bindings);
+                } else if let Some(rhs_value) = self.array_len_value(rhs, bindings)
+                    && let Some(lhs_value) = solve_len_lhs(*op, *value, rhs_value)
+                {
+                    self.solve_array_len(lhs, &ArrayLen::Known(lhs_value), bindings);
+                }
+            }
+
+            _ => {}
+        }
+    }
+
+    fn array_len_value(&self, len: &ArrayLen, bindings: &HashMap<DefId, TypeId>) -> Option<u64> {
+        match len {
+            ArrayLen::Known(n) => Some(*n),
+
+            ArrayLen::Param(def) => match self.result.interner.get(*bindings.get(def)?) {
+                Type::ConstArg(ConstArg::Int(n)) if *n >= 0 => Some(*n as u64),
+                _ => None,
+            },
+
+            ArrayLen::Binary { op, lhs, rhs } => {
+                let lhs = self.array_len_value(lhs, bindings)?;
+                let rhs = self.array_len_value(rhs, bindings)?;
+
+                match op {
+                    ArrayLenOp::Add => lhs.checked_add(rhs),
+                    ArrayLenOp::Sub => lhs.checked_sub(rhs),
+                    ArrayLenOp::Mul => lhs.checked_mul(rhs),
+                    ArrayLenOp::Div => lhs.checked_div(rhs),
+                    ArrayLenOp::Mod => lhs.checked_rem(rhs),
+                }
+            }
+        }
     }
 
     fn const_int_arg(&mut self, value: u64) -> TypeId {
@@ -9474,6 +9600,22 @@ impl<'res> TypeChecker<'res> {
             ArrayLen::Param(def) => {
                 let param_ty = self.result.interner.intern(Type::ConstParam(def));
                 self.display_type(param_ty).into()
+            }
+            ArrayLen::Binary { op, lhs, rhs } => {
+                let symbol = match op {
+                    ArrayLenOp::Add => "+",
+                    ArrayLenOp::Sub => "-",
+                    ArrayLenOp::Mul => "*",
+                    ArrayLenOp::Div => "/",
+                    ArrayLenOp::Mod => "%",
+                };
+
+                format!(
+                    "{} {symbol} {}",
+                    self.display_array_len(*lhs),
+                    self.display_array_len(*rhs)
+                )
+                .into()
             }
         }
     }
@@ -9609,7 +9751,7 @@ impl<'res> TypeChecker<'res> {
             Type::Pointer { inner, .. } => self.type_contains_generic(*inner),
             Type::ManyPointer { inner, .. } => self.type_contains_generic(*inner),
             Type::Array { element, len } => {
-                matches!(len, ArrayLen::Param(_)) || self.type_contains_generic(*element)
+                len.contains_param() || self.type_contains_generic(*element)
             }
             Type::Slice { element, .. } => self.type_contains_generic(*element),
             Type::Struct { generic_args, .. } => {
@@ -9894,10 +10036,12 @@ impl<'res> TypeChecker<'res> {
         bindings: &mut HashMap<DefId, TypeId>,
         source: Source,
     ) {
-        let (ArrayLen::Param(def), ArrayLen::Known(value)) = (param_len, arg_len) else {
+        let (ArrayLen::Param(def), ArrayLen::Known(value)) = (&param_len, &arg_len) else {
+            self.solve_array_len(&param_len, &arg_len, bindings);
             return;
         };
 
+        let (def, value) = (*def, *value);
         let arg_ty = self.const_int_arg(value);
 
         match bindings.get(&def).copied() {

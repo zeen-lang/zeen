@@ -1,0 +1,31 @@
+fn head[N: comptime_uint](values: [N + 1]i32) i32 {
+  return values[0] + values[N];
+}
+
+fn doubled[N: comptime_uint](values: [N]i32) [N * 2]i32 {
+  let out: [N * 2]i32 = @uninit();
+  for (i : N) {
+    out[i] = values[i];
+    out[i + N] = values[i] * 2;
+  }
+  return out;
+}
+
+fn pick[N: comptime_uint](values: [N - 1]u8) u8 {
+  return values[N - 2];
+}
+
+fn main() {
+  const a: [5]i32 = {1, 2, 3, 4, 5};
+  @println("{}", head(a));
+
+  const b: [3]i32 = {1, 2, 3};
+  const c = doubled(b);
+  @println("{} {} {}", c[0], c[3], c[5]);
+
+  const e = doubled#[2]({4, 5});
+  @println("{} {}", e[0], e[3]);
+
+  const p = pick#[4]({1, 2, 3});
+  @println("{}", p);
+}

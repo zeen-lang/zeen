@@ -16,26 +16,66 @@ pub const SLICE_LEN_FIELD: DefId = DefId(u32::MAX - 1);
 pub const ARRAY_LEN_FIELD: DefId = DefId(u32::MAX - 4);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ArrayLenOp {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Mod,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ArrayLen {
     Known(u64),
     Param(DefId),
+    Binary {
+        op: ArrayLenOp,
+        lhs: Box<ArrayLen>,
+        rhs: Box<ArrayLen>,
+    },
 }
 
 impl ArrayLen {
-    pub fn known(self) -> Option<u64> {
+    pub fn known(&self) -> Option<u64> {
         match self {
-            Self::Known(n) => Some(n),
-            Self::Param(_) => None,
+            Self::Known(n) => Some(*n),
+            _ => None,
         }
     }
 
-    pub fn expect_known(self) -> u64 {
+    pub fn eval(&self, values: &HashMap<DefId, u64>) -> Option<u64> {
         match self {
-            Self::Known(n) => n,
-            Self::Param(def) => {
-                panic!("array length stayed generic after monomorphization: {def:?}")
+            Self::Known(n) => Some(*n),
+            Self::Param(def) => values.get(def).copied(),
+            Self::Binary { op, lhs, rhs } => {
+                let lhs = lhs.eval(values)?;
+                let rhs = rhs.eval(values)?;
+
+                match op {
+                    ArrayLenOp::Add => lhs.checked_add(rhs),
+                    ArrayLenOp::Sub => lhs.checked_sub(rhs),
+                    ArrayLenOp::Mul => lhs.checked_mul(rhs),
+                    ArrayLenOp::Div => lhs.checked_div(rhs),
+                    ArrayLenOp::Mod => lhs.checked_rem(rhs),
+                }
             }
         }
+    }
+
+    pub fn contains_param(&self) -> bool {
+        match self {
+            Self::Known(_) => false,
+            Self::Param(_) => true,
+            Self::Binary { lhs, rhs, .. } => lhs.contains_param() || rhs.contains_param(),
+        }
+    }
+
+    pub fn expect_known(&self) -> u64 {
+        if let Self::Known(n) = self {
+            return *n;
+        }
+
+        panic!("array length stayed generic after monomorphization: {self:?}")
     }
 }
 
@@ -208,14 +248,7 @@ impl Type {
             ),
 
             Type::Array { element, len } => {
-                let len_str = match len {
-                    ArrayLen::Known(n) => n.to_string(),
-                    ArrayLen::Param(d) => resolution_result
-                        .defs
-                        .get(d)
-                        .map(|info| interner.borrow().resolve(&info.name).to_string())
-                        .unwrap_or("?".to_string()),
-                };
+                let len_str = display_array_len(len, resolution_result, &interner);
 
                 format!(
                     "[{len_str}]{}",
@@ -307,6 +340,52 @@ impl Type {
             .collect();
 
         format!("[{}]", args.join(", "))
+    }
+}
+
+fn display_array_len(
+    len: &ArrayLen,
+    resolution_result: &zeen_resolve::ResolutionResult,
+    interner: &Rc<RefCell<lasso::Rodeo>>,
+) -> String {
+    match len {
+        ArrayLen::Known(n) => n.to_string(),
+
+        ArrayLen::Param(def) => resolution_result
+            .defs
+            .get(def)
+            .map(|info| interner.borrow().resolve(&info.name).to_string())
+            .unwrap_or("?".to_string()),
+
+        ArrayLen::Binary { op, lhs, rhs } => {
+            let symbol = match op {
+                ArrayLenOp::Add => "+",
+                ArrayLenOp::Sub => "-",
+                ArrayLenOp::Mul => "*",
+                ArrayLenOp::Div => "/",
+                ArrayLenOp::Mod => "%",
+            };
+
+            format!(
+                "{} {symbol} {}",
+                display_array_len_operand(lhs, resolution_result, interner),
+                display_array_len_operand(rhs, resolution_result, interner)
+            )
+        }
+    }
+}
+
+fn display_array_len_operand(
+    len: &ArrayLen,
+    resolution_result: &zeen_resolve::ResolutionResult,
+    interner: &Rc<RefCell<lasso::Rodeo>>,
+) -> String {
+    let text = display_array_len(len, resolution_result, interner);
+
+    if matches!(len, ArrayLen::Binary { .. }) {
+        format!("({text})")
+    } else {
+        text
     }
 }
 
@@ -572,7 +651,7 @@ pub fn match_builtin_shape(
                 element: found,
                 len: found_len,
             } => {
-                shape_len_matches(generics, *len, *found_len, len_bindings)
+                shape_len_matches(generics, *len, found_len, len_bindings)
                     && match_builtin_shape(
                         interner,
                         element,
@@ -604,18 +683,18 @@ pub fn match_builtin_shape(
 fn shape_len_matches(
     generics: &[DefId],
     expected: ShapeLen,
-    found: ArrayLen,
+    found: &ArrayLen,
     len_bindings: &mut HashMap<DefId, u64>,
 ) -> bool {
     match (expected, found) {
-        (ShapeLen::Known(expected), ArrayLen::Known(found)) => expected == found,
+        (ShapeLen::Known(expected), ArrayLen::Known(found)) => expected == *found,
 
         (ShapeLen::Known(expected), ArrayLen::Param(def)) => {
-            len_bindings.get(&def).copied() == Some(expected)
+            len_bindings.get(def).copied() == Some(expected)
         }
 
         (ShapeLen::Param(index), ArrayLen::Param(def)) => {
-            generics.get(index as usize).copied() == Some(def)
+            generics.get(index as usize).copied() == Some(*def)
         }
 
         (ShapeLen::Param(index), ArrayLen::Known(found)) => {
@@ -624,36 +703,108 @@ fn shape_len_matches(
             };
 
             match len_bindings.get(&generic) {
-                Some(existing) => *existing == found,
+                Some(existing) => existing == found,
                 None => {
-                    len_bindings.insert(generic, found);
+                    len_bindings.insert(generic, *found);
                     true
                 }
             }
         }
+
+        (_, ArrayLen::Binary { .. }) => false,
     }
 }
 
 fn substitute_array_len(
     interner: &TypeInterner,
-    len: ArrayLen,
+    len: &ArrayLen,
     bindings: &HashMap<DefId, TypeId>,
 ) -> ArrayLen {
-    let mut current = len;
+    match len {
+        ArrayLen::Known(n) => ArrayLen::Known(*n),
 
-    while let ArrayLen::Param(def) = current {
-        let Some(bound_ty) = bindings.get(&def).copied() else {
-            break;
-        };
+        ArrayLen::Param(def) => {
+            let mut current = *def;
 
-        current = match interner.get(bound_ty) {
-            Type::ConstArg(ConstArg::Int(n)) if *n >= 0 => ArrayLen::Known(*n as u64),
-            Type::ConstParam(other) => ArrayLen::Param(*other),
-            _ => break,
-        };
+            loop {
+                let Some(bound_ty) = bindings.get(&current).copied() else {
+                    return ArrayLen::Param(current);
+                };
+
+                match interner.get(bound_ty) {
+                    Type::ConstArg(ConstArg::Int(n)) if *n >= 0 => {
+                        return ArrayLen::Known(*n as u64);
+                    }
+                    Type::ConstParam(other) => current = *other,
+                    _ => return ArrayLen::Param(current),
+                }
+            }
+        }
+
+        ArrayLen::Binary { op, lhs, rhs } => simplify_array_len(ArrayLen::Binary {
+            op: *op,
+            lhs: Box::new(substitute_array_len(interner, lhs, bindings)),
+            rhs: Box::new(substitute_array_len(interner, rhs, bindings)),
+        }),
+    }
+}
+
+fn simplify_array_len(len: ArrayLen) -> ArrayLen {
+    let ArrayLen::Binary { op, lhs, rhs } = len else {
+        return len;
+    };
+
+    let lhs = simplify_array_len(*lhs);
+    let rhs = simplify_array_len(*rhs);
+
+    if let (ArrayLen::Known(lhs), ArrayLen::Known(rhs)) = (&lhs, &rhs) {
+        let value = (ArrayLen::Binary {
+            op,
+            lhs: Box::new(ArrayLen::Known(*lhs)),
+            rhs: Box::new(ArrayLen::Known(*rhs)),
+        })
+        .eval(&HashMap::default())
+        .unwrap_or(0);
+
+        return ArrayLen::Known(value);
     }
 
-    current
+    ArrayLen::Binary {
+        op,
+        lhs: Box::new(lhs),
+        rhs: Box::new(rhs),
+    }
+}
+
+fn array_len_has_error(
+    interner: &TypeInterner,
+    len: &ArrayLen,
+    bindings: &HashMap<DefId, TypeId>,
+) -> bool {
+    match len {
+        ArrayLen::Known(_) => false,
+
+        ArrayLen::Param(def) => {
+            let mut current = *def;
+
+            loop {
+                let Some(bound_ty) = bindings.get(&current).copied() else {
+                    return false;
+                };
+
+                match interner.get(bound_ty) {
+                    Type::Error => return true,
+                    Type::ConstParam(other) => current = *other,
+                    _ => return false,
+                }
+            }
+        }
+
+        ArrayLen::Binary { lhs, rhs, .. } => {
+            array_len_has_error(interner, lhs, bindings)
+                || array_len_has_error(interner, rhs, bindings)
+        }
+    }
 }
 
 pub fn substitute_generics(
@@ -721,16 +872,12 @@ pub fn substitute_generics(
         }
 
         Type::Array { element, len } => {
-            if let ArrayLen::Param(def) = len
-                && bindings
-                    .get(&def)
-                    .is_some_and(|bound| matches!(interner.get(*bound), Type::Error))
-            {
+            if array_len_has_error(interner, &len, bindings) {
                 return interner.error();
             }
 
             let new_elem = substitute_generics(interner, element, bindings);
-            let new_len = substitute_array_len(interner, len, bindings);
+            let new_len = substitute_array_len(interner, &len, bindings);
 
             if new_elem == element && new_len == len {
                 ty

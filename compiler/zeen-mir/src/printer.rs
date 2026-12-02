@@ -561,6 +561,7 @@ impl<'a> MirPrinter<'a> {
                 match len {
                     ArrayLen::Known(n) => format!("[{}]{}", n, elem_s),
                     ArrayLen::Param(_) => format!("[?]{}", elem_s),
+                    ArrayLen::Binary { .. } => format!("[?]{}", elem_s),
                 }
             }
 
