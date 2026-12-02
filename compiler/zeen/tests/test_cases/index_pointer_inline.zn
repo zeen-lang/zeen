@@ -12,9 +12,9 @@ implement[T] Holder[T] {
 }
 
 implement[T] Index : Holder[T] {
-  alias Output = *T;
+  alias Output = *const T;
 
-  fn index(*const self, index: usize) *T {
+  fn index(*const self, index: usize) *const T {
     &self.value
   }
 }

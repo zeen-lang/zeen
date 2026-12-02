@@ -29,7 +29,7 @@ pub struct Deflate {
       const size: usize = if (remaining > MaxStoredBlock) MaxStoredBlock else remaining;
       const final = size == remaining;
 
-      const block = List#[u8].new();
+      let block = List#[u8].new();
       let block_writer = BitWriter.new(&block);
 
       let header: u32 = 0;

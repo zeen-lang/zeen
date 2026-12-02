@@ -2315,7 +2315,7 @@ impl<'res> TypeChecker<'res> {
 
             HirDeclKind::GlobalVar { ty, value, .. } => {
                 let declared_ty = self.lower_hir_type(ty);
-                self.check_expr(value, declared_ty, true);
+                self.check_expr(value, declared_ty);
             }
 
             HirDeclKind::Alias(_)
@@ -2521,7 +2521,7 @@ impl<'res> TypeChecker<'res> {
 
     fn coerce_return_expr(&mut self, expr: &HirExpr) -> TypeId {
         let expected = self.ctx.current().return_type;
-        let ty = self.check_expr(expr, expected, false);
+        let ty = self.check_expr(expr, expected);
 
         if matches!(
             self.result.interner.get(expected),
@@ -2797,9 +2797,9 @@ impl<'res> TypeChecker<'res> {
                 };
 
                 let value_ty = value.as_ref().map(|val| match declared_ty {
-                    Some(expected) => self.check_expr(val, expected, true),
+                    Some(expected) => self.check_expr(val, expected),
                     None => match local_hint {
-                        Some(hint) => self.check_expr(val, hint, true),
+                        Some(hint) => self.check_expr(val, hint),
                         None => {
                             let previous = self.defer_infer;
                             self.defer_infer = self.allow_defer;
@@ -2861,7 +2861,7 @@ impl<'res> TypeChecker<'res> {
                 let obj_ty = self.synth_expr(object);
                 self.expect_assign_interface = prev_expect;
 
-                self.check_expr(value, obj_ty, false);
+                self.check_expr(value, obj_ty);
                 self.check_not_const_target(object);
             }
 
@@ -2885,7 +2885,7 @@ impl<'res> TypeChecker<'res> {
                 else_block,
             } => {
                 let bool_ty = self.result.interner.builtin(BuiltinType::bool);
-                self.check_expr(condition, bool_ty, false);
+                self.check_expr(condition, bool_ty);
 
                 if let Some(update) = update {
                     self.check_stmt(update);
@@ -3371,7 +3371,7 @@ impl<'res> TypeChecker<'res> {
             return self.default_literal_with_value(value, ty);
         }
 
-        self.check_expr(value, hint, true)
+        self.check_expr(value, hint)
     }
 
     fn literal_hint_matches(&self, ty: TypeId, hint: TypeId) -> bool {
@@ -4021,7 +4021,7 @@ impl<'res> TypeChecker<'res> {
                     ty
                 } else {
                     let ty = match expected {
-                        Some(exp) => self.check_expr(block_expr, exp, false),
+                        Some(exp) => self.check_expr(block_expr, exp),
                         None => self.synth_expr(block_expr),
                     };
                     self.result.record_expr_type(block_expr.id, ty);
@@ -4282,7 +4282,7 @@ impl<'res> TypeChecker<'res> {
 
             HirExprKind::Unary { expr: inner, op } => {
                 let inner_ty = self.synth_expr(inner);
-                self.check_unary_op(*op, inner_ty, expr.id, expr.source.clone())
+                self.check_unary_op(*op, inner_ty, inner, expr.id, expr.source.clone())
             }
 
             HirExprKind::Call {
@@ -4304,7 +4304,7 @@ impl<'res> TypeChecker<'res> {
                 else_block,
             } => {
                 let bool_ty = self.result.interner.builtin(BuiltinType::bool);
-                self.check_expr(condition, bool_ty, false);
+                self.check_expr(condition, bool_ty);
 
                 let then_ty = self.check_stmt_as_block_value(then_block, None);
                 match else_block {
@@ -4350,7 +4350,7 @@ impl<'res> TypeChecker<'res> {
                         (Some(*inclusive), usize_ty)
                     }
                     _ => {
-                        let ty = self.check_expr(index, usize_ty, false);
+                        let ty = self.check_expr(index, usize_ty);
                         (None, ty)
                     }
                 };
@@ -4486,7 +4486,7 @@ impl<'res> TypeChecker<'res> {
                 let first_ty = self.default_literal_with_value(&elements[0], first_ty);
 
                 for el in &elements[1..] {
-                    self.check_expr(el, first_ty, false);
+                    self.check_expr(el, first_ty);
                 }
 
                 self.result.interner.intern(Type::Array {
@@ -4550,10 +4550,10 @@ impl<'res> TypeChecker<'res> {
                 let usize_ty = self.result.interner.builtin(BuiltinType::usize);
 
                 if let Some(start) = start {
-                    self.check_expr(start, usize_ty, false);
+                    self.check_expr(start, usize_ty);
                 }
                 if let Some(end) = end {
-                    self.check_expr(end, usize_ty, false);
+                    self.check_expr(end, usize_ty);
                 }
 
                 let range_def = match self.range_def() {
@@ -4721,7 +4721,7 @@ impl<'res> TypeChecker<'res> {
 
         match trailing {
             Some(expr) => match expected {
-                Some(exp) => self.check_expr(expr, exp, false),
+                Some(exp) => self.check_expr(expr, exp),
                 None => self.synth_expr(expr),
             },
             None => {
@@ -4985,7 +4985,7 @@ impl<'res> TypeChecker<'res> {
                 };
 
                 let value_ty = if matches!(args[1].kind, HirExprKind::AnonymousStructInit { .. }) {
-                    self.check_expr(&args[1], target_ty, false)
+                    self.check_expr(&args[1], target_ty)
                 } else {
                     self.synth_expr(&args[1])
                 };
@@ -5180,7 +5180,7 @@ impl<'res> TypeChecker<'res> {
 
                 if kind.0 == HirMacroKind::MemSet {
                     let byte_ty = self.result.interner.builtin(BuiltinType::u8);
-                    self.check_expr(&args[1], byte_ty, false);
+                    self.check_expr(&args[1], byte_ty);
 
                     return self.result.interner.void();
                 }
@@ -5917,9 +5917,9 @@ impl<'res> TypeChecker<'res> {
                     | HirExprKind::ArrayRepeatInit { .. }
                     | HirExprKind::AnonymousStructInit { .. }
             ) {
-                self.check_expr(&f.value, expected_ty, false);
+                self.check_expr(&f.value, expected_ty);
             } else {
-                self.coerce_or_error(actual_ty, expected_ty, &f.value, false);
+                self.coerce_or_error(actual_ty, expected_ty, &f.value);
             }
         }
 
@@ -5981,7 +5981,7 @@ impl<'res> TypeChecker<'res> {
         zeen_types::substitute_generics(&mut self.result.interner, expected, &bindings)
     }
 
-    fn check_expr(&mut self, expr: &HirExpr, expected: TypeId, allow_const_remove: bool) -> TypeId {
+    fn check_expr(&mut self, expr: &HirExpr, expected: TypeId) -> TypeId {
         let expected = self.impl_flavored_expected(expected);
         let actual = match &expr.kind {
             HirExprKind::ArrayInit { elements } if elements.is_empty() => {
@@ -6004,7 +6004,7 @@ impl<'res> TypeChecker<'res> {
                         len: ArrayLen::Param(def),
                     } => {
                         for el in elements {
-                            self.check_expr(el, element, false);
+                            self.check_expr(el, element);
                         }
 
                         let expected_len = self.display_array_len(ArrayLen::Param(def));
@@ -6022,7 +6022,7 @@ impl<'res> TypeChecker<'res> {
                 };
                 if let Some(element) = element_ty {
                     for el in elements {
-                        self.check_expr(el, element, false);
+                        self.check_expr(el, element);
                     }
                     self.result.record_expr_type(expr.id, expected);
                     return expected;
@@ -6036,7 +6036,7 @@ impl<'res> TypeChecker<'res> {
                     len: expected_len,
                 } = self.result.interner.get(expected).clone()
                 {
-                    self.check_expr(element, elem_ty, false);
+                    self.check_expr(element, elem_ty);
 
                     match (&len.kind, expected_len.clone()) {
                         (HirExprKind::ConstParamRef(def), ArrayLen::Param(expected_def))
@@ -6062,7 +6062,7 @@ impl<'res> TypeChecker<'res> {
 
                         _ => {
                             let int_ty = self.result.interner.builtin(DEFAULT_INT_LITERAL);
-                            self.check_expr(len, int_ty, false);
+                            self.check_expr(len, int_ty);
                         }
                     }
 
@@ -6084,7 +6084,7 @@ impl<'res> TypeChecker<'res> {
                 else_block,
             } => {
                 let bool_ty = self.result.interner.builtin(BuiltinType::bool);
-                self.check_expr(condition, bool_ty, false);
+                self.check_expr(condition, bool_ty);
 
                 let then_ty = self.check_stmt_as_block_value(then_block, Some(expected));
                 let ty = match else_block {
@@ -6214,7 +6214,7 @@ impl<'res> TypeChecker<'res> {
             _ => self.synth_expr(expr),
         };
 
-        self.coerce_or_error(actual, expected, expr, allow_const_remove)
+        self.coerce_or_error(actual, expected, expr)
     }
 
     fn record_slice_coercion(&mut self, expr: &HirExpr, from: TypeId, to: TypeId) {
@@ -6240,14 +6240,7 @@ impl<'res> TypeChecker<'res> {
         self.record_slice_coercion(expr, from, to);
     }
 
-    fn coerce_or_error(
-        &mut self,
-        actual: TypeId,
-        expected: TypeId,
-        expr: &HirExpr,
-
-        allow_const_remove: bool,
-    ) -> TypeId {
+    fn coerce_or_error(&mut self, actual: TypeId, expected: TypeId, expr: &HirExpr) -> TypeId {
         let source = expr.source.clone();
         let id = expr.id;
 
@@ -6302,14 +6295,12 @@ impl<'res> TypeChecker<'res> {
             }
 
             CoerceResult::RemoveConst => {
-                if !allow_const_remove {
-                    self.report(TypeError::Mismatch {
-                        expected: self.display_type(expected).into(),
-                        found: self.display_type(actual).into(),
-                        src: source.src(),
-                        span: source.span,
-                    });
-                }
+                self.report(TypeError::Mismatch {
+                    expected: self.display_type(expected).into(),
+                    found: self.display_type(actual).into(),
+                    src: source.src(),
+                    span: source.span,
+                });
 
                 expected
             }
@@ -6426,10 +6417,10 @@ impl<'res> TypeChecker<'res> {
 
             if let Some(guard) = &arm.guard {
                 let bool_ty = self.result.interner.builtin(BuiltinType::bool);
-                self.check_expr(guard, bool_ty, false);
+                self.check_expr(guard, bool_ty);
             }
             let body_ty = match expected {
-                Some(exp) => self.check_expr(&arm.body, exp, false),
+                Some(exp) => self.check_expr(&arm.body, exp),
                 None => self.synth_expr(&arm.body),
             };
 
@@ -6911,7 +6902,21 @@ impl<'res> TypeChecker<'res> {
                 field_const || object_is_const_ptr || self.find_const_violation(object)
             }
 
-            HirExprKind::SliceAccess { object, .. } => self.find_const_violation(object),
+            HirExprKind::SliceAccess { object, .. } => {
+                let element_const = self.result.expr_types.get(&object.id).map(|&ty| {
+                    match self.result.interner.get(ty) {
+                        Type::Slice { is_const, .. }
+                        | Type::ManyPointer { is_const, .. }
+                        | Type::Pointer { is_const, .. } => Some(*is_const),
+                        _ => None,
+                    }
+                });
+
+                match element_const {
+                    Some(Some(is_const)) => is_const,
+                    _ => self.find_const_violation(object),
+                }
+            }
 
             HirExprKind::VarRef { def: def_id, .. } | HirExprKind::SelfValue(def_id) => self
                 .result
@@ -8631,7 +8636,7 @@ impl<'res> TypeChecker<'res> {
         if !enum_generics.is_empty() {
             let value_ty = if matches!(args[0].kind, HirExprKind::AnonymousStructInit { .. }) {
                 let substituted = self.substitute_generics(payload_ty, &bindings);
-                self.check_expr(&args[0], substituted, false)
+                self.check_expr(&args[0], substituted)
             } else {
                 let value_ty = self.synth_expr(&args[0]);
                 self.default_literal_with_value(&args[0], value_ty)
@@ -8668,14 +8673,14 @@ impl<'res> TypeChecker<'res> {
             });
 
             let substituted_payload = self.substitute_generics(payload_ty, &bindings);
-            self.check_expr(&args[0], substituted_payload, false);
+            self.check_expr(&args[0], substituted_payload);
             self.result
                 .field_resolutions
                 .insert(call_id, variant.def_id);
             return enum_ty;
         }
 
-        self.check_expr(&args[0], payload_ty, false);
+        self.check_expr(&args[0], payload_ty);
 
         let enum_ty = self.result.interner.intern(Type::Enum {
             def_id: enum_def,
@@ -8970,9 +8975,9 @@ impl<'res> TypeChecker<'res> {
                     | HirExprKind::ArrayRepeatInit { .. }
                     | HirExprKind::AnonymousStructInit { .. }
             ) {
-                self.check_expr(&f.value, expected_ty, false);
+                self.check_expr(&f.value, expected_ty);
             } else {
-                self.coerce_or_error(actual_ty, expected_ty, &f.value, false);
+                self.coerce_or_error(actual_ty, expected_ty, &f.value);
             }
         }
 
@@ -9342,7 +9347,7 @@ impl<'res> TypeChecker<'res> {
                 }
 
                 for (param_ty, arg) in params.iter().zip(args.iter()) {
-                    self.check_expr(arg, *param_ty, false);
+                    self.check_expr(arg, *param_ty);
                 }
 
                 ret
@@ -9371,7 +9376,7 @@ impl<'res> TypeChecker<'res> {
                 }
 
                 for (param_ty, arg) in params.iter().zip(args.iter()) {
-                    self.check_expr(arg, *param_ty, false);
+                    self.check_expr(arg, *param_ty);
                 }
 
                 ret
@@ -9397,7 +9402,7 @@ impl<'res> TypeChecker<'res> {
                 }
 
                 for (param_ty, arg) in bound.params.iter().zip(args.iter()) {
-                    self.check_expr(arg, *param_ty, false);
+                    self.check_expr(arg, *param_ty);
                 }
 
                 bound.ret
@@ -9691,7 +9696,7 @@ impl<'res> TypeChecker<'res> {
                 _ => {}
             }
         } else {
-            self.check_expr(arg, substituted, false);
+            self.check_expr(arg, substituted);
         }
     }
 
@@ -13248,7 +13253,7 @@ impl<'res> TypeChecker<'res> {
         };
 
         if let Some(target) = target {
-            self.check_expr(operand, target, false);
+            self.check_expr(operand, target);
         }
     }
 
@@ -13739,6 +13744,7 @@ impl<'res> TypeChecker<'res> {
         &mut self,
         op: UnaryOp,
         operand: TypeId,
+        operand_expr: &HirExpr,
         expr_id: HirId,
         source: Source,
     ) -> TypeId {
@@ -13747,9 +13753,11 @@ impl<'res> TypeChecker<'res> {
         }
 
         if matches!(op, UnaryOp::AddrOf) {
+            let is_const = self.find_const_violation(operand_expr);
+
             return self.result.interner.intern(Type::Pointer {
                 inner: operand,
-                is_const: false,
+                is_const,
             });
         }
 
@@ -15555,6 +15563,42 @@ mod tests {
             result.is_ok(),
             "T should be inferred as i32 through `[4]T`: {:?}",
             result.err()
+        );
+    }
+
+    #[test]
+    fn addr_of_const_binding_is_const_pointer() {
+        let result = typecheck(
+            r#"
+            fn main() {
+              const value: [4]u8 = {1, 2, 3, 4};
+              const ptr: *const [4]u8 = &value;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_ok(),
+            "`&` on a const binding should yield `*const`: {:?}",
+            result.err()
+        );
+    }
+
+    #[test]
+    fn const_pointer_does_not_coerce_to_mutable() {
+        let result = typecheck(
+            r#"
+            fn main() {
+              const value: [4]u8 = {1, 2, 3, 4};
+              const ptr: *const [4]u8 = &value;
+              let raw: *[4]u8 = ptr;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_err(),
+            "const pointer should not coerce to a mutable pointer"
         );
     }
 
