@@ -825,6 +825,26 @@ impl<'ctx> DataFlow<'ctx> {
                     initialized.insert(place.local);
                 } else {
                     mutated.insert(place.local);
+
+                    if !place.projection.is_empty()
+                        && let Some(info) = snapshot.locals.get(place.local.0 as usize)
+                        && matches!(
+                            self.typecheck.interner.get(info.ty),
+                            Type::Slice { .. } | Type::Pointer { .. } | Type::ManyPointer { .. }
+                        )
+                    {
+                        let mut current = place.local;
+                        let mut seen: HashSet<LocalId> = HashSet::default();
+
+                        while seen.insert(current) {
+                            mutated.insert(current);
+
+                            let Some(next) = self.copies.get(&current) else {
+                                break;
+                            };
+                            current = next.local;
+                        }
+                    }
                 }
             }
 

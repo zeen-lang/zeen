@@ -2164,6 +2164,43 @@ fn main() {
 }
 
 #[test]
+fn unused_mut_skips_write_through_cast_alias() {
+    let result = flow_ok(
+        r#"
+fn main() {
+    let buf: [4]u8 = {1, 2, 3, 4};
+    let view: []u8 = buf;
+    let raw = @as([]u8, view);
+    raw[0] = 9;
+    @print("{}", view[0]);
+}
+"#,
+    );
+
+    assert!(
+        unused_mut_names(&result).is_empty(),
+        "{:?}",
+        result.warnings
+    );
+}
+
+#[test]
+fn unused_mut_keeps_warning_for_copied_array() {
+    let result = flow_ok(
+        r#"
+fn main() {
+    let a: [4]u8 = {1, 2, 3, 4};
+    let b = a;
+    b[0] = 9;
+    @print("{} {}", a[0], b[0]);
+}
+"#,
+    );
+
+    assert_eq!(unused_mut_names(&result), vec!["a".to_string()]);
+}
+
+#[test]
 fn unused_mut_skips_mutating_method_call() {
     let result = flow_ok(
         r#"
