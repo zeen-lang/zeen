@@ -69,6 +69,30 @@ async fn store_if_current(
     true
 }
 
+fn overlay_from_documents(
+    documents: &HashMap<Uri, Document>,
+    extra: Option<(&Uri, &str)>,
+) -> diagnostics::Overlay {
+    let mut overlay: diagnostics::Overlay = documents
+        .iter()
+        .filter_map(|(uri, document)| {
+            let path = diagnostics::file_uri_to_path(uri)?;
+            let canonical = std::fs::canonicalize(&path).unwrap_or(path);
+
+            Some((canonical, Arc::new(document.text.clone())))
+        })
+        .collect();
+
+    if let Some((uri, text)) = extra
+        && let Some(path) = diagnostics::file_uri_to_path(uri)
+    {
+        let canonical = std::fs::canonicalize(&path).unwrap_or(path);
+        overlay.insert(canonical, Arc::new(text.to_string()));
+    }
+
+    overlay
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CompletionBranch {
     StructInit,
@@ -1911,7 +1935,12 @@ impl LanguageServer for Backend {
             self.client.show_message(MessageType::ERROR, message).await;
         }
 
-        let output = diagnostics::check(&uri, &text, &packages);
+        let overlay = {
+            let documents = self.documents.read().await;
+            overlay_from_documents(&documents, Some((&uri, &text)))
+        };
+
+        let output = diagnostics::check_with_overlay(&uri, &text, &packages, &overlay);
 
         self.documents.write().await.insert(
             uri.clone(),
@@ -1986,7 +2015,12 @@ impl LanguageServer for Backend {
             }
 
             let packages = packages_for_cache(&deps, root.as_deref()).await;
-            let output = diagnostics::check(&uri, &current.text, &packages.0);
+            let overlay = {
+                let documents = documents.read().await;
+                overlay_from_documents(&documents, None)
+            };
+            let output =
+                diagnostics::check_with_overlay(&uri, &current.text, &packages.0, &overlay);
             let parsed = !output.analysis.occurrences.is_empty();
 
             let document = Document {
@@ -2237,7 +2271,11 @@ impl LanguageServer for Backend {
             };
 
             for (uri, text, version) in open {
-                let output = diagnostics::check(&uri, &text, &packages);
+                let overlay = {
+                    let documents = self.documents.read().await;
+                    overlay_from_documents(&documents, Some((&uri, &text)))
+                };
+                let output = diagnostics::check_with_overlay(&uri, &text, &packages, &overlay);
 
                 let stored = store_if_current(
                     &self.documents,
@@ -2275,7 +2313,11 @@ impl LanguageServer for Backend {
         let dependents = self.dependent_documents(&changed_sources).await;
 
         for (uri, text, version, packages) in dependents {
-            let output = diagnostics::check(&uri, &text, &packages);
+            let overlay = {
+                let documents = self.documents.read().await;
+                overlay_from_documents(&documents, Some((&uri, &text)))
+            };
+            let output = diagnostics::check_with_overlay(&uri, &text, &packages, &overlay);
 
             let stored = store_if_current(
                 &self.documents,

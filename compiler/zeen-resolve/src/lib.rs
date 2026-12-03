@@ -33,6 +33,31 @@ pub fn resolve<'ctx>(
     interner: Rc<RefCell<Rodeo>>,
     context: &'ctx mut CompilationContext,
 ) -> Result<ResolvedProgram<'ctx>, Vec<ResolveError>> {
+    resolve_with_overlay(
+        filename,
+        src,
+        entry_path,
+        entry_program,
+        arena,
+        interner,
+        context,
+        std::collections::HashMap::new(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn resolve_with_overlay<'ctx>(
+    filename: Rc<String>,
+    src: Arc<String>,
+
+    entry_path: &Path,
+    entry_program: &'ctx [&'ctx Declaration<'_>],
+
+    arena: &'ctx Bump,
+    interner: Rc<RefCell<Rodeo>>,
+    context: &'ctx mut CompilationContext,
+    overlay: std::collections::HashMap<std::path::PathBuf, Arc<String>>,
+) -> Result<ResolvedProgram<'ctx>, Vec<ResolveError>> {
     let core_files = context.core_files.clone();
 
     let target = context
@@ -51,6 +76,7 @@ pub fn resolve<'ctx>(
         target.clone(),
         mode,
     );
+    include_resolver.set_overlay(overlay);
 
     let resolved_core_injections = include_resolver.resolve_core_injects(
         entry_path.to_path_buf(),

@@ -63,12 +63,23 @@ fn severity_of(err: &dyn miette::Diagnostic) -> DiagnosticSeverity {
     }
 }
 
+pub type Overlay = std::collections::HashMap<PathBuf, Arc<String>>;
+
 pub fn check(uri: &Uri, text: &str, packages: &[(String, PathBuf)]) -> CheckOutput {
-    check_with(uri, text, true, packages)
+    check_with(uri, text, true, packages, &Overlay::new())
+}
+
+pub fn check_with_overlay(
+    uri: &Uri,
+    text: &str,
+    packages: &[(String, PathBuf)],
+    overlay: &Overlay,
+) -> CheckOutput {
+    check_with(uri, text, true, packages, overlay)
 }
 
 pub fn check_completion(uri: &Uri, text: &str, packages: &[(String, PathBuf)]) -> CheckOutput {
-    check_with(uri, text, false, packages)
+    check_with(uri, text, false, packages, &Overlay::new())
 }
 
 pub(crate) fn parses(text: &str) -> bool {
@@ -84,7 +95,13 @@ pub(crate) fn parses(text: &str) -> bool {
     parser.parse_program().is_ok()
 }
 
-fn check_with(uri: &Uri, text: &str, full: bool, packages: &[(String, PathBuf)]) -> CheckOutput {
+fn check_with(
+    uri: &Uri,
+    text: &str,
+    full: bool,
+    packages: &[(String, PathBuf)],
+    overlay: &Overlay,
+) -> CheckOutput {
     let Some(open_path) = file_uri_to_path(uri) else {
         return CheckOutput {
             diagnostics: check_syntax(uri, text),
@@ -115,6 +132,7 @@ fn check_with(uri: &Uri, text: &str, full: bool, packages: &[(String, PathBuf)])
         packages,
         &context.root,
         context.zora.is_none(),
+        overlay,
     )
 }
 
@@ -125,6 +143,7 @@ fn check_entry(
     packages: &[(String, PathBuf)],
     project_root: &Path,
     standalone: bool,
+    overlay: &Overlay,
 ) -> CheckOutput {
     let open_path = open.path.clone().unwrap_or_else(|| PathBuf::from("."));
 
@@ -138,20 +157,30 @@ fn check_entry(
             packages,
             project_root,
             standalone,
+            overlay,
         );
     }
 
-    let Ok(entry_text) = std::fs::read_to_string(entry_path) else {
-        return check_full(
-            &open_path,
-            open.uri,
-            open.text,
-            open,
-            full,
-            packages,
-            project_root,
-            true,
-        );
+    let entry_canonical =
+        std::fs::canonicalize(entry_path).unwrap_or_else(|_| entry_path.to_path_buf());
+    let entry_text = match overlay.get(&entry_canonical) {
+        Some(text) => (**text).clone(),
+        None => match std::fs::read_to_string(entry_path) {
+            Ok(text) => text,
+            Err(_) => {
+                return check_full(
+                    &open_path,
+                    open.uri,
+                    open.text,
+                    open,
+                    full,
+                    packages,
+                    project_root,
+                    true,
+                    overlay,
+                );
+            }
+        },
     };
 
     let entry_uri = Uri::from_str(&format!("file://{}", entry_path.display()))
@@ -166,6 +195,7 @@ fn check_entry(
         packages,
         project_root,
         standalone,
+        overlay,
     )
 }
 
@@ -211,6 +241,7 @@ fn check_full(
     packages: &[(String, PathBuf)],
     project_root: &Path,
     standalone: bool,
+    overlay: &Overlay,
 ) -> CheckOutput {
     let filename = Rc::new(uri_filename(uri));
     let content = Arc::new(text.to_string());
@@ -277,7 +308,7 @@ fn check_full(
         warnings: Vec::new(),
     };
 
-    let (resolved_program, resolution_result) = match zeen_resolve::resolve(
+    let (resolved_program, resolution_result) = match zeen_resolve::resolve_with_overlay(
         Rc::clone(&filename),
         Arc::clone(&content),
         entry_path,
@@ -285,6 +316,7 @@ fn check_full(
         &bump,
         Rc::clone(&interner),
         &mut context,
+        overlay.clone(),
     ) {
         Ok(resolved) => resolved,
         Err(errors) => {
@@ -341,6 +373,7 @@ fn check_full(
             packages,
             project_root,
             true,
+            overlay,
         );
     }
 
@@ -765,7 +798,17 @@ pub fn check_project_file(
         text: &text,
     };
 
-    let output = check_full(&canonical, &uri, &text, open, true, packages, root, true);
+    let output = check_full(
+        &canonical,
+        &uri,
+        &text,
+        open,
+        true,
+        packages,
+        root,
+        true,
+        &Overlay::new(),
+    );
 
     Some((uri, output))
 }
@@ -1529,6 +1572,47 @@ mod tests {
             has_code(&output.diagnostics, "zeen::typecheck::private_item"),
             "{:?}",
             output.diagnostics
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn overlay_replaces_imported_module_text() {
+        let dir = test_dir("overlay-import");
+        let main = dir.join("main.zn");
+        let helper = dir.join("helper.zn");
+
+        std::fs::write(
+            &main,
+            "use helper;\n\nfn main() {\n    @println(\"{}\", value());\n}\n",
+        )
+        .unwrap();
+        std::fs::write(&helper, "pub fn value() i32 {\n    return \"no\";\n}\n").unwrap();
+
+        let uri = Uri::from_str(&format!("file://{}", helper.display())).unwrap();
+        let fixed = "pub fn value() i32 {\n    return 1;\n}\n";
+
+        let stale = check(&uri, fixed, &[]);
+
+        assert!(
+            !only_errors(&stale.diagnostics).is_empty(),
+            "{:?}",
+            stale.diagnostics
+        );
+
+        let mut overlay = Overlay::new();
+        overlay.insert(
+            std::fs::canonicalize(&helper).unwrap(),
+            Arc::new(fixed.to_string()),
+        );
+
+        let fresh = check_with_overlay(&uri, fixed, &[], &overlay);
+
+        assert!(
+            only_errors(&fresh.diagnostics).is_empty(),
+            "{:?}",
+            fresh.diagnostics
         );
 
         let _ = std::fs::remove_dir_all(&dir);

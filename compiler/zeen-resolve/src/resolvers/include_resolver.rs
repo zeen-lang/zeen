@@ -99,6 +99,7 @@ pub struct IncludeResolver<'ctx> {
     src: Arc<String>,
     filename: Rc<String>,
     errors: Vec<ResolveError>,
+    overlay: std::collections::HashMap<PathBuf, Arc<String>>,
 }
 
 impl<'ctx> IncludeResolver<'ctx> {
@@ -141,7 +142,12 @@ impl<'ctx> IncludeResolver<'ctx> {
             primitives_dir,
 
             errors: Vec::new(),
+            overlay: std::collections::HashMap::new(),
         }
+    }
+
+    pub fn set_overlay(&mut self, overlay: std::collections::HashMap<PathBuf, Arc<String>>) {
+        self.overlay = overlay;
     }
 
     fn interner_resolve(&self, key: &Spur) -> SmolStr {
@@ -954,16 +960,19 @@ impl<'ctx> IncludeResolver<'ctx> {
                 }
             }
 
-            let source = Arc::new(match fs::read_to_string(&target) {
-                Ok(content) => content,
-                Err(err) => {
-                    self.errors.push(ResolveError::IoError {
-                        message: err.to_string().into(),
-                        src: self.named_src(),
-                        span: module.1,
-                    });
-                    continue;
-                }
+            let source = Arc::new(match self.overlay.get(&target_canonical) {
+                Some(content) => (**content).clone(),
+                None => match fs::read_to_string(&target) {
+                    Ok(content) => content,
+                    Err(err) => {
+                        self.errors.push(ResolveError::IoError {
+                            message: err.to_string().into(),
+                            src: self.named_src(),
+                            span: module.1,
+                        });
+                        continue;
+                    }
+                },
             });
 
             let target_name = target_canonical.to_string_lossy().to_string();
