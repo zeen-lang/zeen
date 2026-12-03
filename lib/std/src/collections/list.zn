@@ -205,6 +205,10 @@ implement[T] List[T] {
     return Option.None;
   }
 
+  pub fn contains[T: Eq](*const self, value: *const T) bool {
+    return self.find(value).is_some();
+  }
+
   /// Reverse elements order in list.
   pub fn reverse(*self) {
     if (self._capacity < 1 || self._len < 1) {

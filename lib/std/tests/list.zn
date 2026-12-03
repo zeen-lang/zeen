@@ -19,7 +19,7 @@ pub fn list_from_copies_slices() {
   assert_eq(nums.len(), @as(usize, 3));
   assert_eq(nums.get(0).unwrap(), 1);
 
-  const payloads = {Payload { .value = 7 }, Payload { .value = 8 }};
+  const payloads = List.from({Payload { .value = 7 }, Payload { .value = 8 }}[..]);
   const cloned = List.from(payloads[..]);
 
   assert_eq(cloned.len(), @as(usize, 2));
@@ -32,6 +32,29 @@ pub fn string_to_list_keeps_bytes() {
   const chars = text.to_list();
 
   assert_eq(chars.len(), @as(usize, 3));
+}
+
+implement Eq : Payload {
+  fn eq(*const self, other: *const Payload) bool {
+    return self.value == other.value;
+  }
+}
+
+/// @test
+pub fn contains_matches_by_value() {
+  const nums = List.from({1, 2, 3}[..]);
+  const two: i32 = 2;
+  const four: i32 = 4;
+
+  assert(nums.contains(&two));
+  assert(!nums.contains(&four));
+
+  const payloads = List.from({Payload { .value = 7 }, Payload { .value = 8 }}[..]);
+  const seven = Payload { .value = 7 };
+  const nine = Payload { .value = 9 };
+
+  assert(payloads.contains(&seven));
+  assert(!payloads.contains(&nine));
 }
 
 /// @test
