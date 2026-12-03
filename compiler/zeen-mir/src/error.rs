@@ -48,6 +48,22 @@ pub enum MirError {
         #[label]
         span: SourceSpan,
     },
+
+    #[error("array type `{ty}` has an invalid length after const substitution")]
+    #[diagnostic(
+        severity(Error),
+        code(zeen::mir::invalid_array_length),
+        url("https://zeen-lang.tech/diagnostics/#zeen-mir-invalid_array_length"),
+        help("the length must not overflow, go below zero or divide by zero")
+    )]
+    InvalidArrayLength {
+        ty: SmolStr,
+
+        #[source_code]
+        src: NamedSource<Arc<String>>,
+        #[label]
+        span: SourceSpan,
+    },
 }
 
 #[derive(Debug, Error, Diagnostic, Clone)]

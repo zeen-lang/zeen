@@ -2233,3 +2233,33 @@ fn associated_type_projection_lowers_to_concrete() {
         "{printed}"
     );
 }
+
+#[test]
+fn const_array_length_below_zero_is_reported() {
+    let Err(errors) = compile_mir(
+        "struct Small[N: comptime_uint] { pub data: [N - 2]u8 } \
+         fn main() { const a: Small[1] = Small#[1] { .data = @uninit() }; }",
+    ) else {
+        panic!("expected MIR lowering to fail");
+    };
+
+    assert!(
+        errors.iter().any(|error| error.contains("invalid length")),
+        "expected an invalid array length error, got: {errors:?}"
+    );
+}
+
+#[test]
+fn const_array_length_division_by_zero_is_reported() {
+    let Err(errors) = compile_mir(
+        "struct Zero[N: comptime_uint] { pub data: [N / 0]u8 } \
+         fn main() { const a: Zero[4] = Zero#[4] { .data = @uninit() }; }",
+    ) else {
+        panic!("expected MIR lowering to fail");
+    };
+
+    assert!(
+        errors.iter().any(|error| error.contains("invalid length")),
+        "expected an invalid array length error, got: {errors:?}"
+    );
+}

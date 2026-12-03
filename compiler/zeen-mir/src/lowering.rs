@@ -185,6 +185,7 @@ pub struct MirLowering<'ctx> {
 
     errors: Vec<MirError>,
     warnings: Vec<MirWarning>,
+    invalid_array_types: HashSet<TypeId>,
 
     fn_stack: Vec<FnContext>,
 
@@ -426,6 +427,7 @@ impl<'ctx> MirLowering<'ctx> {
             extra_fns: HashMap::default(),
             errors: Vec::new(),
             warnings: Vec::new(),
+            invalid_array_types: HashSet::default(),
             mode,
             globals: Vec::new(),
             globals_by_def: HashMap::default(),
@@ -1791,13 +1793,17 @@ impl<'ctx> MirLowering<'ctx> {
 
     fn expr_type(&mut self, fb: &FnBuilder, expr: &HirExpr) -> TypeId {
         if let Some(ty) = self.expr_type_overrides.get(&expr.id).copied() {
-            return self.substitute_fn_type(fb, ty);
+            let ty = self.substitute_fn_type(fb, ty);
+            self.check_array_lengths(ty, &expr.source);
+            return ty;
         }
 
         if let HirExprKind::VarRef { def: def_id, .. } = &expr.kind
             && let Some((_, bound_ty)) = fb.fat_bindings.iter().find(|(d, _)| d == def_id)
         {
-            return *bound_ty;
+            let ty = *bound_ty;
+            self.check_array_lengths(ty, &expr.source);
+            return ty;
         }
 
         let raw = self
@@ -1806,7 +1812,9 @@ impl<'ctx> MirLowering<'ctx> {
             .get(&expr.id)
             .copied()
             .expect("unrecorded HIR expr after Typechecker");
-        self.substitute_fn_type(fb, raw)
+        let ty = self.substitute_fn_type(fb, raw);
+        self.check_array_lengths(ty, &expr.source);
+        ty
     }
 
     fn substitute_fn_type(&mut self, fb: &FnBuilder, ty: TypeId) -> TypeId {
@@ -2312,6 +2320,160 @@ impl<'ctx> MirLowering<'ctx> {
             &self.typecheck.interner,
             self.resolution,
         )
+    }
+
+    fn check_array_lengths(&mut self, ty: TypeId, source: &Source) {
+        let mut seen = HashSet::default();
+        self.check_array_lengths_inner(ty, source, &mut seen);
+    }
+
+    fn check_array_lengths_inner(
+        &mut self,
+        ty: TypeId,
+        source: &Source,
+        seen: &mut HashSet<TypeId>,
+    ) {
+        if !seen.insert(ty) || self.invalid_array_types.contains(&ty) {
+            return;
+        }
+
+        match self.typecheck.interner.get(ty).clone() {
+            Type::Array { element, len } => {
+                if !len.contains_param() && len.eval(&HashMap::default()).is_none() {
+                    self.report_invalid_array_length(ty, source);
+                }
+
+                self.check_array_lengths_inner(element, source, seen);
+            }
+
+            Type::Pointer { inner, .. } | Type::ManyPointer { inner, .. } => {
+                self.check_array_lengths_inner(inner, source, seen);
+            }
+
+            Type::Slice { element, .. } => {
+                self.check_array_lengths_inner(element, source, seen);
+            }
+
+            Type::Struct {
+                def_id,
+                generic_args,
+            } => {
+                for arg in &generic_args {
+                    self.check_array_lengths_inner(*arg, source, seen);
+                }
+
+                self.check_struct_field_lengths(def_id, &generic_args, source, seen);
+            }
+
+            Type::Enum {
+                def_id,
+                generic_args,
+            } => {
+                for arg in &generic_args {
+                    self.check_array_lengths_inner(*arg, source, seen);
+                }
+
+                self.check_enum_payload_lengths(def_id, &generic_args, source, seen);
+            }
+
+            Type::Fn { params, ret } => {
+                for param in params {
+                    self.check_array_lengths_inner(param, source, seen);
+                }
+
+                self.check_array_lengths_inner(ret, source, seen);
+            }
+
+            Type::FatFn { params, ret, .. } => {
+                for param in params {
+                    self.check_array_lengths_inner(param, source, seen);
+                }
+
+                self.check_array_lengths_inner(ret, source, seen);
+            }
+
+            _ => {}
+        }
+    }
+
+    fn check_struct_field_lengths(
+        &mut self,
+        def_id: DefId,
+        args: &[TypeId],
+        source: &Source,
+        seen: &mut HashSet<TypeId>,
+    ) {
+        let Some(info) = self.typecheck.struct_info.get(&def_id).cloned() else {
+            return;
+        };
+
+        let bindings = self.member_bindings(&self.typecheck.struct_generics, def_id, args);
+        let field_tys: Vec<TypeId> = info
+            .fields
+            .iter()
+            .map(|field| {
+                zeen_types::substitute_generics(
+                    &mut self.typecheck.interner,
+                    field.field_ty,
+                    &bindings,
+                )
+            })
+            .collect();
+
+        for field_ty in field_tys {
+            self.check_array_lengths_inner(field_ty, source, seen);
+        }
+    }
+
+    fn check_enum_payload_lengths(
+        &mut self,
+        def_id: DefId,
+        args: &[TypeId],
+        source: &Source,
+        seen: &mut HashSet<TypeId>,
+    ) {
+        let Some(info) = self.typecheck.enum_info.get(&def_id).cloned() else {
+            return;
+        };
+
+        let bindings = self.member_bindings(&self.typecheck.enum_generics, def_id, args);
+
+        for variant in &info.variants {
+            let ty = match variant.payload {
+                Some(VariantPayload::Single(ty)) | Some(VariantPayload::Struct(ty)) => ty,
+                None => continue,
+            };
+
+            let ty = zeen_types::substitute_generics(&mut self.typecheck.interner, ty, &bindings);
+
+            self.check_array_lengths_inner(ty, source, seen);
+        }
+    }
+
+    fn member_bindings(
+        &self,
+        generics: &HashMap<DefId, Vec<DefId>>,
+        def_id: DefId,
+        args: &[TypeId],
+    ) -> HashMap<DefId, TypeId> {
+        generics
+            .get(&def_id)
+            .into_iter()
+            .flatten()
+            .copied()
+            .zip(args.iter().copied())
+            .collect()
+    }
+
+    fn report_invalid_array_length(&mut self, ty: TypeId, source: &Source) {
+        self.invalid_array_types.insert(ty);
+        let ty = self.display_type_name(ty).into();
+
+        self.errors.push(MirError::InvalidArrayLength {
+            ty,
+            src: source.src(),
+            span: source.span,
+        });
     }
 
     fn register_user_struct_layouts(&mut self, resolution: &ResolutionResult) {
@@ -9711,6 +9873,7 @@ impl<'ctx> MirLowering<'ctx> {
                 };
 
                 let ty = self.substitute_fn_type(fb, ty);
+                self.check_array_lengths(ty, &stmt.source);
 
                 if self.rodeo.borrow().resolve(name) == "_" {
                     return match value {
@@ -10976,6 +11139,10 @@ impl<'ctx> MirLowering<'ctx> {
             ret_ty
         };
 
+        if let Some(return_type) = &hir_fn.return_type {
+            self.check_array_lengths(ret_ty, &return_type.source);
+        }
+
         let entry = BlockId(0);
         let mut fb = FnBuilder::new(
             def_id,
@@ -11019,6 +11186,7 @@ impl<'ctx> MirLowering<'ctx> {
                 .copied()
                 .expect("param must have a type after Typecheck");
             let concrete_ty = self.substitute(raw_ty, &bindings);
+            self.check_array_lengths(concrete_ty, &param.ty.source);
 
             let param_is_fat_bound = matches!(
                 self.typecheck.interner.get(concrete_ty),

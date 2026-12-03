@@ -758,15 +758,16 @@ fn simplify_array_len(len: ArrayLen) -> ArrayLen {
     let rhs = simplify_array_len(*rhs);
 
     if let (ArrayLen::Known(lhs), ArrayLen::Known(rhs)) = (&lhs, &rhs) {
-        let value = (ArrayLen::Binary {
+        let value = ArrayLen::Binary {
             op,
             lhs: Box::new(ArrayLen::Known(*lhs)),
             rhs: Box::new(ArrayLen::Known(*rhs)),
-        })
-        .eval(&HashMap::default())
-        .unwrap_or(0);
+        }
+        .eval(&HashMap::default());
 
-        return ArrayLen::Known(value);
+        if let Some(value) = value {
+            return ArrayLen::Known(value);
+        }
     }
 
     ArrayLen::Binary {
