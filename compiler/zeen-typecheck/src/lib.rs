@@ -10173,7 +10173,7 @@ impl<'res> TypeChecker<'res> {
                     .is_some(),
             },
 
-            Type::Array { element, .. } | Type::Slice { element, .. } => {
+            Type::Array { element, .. } => {
                 let char_display = match self.def_name(iface_def) {
                     Some(name) if matches!(name.as_str(), "Display" | "Debug") => matches!(
                         self.result.interner.get(element).clone(),
@@ -10182,7 +10182,24 @@ impl<'res> TypeChecker<'res> {
                     _ => false,
                 };
 
-                char_display || self.builtin_shape_implements_interface(ty, iface_def)
+                let copy = matches!(self.def_name(iface_def).as_deref(), Some("Copy"))
+                    && self.type_satisfies_interface(element, iface_def);
+
+                char_display || copy || self.builtin_shape_implements_interface(ty, iface_def)
+            }
+
+            Type::Slice { element, .. } => {
+                let char_display = match self.def_name(iface_def) {
+                    Some(name) if matches!(name.as_str(), "Display" | "Debug") => matches!(
+                        self.result.interner.get(element).clone(),
+                        Type::Builtin(BuiltinType::char)
+                    ),
+                    _ => false,
+                };
+
+                let copy = matches!(self.def_name(iface_def).as_deref(), Some("Copy"));
+
+                char_display || copy || self.builtin_shape_implements_interface(ty, iface_def)
             }
 
             Type::Fn { .. } => matches!(self.def_name(iface_def).as_deref(), Some("Copy")),
@@ -16038,6 +16055,30 @@ mod tests {
         assert!(
             result.is_ok(),
             "builtins must satisfy the `Copy` bound: {:?}",
+            result.err()
+        );
+    }
+
+    #[test]
+    fn arrays_of_copy_satisfy_copy_bound() {
+        let result = typecheck(
+            r#"
+            interface Copy {}
+
+            fn ident[T: Copy](x: T) T {
+              return x;
+            }
+
+            fn main() {
+              let bytes: [4]u8 = {1, 2, 3, 4};
+              let again = ident(bytes);
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_ok(),
+            "arrays of `Copy` elements must satisfy the `Copy` bound: {:?}",
             result.err()
         );
     }
