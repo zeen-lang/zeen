@@ -42,8 +42,7 @@ pub fn iterator_take_skip_nth_last() {
 }
 
 /// @test
-pub fn iterator_collects_strings_and_chars() {
-  let words: List[String] = List.new();
+pub fn iterator_collects_strings_and_chars() {  let words: List[String] = List.new();
 
   words.push(String.from("a"));
   words.push(String.from("b"));
@@ -65,4 +64,65 @@ pub fn iterator_collects_strings_and_chars() {
   letters.push(String.from("b"));
 
   assert_eq(letters.into_iter().last_item().unwrap(), String.from("b"));
+}
+
+fn less(a: *const *const i32, b: *const *const i32) Ordering {
+  if (**a < **b) {
+    return Ordering.Less;
+  };
+
+  if (**a > **b) {
+    return Ordering.Greater;
+  };
+
+  return Ordering.Equal;
+}
+
+/// @test
+pub fn iterator_enumerates_zips_and_chains() {
+  let nums = numbers();
+
+  const indexed = nums
+    .iter()
+    .enumerate()
+    .fold(0, |acc: i32, p: Pair[usize, *const i32]| -> i32 {
+      return acc + @as(i32, p.first) + *p.second;
+    });
+
+  assert_eq(indexed, 16);
+
+  const zipped = nums
+    .iter()
+    .zip(nums.iter())
+    .fold(0, |acc: i32, p: Pair[*const i32, *const i32]| -> i32 {
+      return acc + *p.first * *p.second;
+    });
+
+  assert_eq(zipped, 30);
+  assert_eq(nums.iter().chain(nums.iter()).count(), @as(usize, 8));
+}
+
+/// @test
+pub fn iterator_take_while_filter_map_min_max() {
+  let nums = numbers();
+
+  assert_eq(
+    nums.iter().take_while(|x: *const i32| -> bool { return *x < 3; }).count(),
+    @as(usize, 2),
+  );
+
+  const evens = nums
+    .iter()
+    .filter_map(|x: *const i32| -> Option[i32] {
+      if (*x % 2 == 0) {
+        return Option.Some(*x);
+      };
+
+      return Option.None;
+    })
+    .fold(0, |acc: i32, x: i32| -> i32 { return acc + x; });
+
+  assert_eq(evens, 6);
+  assert_eq(*nums.iter().min_by(less).unwrap(), 1);
+  assert_eq(*nums.iter().max_by(less).unwrap(), 4);
 }

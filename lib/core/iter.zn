@@ -38,6 +38,70 @@ pub interface Iterator {
     return SkipIter#[Self] { .inner = self, .remaining = count };
   }
 
+  pub fn enumerate(self) EnumerateIter[Self] {
+    return EnumerateIter#[Self] { .inner = self, .index = 0 };
+  }
+
+  pub fn zip[J: Iterator](self, other: J) ZipIter[Self, J] {
+    return ZipIter#[Self, J] { .first = self, .second = other, .done = false };
+  }
+
+  pub fn chain(self, other: Self) ChainIter[Self] {
+    return ChainIter#[Self] { .first = self, .second = other, .on_second = false };
+  }
+
+  pub fn take_while[P: Callable(Item) bool](self, pred: P) TakeWhileIter[Self, P] {
+    return TakeWhileIter#[Self, P] { .inner = self, .pred = pred, .active = true };
+  }
+
+  pub fn filter_map[U, F: Callable(Item) Option[U]](self, f: F) FilterMapIter[Self, U, F] {
+    return FilterMapIter#[Self, U, F] { .inner = self, .f = f };
+  }
+
+  pub fn min_by(self, compare: fn(*const Item, *const Item) Ordering) Option[Item] {
+    const first = self.next();
+    if (first.is_none()) {
+      return Option.None;
+    };
+
+    let best = first.unwrap();
+
+    while (true) {
+      switch (self.next()) {
+        .Some(item) => {
+          if (compare(&item, &best) == Ordering.Less) {
+            best = item;
+          };
+        },
+        .None => { break; },
+      }
+    }
+
+    return Option.Some(best);
+  }
+
+  pub fn max_by(self, compare: fn(*const Item, *const Item) Ordering) Option[Item] {
+    const first = self.next();
+    if (first.is_none()) {
+      return Option.None;
+    };
+
+    let best = first.unwrap();
+
+    while (true) {
+      switch (self.next()) {
+        .Some(item) => {
+          if (compare(&item, &best) == Ordering.Greater) {
+            best = item;
+          };
+        },
+        .None => { break; },
+      }
+    }
+
+    return Option.Some(best);
+  }
+
   /// Checks that some item is accepted by `pred`.
   pub fn any[P: Callable(Item) bool](self, pred: P) bool {
     while (true) {
@@ -240,6 +304,146 @@ implement[I: Iterator] Iterator : SkipIter[I] {
     }
 
     return self.inner.next();
+  }
+}
+
+pub struct Pair[A, B] {
+  pub first: A,
+  pub second: B,
+}
+
+/// Iterator returned by `Iterator.enumerate`.
+pub struct EnumerateIter[I: Iterator] {
+  inner: I,
+  index: usize,
+}
+
+implement[I: Iterator] Iterator : EnumerateIter[I] {
+  alias Item = Pair[usize, I.Item];
+
+  fn next(*self) Option[Pair[usize, I.Item]] {
+    switch (self.inner.next()) {
+      .Some(item) => {
+        const index = self.index;
+        self.index += 1;
+        return Option.Some(Pair#[usize, I.Item] { .first = index, .second = item });
+      },
+      .None => { return Option.None; },
+    }
+  }
+}
+
+/// Iterator returned by `Iterator.zip`.
+pub struct ZipIter[I: Iterator, J] {
+  first: I,
+  second: J,
+  done: bool,
+}
+
+implement[I: Iterator, J: Iterator] Iterator : ZipIter[I, J] {
+  alias Item = Pair[I.Item, J.Item];
+
+  fn next(*self) Option[Pair[I.Item, J.Item]] {
+    if (self.done) {
+      return Option.None;
+    };
+
+    const first = self.first.next();
+    if (first.is_none()) {
+      self.done = true;
+      return Option.None;
+    };
+
+    const second = self.second.next();
+    if (second.is_none()) {
+      self.done = true;
+      return Option.None;
+    };
+
+    return Option.Some(Pair#[I.Item, J.Item] {
+      .first = first.unwrap(),
+      .second = second.unwrap(),
+    });
+  }
+}
+
+/// Iterator returned by `Iterator.chain`.
+pub struct ChainIter[I: Iterator] {
+  first: I,
+  second: I,
+  on_second: bool,
+}
+
+implement[I: Iterator] Iterator : ChainIter[I] {
+  alias Item = I.Item;
+
+  fn next(*self) Option[I.Item] {
+    if (!self.on_second) {
+      switch (self.first.next()) {
+        .Some(item) => { return Option.Some(item); },
+        .None => { self.on_second = true; },
+      }
+    }
+
+    return self.second.next();
+  }
+}
+
+/// Iterator returned by `Iterator.take_while`.
+pub struct TakeWhileIter[I: Iterator, P] {
+  inner: I,
+  pred: P,
+  active: bool,
+}
+
+implement[I: Iterator, P: Callable(I.Item) bool] Iterator : TakeWhileIter[I, P] {
+  alias Item = I.Item;
+
+  fn next(*self) Option[I.Item] {
+    if (!self.active) {
+      return Option.None;
+    };
+
+    switch (self.inner.next()) {
+      .Some(item) => {
+        if (!(self.pred)(item)) {
+          self.active = false;
+          return Option.None;
+        };
+
+        return Option.Some(item);
+      },
+      .None => {
+        self.active = false;
+        return Option.None;
+      },
+    }
+  }
+}
+
+/// Iterator returned by `Iterator.filter_map`.
+pub struct FilterMapIter[I: Iterator, U, F] {
+  inner: I,
+  f: F,
+}
+
+implement[I: Iterator, U, F: Callable(I.Item) Option[U]] Iterator : FilterMapIter[I, U, F] {
+  alias Item = U;
+
+  fn next(*self) Option[U] {
+    while (true) {
+      switch (self.inner.next()) {
+        .Some(item) => {
+          switch ((self.f)(item)) {
+            .Some(mapped) => { return Option.Some(mapped); },
+            .None => {},
+          }
+        },
+        .None => { return Option.None; },
+      }
+    }
+
+    return Option.None;
   }
 }
 
