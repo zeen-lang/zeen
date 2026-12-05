@@ -66,3 +66,40 @@ pub fn string_exposes_its_bytes() {
   assert_eq(owned.len(), @as(usize, 4));
   assert_eq(owned.get(3).unwrap(), @as(u8, 110));
 }
+
+/// @test
+pub fn string_splits_lines_and_whitespace() {
+  const text = String.from("one\r\ntwo\nthree");
+  const rows = text.lines();
+  assert_eq(rows.len(), @as(usize, 3));
+  assert_eq(rows.get_ptr(0).unwrap().len(), @as(usize, 3));
+  assert_eq(rows.get_ptr(0).unwrap()[0], 'o');
+
+  const words = String.from("  a\tb  c ").split_whitespace();
+  assert_eq(words.len(), @as(usize, 3));
+  assert_eq(words.get_ptr(2).unwrap().len(), @as(usize, 1));
+  assert_eq(words.get_ptr(2).unwrap()[0], 'c');
+
+  const limited = String.from("a:b:c").splitn(2, ':');
+  assert_eq(limited.len(), @as(usize, 2));
+  assert_eq(limited.get_ptr(1).unwrap().len(), @as(usize, 3));
+  assert_eq(limited.get_ptr(1).unwrap()[0], 'b');
+}
+
+/// @test
+pub fn string_inserts_retains_and_joins() {
+  let text = String.from("ac");
+
+  assert(text.insert(1, 'b'));
+  assert_eq(text.len(), @as(usize, 3));
+  assert(!text.insert(9, 'x'));
+
+  text.retain(|c: char| -> bool { return c != 'b'; });
+  assert_eq(text.len(), @as(usize, 2));
+  assert(text.contains_str("ac"));
+
+  const parts = String.from("a-b-c").split('-');
+  const joined = String.join(&parts, "/");
+
+  assert_eq(joined, String.from("a/b/c"));
+}

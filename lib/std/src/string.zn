@@ -709,6 +709,147 @@ implement String {
     out
   }
 
+  pub fn splitn(*const self, n: usize, delim: char) List[String] {
+    let out = List#[String].new();
+    if (n == 0) {
+      return out;
+    };
+
+    let start: usize = 0;
+    let parts: usize = 1;
+    let i: usize = 0;
+
+    while (i < self._len && parts < n) {
+      if (self.ptr[i] == delim) {
+        out.push(String.from(self.ptr[start..i]));
+        start = i + 1;
+        parts += 1;
+      };
+
+      i += 1;
+    };
+
+    out.push(String.from(self.ptr[start..self._len]));
+
+    out
+  }
+
+  pub fn split_whitespace(*const self) List[String] {
+    let out = List#[String].new();
+    let i: usize = 0;
+
+    while (i < self._len) {
+      while (i < self._len && isspace(@as(i32, self.ptr[i])) != 0) {
+        i += 1;
+      };
+
+      const start = i;
+
+      while (i < self._len && isspace(@as(i32, self.ptr[i])) == 0) {
+        i += 1;
+      };
+
+      if (i > start) {
+        out.push(String.from(self.ptr[start..i]));
+      };
+    };
+
+    out
+  }
+
+  pub fn lines(*const self) List[String] {
+    let out = List#[String].new();
+    let start: usize = 0;
+    let i: usize = 0;
+
+    while (i < self._len) {
+      if (self.ptr[i] == '\n') {
+        let end = i;
+        if (end > start && self.ptr[end - 1] == '\r') {
+          end -= 1;
+        };
+
+        out.push(String.from(self.ptr[start..end]));
+        start = i + 1;
+      };
+
+      i += 1;
+    };
+
+    if (start < self._len) {
+      let end = self._len;
+      if (end > start && self.ptr[end - 1] == '\r') {
+        end -= 1;
+      };
+
+      out.push(String.from(self.ptr[start..end]));
+    };
+
+    out
+  }
+
+  pub fn insert(*self, index: usize, value: char) bool {
+    if (index > self._len) {
+      return false;
+    };
+
+    self.initialize_if_new();
+    self._len += 1;
+    self.__capacity_extend();
+
+    let i = self._len - 1;
+    while (i > index) {
+      self.ptr[i] = self.ptr[i - 1];
+      i -= 1;
+    };
+
+    self.ptr[index] = value;
+    self.ptr[self._len] = '\0';
+
+    return true;
+  }
+
+  pub fn retain[P: Callable(char) bool](*self, pred: P) {
+    if (self._capacity < 1) {
+      return;
+    };
+
+    let write: usize = 0;
+    let read: usize = 0;
+
+    while (read < self._len) {
+      if (pred(self.ptr[read])) {
+        if (write != read) {
+          self.ptr[write] = self.ptr[read];
+        };
+
+        write += 1;
+      };
+
+      read += 1;
+    };
+
+    self._len = write;
+    self.ptr[self._len] = '\0';
+  }
+
+  pub fn join(parts: *const List[String], delim: []const char) Self {
+    let out = Self.new();
+    let i: usize = 0;
+
+    while (i < (*parts).len()) {
+      if (i > 0) {
+        out.push_str(delim);
+      };
+
+      const part = (*parts).get_ptr(i).unwrap();
+      out.push_str((*part).slice(..));
+      i += 1;
+    };
+
+    out
+  }
+
   /// Parse the whole string as `i32` (decimal, optional sign).
   /// Outer whitespace is allowed. Overflow and garbage give `None`.
   pub fn parse_i32(*const self) Option[i32] {
