@@ -92,6 +92,7 @@ implement[T: Debug] Debug : Unique[T] {
 pub struct Shared[T] {
   ptr: *T,
   count: *usize,
+  weak: *usize,
 }
 
 implement[T] Shared[T] {
@@ -103,7 +104,10 @@ implement[T] Shared[T] {
     let count = @as(*usize, Allocator.alloc(@sizeof(usize)));
     *count = 1;
 
-    Self { .ptr = ptr, .count = count }
+    let weak = @as(*usize, Allocator.alloc(@sizeof(usize)));
+    *weak = 1;
+
+    Self { .ptr = ptr, .count = count, .weak = weak }
   }
 
   /// Number of owners sharing the value.
@@ -125,13 +129,19 @@ implement[T] Shared[T] {
   pub fn get_mut(*self) *T {
     self.ptr
   }
+
+  pub fn downgrade(*const self) Weak[T] {
+    *self.weak += 1;
+
+    return Weak { .ptr = self.ptr, .count = self.count, .weak = self.weak };
+  }
 }
 
 implement[T] Clone : Shared[T] {
   fn clone(*const self) Self {
     *self.count += 1;
 
-    Self { .ptr = self.ptr, .count = self.count }
+    Self { .ptr = self.ptr, .count = self.count, .weak = self.weak }
   }
 }
 
@@ -140,11 +150,55 @@ implement[T] Drop : Shared[T] {
     *self.count -= 1;
 
     if (*self.count == 0) {
-      let raw_value = @as(*void, self.ptr);
-      let raw_count = @as(*void, self.count);
       let _owned: T = *self.ptr;
-      Allocator.dealloc(raw_value);
-      Allocator.dealloc(raw_count);
+      Allocator.dealloc(@as(*void, self.ptr));
+      *self.weak -= 1;
+
+      if (*self.weak == 0) {
+        Allocator.dealloc(@as(*void, self.count));
+        Allocator.dealloc(@as(*void, self.weak));
+      };
+    };
+  }
+}
+
+pub struct Weak[T] {
+  ptr: *T,
+  count: *usize,
+  weak: *usize,
+}
+
+implement[T] Weak[T] {
+  pub fn upgrade(*const self) Option[Shared[T]] {
+    if (*self.count == 0) {
+      return Option.None;
+    };
+
+    *self.count += 1;
+
+    return Option.Some(Shared { .ptr = self.ptr, .count = self.count, .weak = self.weak });
+  }
+
+  pub fn use_count(*const self) usize {
+    *self.count
+  }
+}
+
+implement[T] Clone : Weak[T] {
+  fn clone(*const self) Self {
+    *self.weak += 1;
+
+    return Weak { .ptr = self.ptr, .count = self.count, .weak = self.weak };
+  }
+}
+
+implement[T] Drop : Weak[T] {
+  fn drop(self) {
+    *self.weak -= 1;
+
+    if (*self.weak == 0) {
+      Allocator.dealloc(@as(*void, self.count));
+      Allocator.dealloc(@as(*void, self.weak));
     };
   }
 }

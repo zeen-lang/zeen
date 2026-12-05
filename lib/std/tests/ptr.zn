@@ -1,0 +1,30 @@
+use std.ptr;
+use std.string;
+use std.testing;
+
+fn weak_after_drop() Weak[i32] {
+  const shared = Shared.new(7);
+
+  return shared.downgrade();
+}
+
+/// @test
+pub fn shared_upgrades_a_live_weak() {
+  const shared = Shared.new(7);
+  const weak = shared.downgrade();
+
+  assert_eq(weak.use_count(), @as(usize, 1));
+
+  const upgraded = weak.upgrade();
+
+  assert(upgraded.is_some());
+  assert_eq(*upgraded.unwrap().get(), 7);
+}
+
+/// @test
+pub fn weak_expires_with_its_last_owner() {
+  const weak = weak_after_drop();
+
+  assert_eq(weak.use_count(), @as(usize, 0));
+  assert(weak.upgrade().is_none());
+}
