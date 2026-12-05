@@ -600,6 +600,133 @@ implement[T] List[T] {
     other._len = 0;
   }
 
+  pub fn extend[I: Iterator](*self, source: I)
+    where I.Item = T {
+    while (true) {
+      switch (source.next()) {
+        .Some(item) => { self.push(item); },
+        .None => { break; },
+      }
+    }
+  }
+
+  pub fn split_off(*self, at: usize) List[T] {
+    if (at >= self._len) {
+      return List#[T].new();
+    };
+
+    let out = List#[T].with_capacity(self._len - at);
+
+    let i = at;
+    while (i < self._len) {
+      out.push(self.ptr[i]);
+      i += 1;
+    };
+
+    self._len = at;
+
+    return out;
+  }
+
+  pub fn retain[P: Callable(*const T) bool](*self, pred: P) {
+    let i: usize = 0;
+
+    while (i < self._len) {
+      if (pred(&self.ptr[i])) {
+        i += 1;
+      } else {
+        let _removed = self.remove(i).unwrap();
+      }
+    }
+  }
+
+
+
+  pub fn shrink_to_fit(*self) {
+    if (self._len == 0) {
+      if (self._capacity > 0) {
+        Allocator.dealloc(@as(*void, self.ptr));
+      };
+
+      self.ptr = @as([*]T, nullptr);
+      self._capacity = 0;
+      return;
+    };
+
+    if (self._len == self._capacity) {
+      return;
+    };
+
+    self.ptr = @as(
+      [*]T,
+      Allocator.realloc(@as(*void, self.ptr), self._len * @sizeof(T))
+    );
+    self._capacity = self._len;
+  }
+
+  fn __reverse_range(*self, start: usize, end: usize) {
+    if (end <= start + 1) {
+      return;
+    };
+
+    let i = start;
+    let j = end - 1;
+
+    while (i < j) {
+      const temp = self.ptr[i];
+      self.ptr[i] = self.ptr[j];
+      self.ptr[j] = temp;
+
+      i += 1;
+      j -= 1;
+    }
+  }
+
+  pub fn rotate_left(*self, n: usize) {
+    if (self._len < 2) {
+      return;
+    };
+
+    const k = n % self._len;
+    if (k == 0) {
+      return;
+    };
+
+    self.__reverse_range(0, k);
+    self.__reverse_range(k, self._len);
+    self.__reverse_range(0, self._len);
+  }
+
+  pub fn rotate_right(*self, n: usize) {
+    if (self._len < 2) {
+      return;
+    };
+
+    const k = n % self._len;
+    if (k == 0) {
+      return;
+    };
+
+    self.rotate_left(self._len - k);
+  }
+
+  pub fn binary_search_by(*const self, compare: fn(*const T) Ordering) Option[usize] {
+    let lo: usize = 0;
+    let hi = self._len;
+
+    while (lo < hi) {
+      const mid = lo + (hi - lo) / @as(usize, 2);
+
+      switch (compare(&self.ptr[mid])) {
+        .Less => { lo = mid + 1; },
+        .Greater => { hi = mid; },
+        .Equal => { return Option.Some(mid); },
+      }
+    }
+
+    return Option.None;
+  }
+
   /// Remove element by index, swapping in last (out of bounds is `None`).
   pub fn swap_remove(*self, index: usize) Option[T] {
     if (
@@ -658,6 +785,17 @@ implement[T] List[T] {
 }
 
 implement[T: Copy] List[T] {
+  pub fn resize(*self, new_len: usize, value: T) {
+    if (new_len < self._len) {
+      self.truncate(new_len);
+      return;
+    };
+
+    while (self._len < new_len) {
+      self.push(value);
+    }
+  }
+
   /// Allocate new `List` with copying values from slice.
   pub fn from(value: []const T) Self {
     const len = value.len;
@@ -678,7 +816,36 @@ implement[T: Copy] List[T] {
   }
 }
 
+implement[T: Eq] List[T] {
+  pub fn dedup(*self) {
+    if (self._len < 2) {
+      return;
+    };
+
+    let i: usize = 1;
+
+    while (i < self._len) {
+      if (self.ptr[i] == self.ptr[i - 1]) {
+        let _removed = self.remove(i).unwrap();
+      } else {
+        i += 1;
+      }
+    }
+  }
+}
+
 implement[T: Clone] List[T] {
+  pub fn resize(*self, new_len: usize, value: T) {
+    if (new_len < self._len) {
+      self.truncate(new_len);
+      return;
+    };
+
+    while (self._len < new_len) {
+      self.push(value.clone());
+    }
+  }
+
   /// Allocate new `List` with cloning values from slice.
   pub fn from(value: []const T) Self {
     let len = value.len;
