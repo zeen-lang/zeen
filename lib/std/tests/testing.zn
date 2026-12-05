@@ -1,0 +1,16 @@
+use std.testing;
+
+/// @test
+pub fn assert_helpers_accept_expected_values() {
+  assert_ne(1, 2);
+
+  const some: Option[i32] = Option.Some(5);
+  const none: Option[i32] = Option.None;
+  assert_some(some);
+  assert_none(none);
+
+  const ok: Result[i32, i32] = Result.Ok(1);
+  const err: Result[i32, i32] = Result.Err(2);
+  assert_ok(ok);
+  assert_err(err);
+}

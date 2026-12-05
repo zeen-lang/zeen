@@ -25,3 +25,33 @@ pub fn assert_eq_msg[T: Eq + Display](actual: T, expected: T, errorMessage: []co
     @panic("{}: {} != {}", errorMessage, actual, expected)
   }
 }
+
+pub fn assert_ne[T: Eq + Display](actual: T, expected: T) {
+  if (actual == expected) {
+    @panic("Assertion failed: {} == {}", actual, expected)
+  }
+}
+
+pub fn assert_some[T](value: Option[T]) {
+  if (value.is_none()) {
+    @panic("Assertion failed: expected Some, found None")
+  }
+}
+
+pub fn assert_none[T](value: Option[T]) {
+  if (value.is_some()) {
+    @panic("Assertion failed: expected None, found Some")
+  }
+}
+
+pub fn assert_ok[T, E](value: Result[T, E]) {
+  if (value.is_err()) {
+    @panic("Assertion failed: expected Ok, found Err")
+  }
+}
+
+pub fn assert_err[T, E](value: Result[T, E]) {
+  if (value.is_ok()) {
+    @panic("Assertion failed: expected Err, found Ok")
+  }
+}
