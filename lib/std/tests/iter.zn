@@ -85,7 +85,7 @@ pub fn iterator_enumerates_zips_and_chains() {
   const indexed = nums
     .iter()
     .enumerate()
-    .fold(0, |acc: i32, p: Pair[usize, *const i32]| -> i32 {
+    .fold(0, |acc: i32, p: IterPair[usize, *const i32]| -> i32 {
       return acc + @as(i32, p.first) + *p.second;
     });
 
@@ -94,7 +94,7 @@ pub fn iterator_enumerates_zips_and_chains() {
   const zipped = nums
     .iter()
     .zip(nums.iter())
-    .fold(0, |acc: i32, p: Pair[*const i32, *const i32]| -> i32 {
+    .fold(0, |acc: i32, p: IterPair[*const i32, *const i32]| -> i32 {
       return acc + *p.first * *p.second;
     });
 

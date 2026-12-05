@@ -307,7 +307,7 @@ implement[I: Iterator] Iterator : SkipIter[I] {
   }
 }
 
-pub struct Pair[A, B] {
+pub struct IterPair[A, B] {
   pub first: A,
   pub second: B,
 }
@@ -319,14 +319,14 @@ pub struct EnumerateIter[I: Iterator] {
 }
 
 implement[I: Iterator] Iterator : EnumerateIter[I] {
-  alias Item = Pair[usize, I.Item];
+  alias Item = IterPair[usize, I.Item];
 
-  fn next(*self) Option[Pair[usize, I.Item]] {
+  fn next(*self) Option[IterPair[usize, I.Item]] {
     switch (self.inner.next()) {
       .Some(item) => {
         const index = self.index;
         self.index += 1;
-        return Option.Some(Pair#[usize, I.Item] { .first = index, .second = item });
+        return Option.Some(IterPair#[usize, I.Item] { .first = index, .second = item });
       },
       .None => { return Option.None; },
     }
@@ -341,9 +341,9 @@ pub struct ZipIter[I: Iterator, J] {
 }
 
 implement[I: Iterator, J: Iterator] Iterator : ZipIter[I, J] {
-  alias Item = Pair[I.Item, J.Item];
+  alias Item = IterPair[I.Item, J.Item];
 
-  fn next(*self) Option[Pair[I.Item, J.Item]] {
+  fn next(*self) Option[IterPair[I.Item, J.Item]] {
     if (self.done) {
       return Option.None;
     };
@@ -360,7 +360,7 @@ implement[I: Iterator, J: Iterator] Iterator : ZipIter[I, J] {
       return Option.None;
     };
 
-    return Option.Some(Pair#[I.Item, J.Item] {
+    return Option.Some(IterPair#[I.Item, J.Item] {
       .first = first.unwrap(),
       .second = second.unwrap(),
     });
