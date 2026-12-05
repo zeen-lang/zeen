@@ -562,3 +562,12 @@ pub fn aes256gcm_roundtrip_with_aad() {
   tag[0] = @as(char, @as(u8, tag[0]) ^ 1);
   assert(!open_aes256gcm(key.slice(..), nonce.slice(..), aad.slice(..), ciphertext[..], tag[0..16]));
 }
+
+/// @test
+pub fn secret_exposes_bytes() {
+  const key: [4]u8 = {1, 2, 3, 4};
+  const secret = Secret.new(key);
+
+  assert_eq(secret.expose()[0], @as(u8, 1));
+  assert_eq(secret.expose()[3], @as(u8, 4));
+}

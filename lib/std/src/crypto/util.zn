@@ -19,3 +19,39 @@ pub fn constant_time_eq(a: []const char, b: []const char) bool {
 pub fn secure_zero(buf: []char) void {
   @memset(buf, 0);
 }
+
+use std.alloc;
+
+fn wipe_bytes[T](ptr: *T) void {
+  const bytes = @as([*]u8, @as(*void, ptr));
+  let i: usize = 0;
+
+  while (i < @sizeof(T)) {
+    bytes[i] = 0;
+    i += 1;
+  }
+}
+
+pub struct Secret[T] {
+  ptr: *T,
+}
+
+implement[T: Copy] Secret[T] {
+  pub fn new(value: T) Self {
+    const ptr = @as(*T, Allocator.alloc(@sizeof(T)));
+    *ptr = value;
+
+    return Secret#[T] { .ptr = ptr };
+  }
+
+  pub fn expose(*const self) *const T {
+    return self.ptr;
+  }
+}
+
+implement[T: Copy] Drop : Secret[T] {
+  fn drop(self) {
+    wipe_bytes(self.ptr);
+    Allocator.dealloc(@as(*void, self.ptr));
+  }
+}
