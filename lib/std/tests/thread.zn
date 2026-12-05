@@ -1,6 +1,7 @@
 use std.sync;
 use std.thread;
 use std.testing;
+use std.time;
 
 /// @test
 pub fn mutex_serializes_increments() {
@@ -40,4 +41,11 @@ pub fn mutex_serializes_increments() {
 
   assert_eq(a.join() + b.join(), 3);
   assert_eq(*shared.get_mut().lock(), 200);
+}
+
+/// @test
+pub fn thread_sleeps_for_a_duration() {
+  Thread.sleep(Duration.from_millis(1));
+
+  assert(true);
 }

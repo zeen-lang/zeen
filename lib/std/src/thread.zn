@@ -1,5 +1,6 @@
 use std.alloc;
 use std.c.types;
+use std.time;
 
 pub use std.sync;
 
@@ -86,6 +87,11 @@ pub struct Thread {
     } else {
       let _ = sched_yield();
     }
+  }
+
+  /// Blocks the current thread for `d`.
+  pub fn sleep(d: Duration) {
+    Time.sleep(d);
   }
 }
 
