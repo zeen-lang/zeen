@@ -645,6 +645,45 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
   }
 }
 
+/// Owning iterator over map entries.
+pub struct OwnedHashMapIter[K: Hash + Eq, V] {
+  _buckets: List[List[BucketEntry[K, V]]],
+  _bucket: usize,
+}
+
+implement[K: Hash + Eq, V] Iterator : OwnedHashMapIter[K, V] {
+  alias Item = BucketEntry[K, V];
+
+  fn next(*self) Option[BucketEntry[K, V]] {
+    while (self._bucket < self._buckets.len()) {
+      switch (self._buckets.get_ptr(self._bucket)) {
+        .Some(bucket) => {
+          const entry = bucket.pop();
+          if (entry.is_some()) {
+            return entry;
+          };
+        },
+        .None => {},
+      };
+
+      self._bucket += 1;
+    };
+
+    return Option.None;
+  }
+}
+
+implement[K: Hash + Eq, V] OwnedIterator : HashMap[K, V] {
+  alias Iter = OwnedHashMapIter[K, V];
+
+  fn into_iter(self) OwnedHashMapIter[K, V] {
+    const buckets = self.buckets;
+    self.buckets = List#[List[BucketEntry[K, V]]].new();
+
+    return OwnedHashMapIter { ._buckets = buckets, ._bucket = 0 };
+  }
+}
+
 implement[K: Hash + Eq, V] Drop : HashMap[K, V] {
   fn drop(self) {
     self.clear();

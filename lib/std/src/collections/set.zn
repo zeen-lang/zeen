@@ -365,6 +365,45 @@ implement[T: Hash + Eq] HashSet[T] {
   }
 }
 
+/// Owning iterator over set values.
+pub struct OwnedHashSetIter[T: Hash + Eq] {
+  _buckets: List[List[SetEntry[T]]],
+  _bucket: usize,
+}
+
+implement[T: Hash + Eq] Iterator : OwnedHashSetIter[T] {
+  alias Item = T;
+
+  fn next(*self) Option[T] {
+    while (self._bucket < self._buckets.len()) {
+      switch (self._buckets.get_ptr(self._bucket)) {
+        .Some(bucket) => {
+          const entry = bucket.pop();
+          if (entry.is_some()) {
+            return Option.Some(entry.unwrap().key);
+          };
+        },
+        .None => {},
+      };
+
+      self._bucket += 1;
+    };
+
+    return Option.None;
+  }
+}
+
+implement[T: Hash + Eq] OwnedIterator : HashSet[T] {
+  alias Iter = OwnedHashSetIter[T];
+
+  fn into_iter(self) OwnedHashSetIter[T] {
+    const buckets = self.buckets;
+    self.buckets = List#[List[SetEntry[T]]].new();
+
+    return OwnedHashSetIter { ._buckets = buckets, ._bucket = 0 };
+  }
+}
+
 implement[T: Hash + Eq] Drop : HashSet[T] {
   fn drop(self) {
     self.clear();

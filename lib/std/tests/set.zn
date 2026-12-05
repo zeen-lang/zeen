@@ -22,3 +22,13 @@ pub fn set_inserts_and_iterates() {
   assert(!set.remove(&1));
   assert_eq(set.iter().count(), @as(usize, 1));
 }
+
+/// @test
+pub fn set_into_iter_moves_values() {
+  let set = HashSet#[String].new();
+
+  set.insert(String.from("a"));
+  set.insert(String.from("b"));
+
+  assert_eq(set.into_iter().count(), @as(usize, 2));
+}

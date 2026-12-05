@@ -64,3 +64,18 @@ pub fn map_iterates_and_mutates_values() {
 
   assert_eq(*map.get(&String.from("b")).unwrap(), 4);
 }
+
+/// @test
+pub fn map_into_iter_moves_entries() {
+  let map = HashMap#[String, i32].new();
+
+  map.insert(String.from("a"), 1);
+  map.insert(String.from("b"), 2);
+
+  let total = 0;
+  for (entry : map.into_iter()) {
+    total += entry.value;
+  };
+
+  assert_eq(total, 3);
+}
