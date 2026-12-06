@@ -159,6 +159,7 @@ pub struct ResolutionResult {
     pub enum_payload_struct_defs: HashMap<DefId, DefId>,
 
     pub def_modules: HashMap<DefId, String>,
+    pub extern_fns: std::collections::HashSet<DefId>,
     pub root_module: String,
 }
 

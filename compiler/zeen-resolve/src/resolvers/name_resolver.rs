@@ -587,6 +587,10 @@ impl<'ctx> NameResolver {
                     },
                 );
 
+                if is_extern {
+                    self.result.extern_fns.insert(def_id);
+                }
+
                 self.table.declare_value(name.0, def_id);
             }
 
