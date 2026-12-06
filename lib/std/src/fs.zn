@@ -653,9 +653,19 @@ implement DirEntry {
     self._name
   }
 
+  /// Entry name without the directory part (as string slice).
+  pub fn get_name(*const self) []const char {
+    self._name[..]
+  }
+
   /// Full path of the entry.
   pub fn into_path(self) String {
     self._path
+  }
+
+  /// Full path of the entry (as string slice).
+  pub fn get_path(*const self) []const char {
+    self._path[..]
   }
 
   /// Full path of the entry as a borrowed slice.
