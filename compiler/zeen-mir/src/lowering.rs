@@ -7610,11 +7610,6 @@ impl<'ctx> MirLowering<'ctx> {
                                 && matches!(spec.kind, FormatKind::Display | FormatKind::Debug);
 
                             if is_container_debug || is_struct_display {
-                                if let Some(width_expr) = width_expr {
-                                    let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
-                                    block = b;
-                                }
-
                                 if is_panic && !seg_chunks.is_empty() {
                                     block = self.emit_print_segment(
                                         fb,
@@ -7624,6 +7619,11 @@ impl<'ctx> MirLowering<'ctx> {
                                         block,
                                         Some(&source),
                                     );
+                                }
+
+                                if let Some(width_expr) = width_expr {
+                                    let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
+                                    block = b;
                                 }
 
                                 block = if is_container_debug {
@@ -7841,11 +7841,6 @@ impl<'ctx> MirLowering<'ctx> {
                             && matches!(spec.kind, FormatKind::Display | FormatKind::Debug);
 
                         if is_container_debug || is_struct_display {
-                            if let Some(width_expr) = width_expr {
-                                let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
-                                block = b;
-                            }
-
                             if !seg_chunks.is_empty() {
                                 block = self.emit_print_segment(
                                     fb,
@@ -7855,6 +7850,11 @@ impl<'ctx> MirLowering<'ctx> {
                                     block,
                                     Some(&source),
                                 );
+                            }
+
+                            if let Some(width_expr) = width_expr {
+                                let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
+                                block = b;
                             }
 
                             block = if is_container_debug {
@@ -8062,11 +8062,6 @@ impl<'ctx> MirLowering<'ctx> {
                             && matches!(spec.kind, FormatKind::Display | FormatKind::Debug);
 
                         if is_container_debug || is_struct_display {
-                            if let Some(width_expr) = width_expr {
-                                let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
-                                block = b;
-                            }
-
                             if !seg_chunks.is_empty() {
                                 block = self.emit_string_segment(
                                     fb,
@@ -8078,6 +8073,11 @@ impl<'ctx> MirLowering<'ctx> {
                                     block,
                                     Some(&source),
                                 );
+                            }
+
+                            if let Some(width_expr) = width_expr {
+                                let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
+                                block = b;
                             }
 
                             block = if is_container_debug {
