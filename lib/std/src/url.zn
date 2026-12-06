@@ -160,29 +160,29 @@ implement Url {
 
 implement Display : Url {
   fn display[W: StrWriter](*const self, out: *W) void {
-    (*out).write_str(self._scheme.slice(..));
-    (*out).write_str("://");
-    (*out).write_str(self._host.slice(..));
+    out.write_str(self._scheme.slice(..));
+    out.write_str("://");
+    out.write_str(self._host.slice(..));
 
     if (self._port.is_some()) {
-      (*out).write_str_single(':');
+      out.write_str_single(':');
       Fmt.write_uint(out, @as(u64, self._port.unwrap()));
     };
 
-    (*out).write_str(self._path.slice(..));
+    out.write_str(self._path.slice(..));
 
     switch (self._query) {
       .Some(&value) => {
-        (*out).write_str_single('?');
-        (*out).write_str(value.slice(..));
+        out.write_str_single('?');
+        out.write_str(value.slice(..));
       },
       .None => {},
     };
 
     switch (self._fragment) {
       .Some(&value) => {
-        (*out).write_str_single('#');
-        (*out).write_str(value.slice(..));
+        out.write_str_single('#');
+        out.write_str(value.slice(..));
       },
       .None => {},
     };

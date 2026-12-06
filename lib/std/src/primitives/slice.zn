@@ -447,7 +447,7 @@ implement[T: Copy + Eq] builtin []T {
   }
 
   pub fn contains(*const self, value: T) bool {
-    return (*self).position(value).is_some();
+    return self.position(value).is_some();
   }
 
   pub fn starts_with(*const self, prefix: []const T) bool {

@@ -73,7 +73,7 @@ implement[T: Ord] BinaryHeap[T] {
 
       switch (self._items.get_ptr(parent)) {
         .Some(p) => switch (self._items.get_ptr(child)) {
-          .Some(c) => switch ((*c).cmp(p)) {
+          .Some(c) => switch (c.cmp(p)) {
             .Greater => {
               greater = true;
             },
@@ -103,7 +103,7 @@ implement[T: Ord] BinaryHeap[T] {
 
       switch (self._items.get_ptr(left)) {
         .Some(l) => switch (self._items.get_ptr(best)) {
-          .Some(b) => switch ((*l).cmp(b)) {
+          .Some(b) => switch (l.cmp(b)) {
             .Greater => {
               best = left;
             },
@@ -116,7 +116,7 @@ implement[T: Ord] BinaryHeap[T] {
 
       switch (self._items.get_ptr(right)) {
         .Some(r) => switch (self._items.get_ptr(best)) {
-          .Some(b) => switch ((*r).cmp(b)) {
+          .Some(b) => switch (r.cmp(b)) {
             .Greater => {
               best = right;
             },

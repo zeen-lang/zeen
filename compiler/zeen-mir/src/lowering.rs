@@ -7593,7 +7593,13 @@ impl<'ctx> MirLowering<'ctx> {
                             }
                         }
                         FormatChunk::Arg(spec) => {
-                            let arg = value_exprs.get(value_idx);
+                            let width_expr = if spec.width_from_arg {
+                                value_exprs.get(value_idx)
+                            } else {
+                                None
+                            };
+                            let arg_idx = value_idx + usize::from(spec.width_from_arg);
+                            let arg = value_exprs.get(arg_idx);
                             let ty = arg.map(|a| self.expr_type(fb, a));
                             let err_ty = self.typecheck.interner.error();
                             let rendered_ty = ty.unwrap_or(err_ty);
@@ -7613,6 +7619,11 @@ impl<'ctx> MirLowering<'ctx> {
                                         block,
                                         Some(&source),
                                     );
+                                }
+
+                                if let Some(width_expr) = width_expr {
+                                    let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
+                                    block = b;
                                 }
 
                                 block = if is_container_debug {
@@ -7648,6 +7659,21 @@ impl<'ctx> MirLowering<'ctx> {
                                     new_chunks.push(FormatChunk::Literal(String::new()));
                                 }
                             } else if let Some(arg) = arg {
+                                if let Some(width_expr) = width_expr {
+                                    let width_ty = self.expr_type(fb, width_expr);
+                                    let (b, width_op) =
+                                        self.lower_expr_to_operand(fb, width_expr, block);
+                                    block = b;
+
+                                    if is_panic {
+                                        seg_operands.push(width_op);
+                                        seg_types.push(width_ty);
+                                    } else {
+                                        operands.push(width_op);
+                                        arg_types.push(width_ty);
+                                    }
+                                }
+
                                 let (b, op) = self.lower_expr_to_operand(fb, arg, block);
                                 block = b;
 
@@ -7662,7 +7688,7 @@ impl<'ctx> MirLowering<'ctx> {
                                 }
                             }
 
-                            value_idx += 1;
+                            value_idx += 1 + usize::from(spec.width_from_arg);
                         }
                     }
                 }
@@ -7798,7 +7824,13 @@ impl<'ctx> MirLowering<'ctx> {
                         seg_chunks.push(FormatChunk::Literal(text.clone()));
                     }
                     FormatChunk::Arg(spec) => {
-                        let arg = value_exprs.get(value_idx);
+                        let width_expr = if spec.width_from_arg {
+                            value_exprs.get(value_idx)
+                        } else {
+                            None
+                        };
+                        let arg_idx = value_idx + usize::from(spec.width_from_arg);
+                        let arg = value_exprs.get(arg_idx);
                         let ty = arg.map(|a| self.expr_type(fb, a));
                         let err_ty = self.typecheck.interner.error();
                         let rendered_ty = ty.unwrap_or(err_ty);
@@ -7818,6 +7850,11 @@ impl<'ctx> MirLowering<'ctx> {
                                     block,
                                     Some(&source),
                                 );
+                            }
+
+                            if let Some(width_expr) = width_expr {
+                                let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
+                                block = b;
                             }
 
                             block = if is_container_debug {
@@ -7848,13 +7885,23 @@ impl<'ctx> MirLowering<'ctx> {
                             };
                         } else if let Some(arg) = arg {
                             seg_chunks.push(FormatChunk::Arg(*spec));
+
+                            if let Some(width_expr) = width_expr {
+                                let width_ty = self.expr_type(fb, width_expr);
+                                let (b, width_op) =
+                                    self.lower_expr_to_operand(fb, width_expr, block);
+                                block = b;
+                                seg_operands.push(width_op);
+                                seg_types.push(width_ty);
+                            }
+
                             let (b, op) = self.lower_expr_to_operand(fb, arg, block);
                             block = b;
                             seg_operands.push(op);
                             seg_types.push(ty.expect("format arg type"));
                         }
 
-                        value_idx += 1;
+                        value_idx += 1 + usize::from(spec.width_from_arg);
                     }
                 }
             }
@@ -7998,7 +8045,13 @@ impl<'ctx> MirLowering<'ctx> {
                         seg_chunks.push(FormatChunk::Literal(text.clone()));
                     }
                     FormatChunk::Arg(spec) => {
-                        let arg = value_exprs.get(value_idx);
+                        let width_expr = if spec.width_from_arg {
+                            value_exprs.get(value_idx)
+                        } else {
+                            None
+                        };
+                        let arg_idx = value_idx + usize::from(spec.width_from_arg);
+                        let arg = value_exprs.get(arg_idx);
                         let ty = arg.map(|a| self.expr_type(fb, a));
                         let err_ty = self.typecheck.interner.error();
                         let rendered_ty = ty.unwrap_or(err_ty);
@@ -8020,6 +8073,11 @@ impl<'ctx> MirLowering<'ctx> {
                                     block,
                                     Some(&source),
                                 );
+                            }
+
+                            if let Some(width_expr) = width_expr {
+                                let (b, _) = self.lower_expr_to_operand(fb, width_expr, block);
+                                block = b;
                             }
 
                             block = if is_container_debug {
@@ -8051,13 +8109,23 @@ impl<'ctx> MirLowering<'ctx> {
                             };
                         } else if let Some(arg) = arg {
                             seg_chunks.push(FormatChunk::Arg(*spec));
+
+                            if let Some(width_expr) = width_expr {
+                                let width_ty = self.expr_type(fb, width_expr);
+                                let (b, width_op) =
+                                    self.lower_expr_to_operand(fb, width_expr, block);
+                                block = b;
+                                seg_operands.push(width_op);
+                                seg_types.push(width_ty);
+                            }
+
                             let (b, op) = self.lower_expr_to_operand(fb, arg, block);
                             block = b;
                             seg_operands.push(op);
                             seg_types.push(ty.expect("format arg type"));
                         }
 
-                        value_idx += 1;
+                        value_idx += 1 + usize::from(spec.width_from_arg);
                     }
                 }
             }

@@ -452,13 +452,13 @@ implement[T] DerefPtr : Arc[T] {
 
 implement[T: Display] Display : Arc[T] {
   fn display[W: StrWriter](*const self, out: *W) {
-    (*self.ptr).display(out);
+    self.ptr.display(out);
   }
 }
 
 implement[T: Debug] Debug : Arc[T] {
   fn debug[W: StrWriter](*const self, out: *W) {
-    (*self.ptr).debug(out);
+    self.ptr.debug(out);
   }
 }
 

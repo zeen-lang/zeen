@@ -121,13 +121,13 @@ implement Display : Uuid {
 
     while (i < 16) {
       if (i == 4 || i == 6 || i == 8 || i == 10) {
-        (*out).write_str_single('-');
+        out.write_str_single('-');
       };
 
       const byte = self._bytes[i];
 
-      (*out).write_str_single(digits[@as(usize, byte >> 4)]);
-      (*out).write_str_single(digits[@as(usize, byte & 15)]);
+      out.write_str_single(digits[@as(usize, byte >> 4)]);
+      out.write_str_single(digits[@as(usize, byte & 15)]);
       i += 1;
     };
   }

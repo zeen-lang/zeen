@@ -1,0 +1,350 @@
+use std.string;
+use std.io;
+use std.env;
+
+@os[windows] {
+  use std.c.windows.windef;
+  use std.c.windows.consoleapi;
+} else {
+  use std.c.posix.unistd;
+}
+
+/// ANSI terminal color.
+pub enum TerminalColor {
+  Default,
+  Black,
+  Red,
+  Green,
+  Yellow,
+  Blue,
+  Magenta,
+  Cyan,
+  White,
+  BrightBlack,
+  BrightRed,
+  BrightGreen,
+  BrightYellow,
+  BrightBlue,
+  BrightMagenta,
+  BrightCyan,
+  BrightWhite,
+}
+
+implement Copy : TerminalColor {}
+
+implement TerminalColor {
+  /// ANSI foreground code.
+  pub fn fg_code(*const self) u8 {
+    const tag = @enumTag(*self);
+
+    if (tag == 0) {
+      return 39;
+    };
+
+    if (tag <= 8) {
+      return 30 + tag - 1;
+    };
+
+    return 90 + tag - 9;
+  }
+
+  /// ANSI background code.
+  pub fn bg_code(*const self) u8 {
+    const tag = @enumTag(*self);
+
+    if (tag == 0) {
+      return 49;
+    };
+
+    if (tag <= 8) {
+      return 40 + tag - 1;
+    };
+
+    return 100 + tag - 9;
+  }
+}
+
+/// Text style with colors and attributes.
+pub struct TerminalStyle {
+  _fg: TerminalColor,
+  _bg: TerminalColor,
+  _bold: bool,
+  _dim: bool,
+  _italic: bool,
+  _underline: bool,
+  _blink: bool,
+  _reverse: bool,
+  _hidden: bool,
+  _strikethrough: bool,
+}
+
+implement Copy : TerminalStyle {}
+
+implement TerminalStyle {
+  /// Empty style.
+  pub fn new() Self {
+    return Self {
+      ._fg = TerminalColor.Default,
+      ._bg = TerminalColor.Default,
+      ._bold = false,
+      ._dim = false,
+      ._italic = false,
+      ._underline = false,
+      ._blink = false,
+      ._reverse = false,
+      ._hidden = false,
+      ._strikethrough = false,
+    };
+  }
+
+  /// Sets the foreground color.
+  pub fn fg(self, color: TerminalColor) Self {
+    self._fg = color;
+    return self;
+  }
+
+  /// Sets the background color.
+  pub fn bg(self, color: TerminalColor) Self {
+    self._bg = color;
+    return self;
+  }
+
+  /// Enables bold text.
+  pub fn bold(self) Self {
+    self._bold = true;
+    return self;
+  }
+
+  /// Enables dim text.
+  pub fn dim(self) Self {
+    self._dim = true;
+    return self;
+  }
+
+  /// Enables italic text.
+  pub fn italic(self) Self {
+    self._italic = true;
+    return self;
+  }
+
+  /// Enables underlined text.
+  pub fn underline(self) Self {
+    self._underline = true;
+    return self;
+  }
+
+  /// Enables blinking text.
+  pub fn blink(self) Self {
+    self._blink = true;
+    return self;
+  }
+
+  /// Enables reverse video.
+  pub fn reverse(self) Self {
+    self._reverse = true;
+    return self;
+  }
+
+  /// Enables hidden text.
+  pub fn hidden(self) Self {
+    self._hidden = true;
+    return self;
+  }
+
+  /// Enables strikethrough.
+  pub fn strikethrough(self) Self {
+    self._strikethrough = true;
+    return self;
+  }
+
+  /// Wraps `text` in ANSI codes when color is enabled.
+  pub fn paint(*const self, text: []const char) String {
+    if (!Terminal.enabled() || self.is_plain()) {
+      return String.from(text);
+    };
+
+    let out = String.new();
+
+    self.encode(&out);
+    out.push_str(text);
+    out.push_str("\e[0m");
+
+    return out;
+  }
+
+  /// Writes `text` with ANSI codes to `out`.
+  pub fn write[W: Write](*const self, out: *W, text: []const char) Result[usize, IoError] {
+    if (!Terminal.enabled() || self.is_plain()) {
+      return out.write_all(text);
+    };
+
+    const encoded = self.paint(text);
+
+    return out.write_all(encoded.slice(..));
+  }
+
+  fn is_plain(*const self) bool {
+    return @enumTag(self._fg) == 0
+      && @enumTag(self._bg) == 0
+      && !self._bold
+      && !self._dim
+      && !self._italic
+      && !self._underline
+      && !self._blink
+      && !self._reverse
+      && !self._hidden
+      && !self._strikethrough;
+  }
+
+  fn encode(*const self, out: *String) void {
+    out.push_str("\e[");
+
+    let first = true;
+
+    if (@enumTag(self._fg) != 0) {
+      push_code(out, self._fg.fg_code(), &first);
+    };
+
+    if (@enumTag(self._bg) != 0) {
+      push_code(out, self._bg.bg_code(), &first);
+    };
+
+    if (self._bold) {
+      push_code(out, 1, &first);
+    };
+
+    if (self._dim) {
+      push_code(out, 2, &first);
+    };
+
+    if (self._italic) {
+      push_code(out, 3, &first);
+    };
+
+    if (self._underline) {
+      push_code(out, 4, &first);
+    };
+
+    if (self._blink) {
+      push_code(out, 5, &first);
+    };
+
+    if (self._reverse) {
+      push_code(out, 7, &first);
+    };
+
+    if (self._hidden) {
+      push_code(out, 8, &first);
+    };
+
+    if (self._strikethrough) {
+      push_code(out, 9, &first);
+    };
+
+    out.push_str("m");
+  }
+}
+
+/// Terminal capability checks.
+pub struct Terminal {
+  /// Whether ANSI color should be emitted.
+  pub fn enabled() bool {
+    if (forced()) {
+      return true;
+    };
+
+    if (env_non_empty("NO_COLOR")) {
+      return false;
+    };
+
+    if (dumb_terminal()) {
+      return false;
+    };
+
+    return is_tty();
+  }
+}
+
+fn push_code(out: *String, code: u8, first: *bool) void {
+  if (!*first) {
+    out.push(';');
+  };
+
+  *first = false;
+
+  if (code >= 100) {
+    out.push(@as(char, @as(u8, 48) + code / 100));
+  };
+
+  if (code >= 10) {
+    out.push(@as(char, @as(u8, 48) + (code / 10) % 10));
+  };
+
+  out.push(@as(char, @as(u8, 48) + code % 10));
+}
+
+fn env_non_empty(name: []const char) bool {
+  const value = Env.var(name);
+
+  if (value.is_none()) {
+    return false;
+  };
+
+  return value.unwrap().len() > 0;
+}
+
+fn env_truthy(name: []const char) bool {
+  const value = Env.var(name);
+
+  if (value.is_none()) {
+    return false;
+  };
+
+  const raw = value.unwrap().slice(..);
+
+  return raw.len > 0 && raw != "0";
+}
+
+fn forced() bool {
+  return env_truthy("CLICOLOR_FORCE") || env_truthy("FORCE_COLOR");
+}
+
+fn dumb_terminal() bool {
+  const value = Env.var("TERM");
+
+  if (value.is_none()) {
+    return false;
+  };
+
+  return value.unwrap().slice(..) == "dumb";
+}
+
+fn is_tty() bool {
+  return @os[windows] {
+    windows_is_tty()
+  } else {
+    isatty(STDOUT_FILENO) != 0
+  };
+}
+
+@os[windows] {
+  fn windows_is_tty() bool {
+    const handle = GetStdHandle(STD_OUTPUT_HANDLE);
+
+    if (handle == nullptr) {
+      return false;
+    };
+
+    let mode: WinDWORD = 0;
+
+    if (GetConsoleMode(handle, &mode) == 0) {
+      return false;
+    };
+
+    if ((mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0) {
+      return true;
+    };
+
+    return SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+  }
+}

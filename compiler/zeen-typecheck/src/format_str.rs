@@ -34,6 +34,7 @@ pub enum FormatKind {
 pub struct FormatSpec {
     pub kind: FormatKind,
     pub width: Option<u32>,
+    pub width_from_arg: bool,
     pub align: Option<Align>,
     pub zero: bool,
 }
@@ -43,6 +44,7 @@ impl FormatSpec {
         Self {
             kind,
             width: None,
+            width_from_arg: false,
             align: None,
             zero: false,
         }
@@ -160,8 +162,15 @@ fn parse_padding(raw: &str, spec: &mut FormatSpec, offset: usize) -> Result<(), 
         rest = &rest[1..];
     }
 
-    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-    rest = &rest[digits.len()..];
+    let digits: String = if rest.starts_with('*') {
+        spec.width_from_arg = true;
+        rest = &rest[1..];
+        String::new()
+    } else {
+        let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+        rest = &rest[digits.len()..];
+        digits
+    };
 
     if !digits.is_empty() {
         match digits.parse::<u32>() {
@@ -312,12 +321,14 @@ mod tests {
                 FormatSpec {
                     kind: FormatKind::Display,
                     width: Some(8),
+                    width_from_arg: false,
                     align: Some(Align::Left),
                     zero: false,
                 },
                 FormatSpec {
                     kind: FormatKind::Display,
                     width: Some(8),
+                    width_from_arg: false,
                     align: Some(Align::Right),
                     zero: false,
                 },
@@ -338,12 +349,14 @@ mod tests {
                 FormatSpec {
                     kind: FormatKind::Hex { upper: false },
                     width: Some(8),
+                    width_from_arg: false,
                     align: None,
                     zero: true,
                 },
                 FormatSpec {
                     kind: FormatKind::Hex { upper: false },
                     width: Some(4),
+                    width_from_arg: false,
                     align: None,
                     zero: true,
                 },
@@ -360,9 +373,49 @@ mod tests {
             vec![FormatSpec {
                 kind: FormatKind::Float { precision: 3 },
                 width: Some(8),
+                width_from_arg: false,
                 align: None,
                 zero: true,
             }]
+        );
+    }
+
+    #[test]
+    fn test_width_from_arg() {
+        let chunks = parse_format_string("{:*}{:>*} {:0*x} {hex:0*}").unwrap();
+
+        assert_eq!(
+            arg_specs(&chunks),
+            vec![
+                FormatSpec {
+                    kind: FormatKind::Display,
+                    width: None,
+                    width_from_arg: true,
+                    align: None,
+                    zero: false,
+                },
+                FormatSpec {
+                    kind: FormatKind::Display,
+                    width: None,
+                    width_from_arg: true,
+                    align: Some(Align::Right),
+                    zero: false,
+                },
+                FormatSpec {
+                    kind: FormatKind::Hex { upper: false },
+                    width: None,
+                    width_from_arg: true,
+                    align: None,
+                    zero: true,
+                },
+                FormatSpec {
+                    kind: FormatKind::Hex { upper: false },
+                    width: None,
+                    width_from_arg: true,
+                    align: None,
+                    zero: true,
+                },
+            ]
         );
     }
 

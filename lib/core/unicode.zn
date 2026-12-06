@@ -442,44 +442,44 @@ implement Display : Rune {
     let buffer: [4]u8 = {0; 4};
     let len = (*self).encode_utf8(&buffer);
 
-    (*out).write_str_raw(@as([*]const char, &buffer[0]), len);
+    out.write_str_raw(@as([*]const char, &buffer[0]), len);
   }
 }
 
 implement Debug : Rune {
   /// Writes the rune as a quoted literal.
   pub fn debug[W: StrWriter](*const self, out: *W) void {
-    (*out).write_str_single('\'');
+    out.write_str_single('\'');
 
     let code = (*self).to_u32();
 
     if (code == 0x0A) {
-      (*out).write_str_raw("\\n", 2);
+      out.write_str_raw("\\n", 2);
     } else if (code == 0x0D) {
-      (*out).write_str_raw("\\r", 2);
+      out.write_str_raw("\\r", 2);
     } else if (code == 0x09) {
-      (*out).write_str_raw("\\t", 2);
+      out.write_str_raw("\\t", 2);
     } else if (code == 0x5C) {
-      (*out).write_str_raw("\\\\", 2);
+      out.write_str_raw("\\\\", 2);
     } else if (code == 0x27) {
-      (*out).write_str_raw("\\'", 2);
+      out.write_str_raw("\\'", 2);
     } else if (code < 0x20 || code == 0x7F) {
       write_escape(out, code);
     } else if (code < 0x80) {
-      (*out).write_str_single(@as(char, code));
+      out.write_str_single(@as(char, code));
     } else {
       let buffer: [4]u8 = {0; 4};
       let len = (*self).encode_utf8(&buffer);
 
-      (*out).write_str_raw(@as([*]const char, &buffer[0]), len);
+      out.write_str_raw(@as([*]const char, &buffer[0]), len);
     };
 
-    (*out).write_str_single('\'');
+    out.write_str_single('\'');
   }
 }
 
 fn write_escape[W: StrWriter](out: *W, code: u32) void {
-  (*out).write_str_raw("\\u{", 3);
+  out.write_str_raw("\\u{", 3);
 
   let shift: i32 = 28;
   let started = false;
@@ -491,14 +491,14 @@ fn write_escape[W: StrWriter](out: *W, code: u32) void {
       started = true;
 
       if (digit < 10) {
-        (*out).write_str_single(@as(char, digit + 48));
+        out.write_str_single(@as(char, digit + 48));
       } else {
-        (*out).write_str_single(@as(char, digit + 55));
+        out.write_str_single(@as(char, digit + 55));
       };
     };
 
     shift -= 4;
   };
 
-  (*out).write_str_single('}');
+  out.write_str_single('}');
 }

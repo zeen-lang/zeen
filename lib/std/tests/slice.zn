@@ -1,7 +1,7 @@
 use std.testing;
 
 fn by_desc(a: *const i32, b: *const i32) Ordering {
-  return (*b).cmp(a);
+  return b.cmp(a);
 }
 
 /// @test
