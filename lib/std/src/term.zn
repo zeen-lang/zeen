@@ -30,6 +30,8 @@ pub enum Color {
   BrightWhite,
 }
 
+implement Copy : Color {}
+
 implement Color {
   /// ANSI foreground code.
   pub fn fg_code(*const self) u8 {
@@ -76,6 +78,8 @@ pub struct Style {
   _strikethrough: bool,
 }
 
+implement Copy : Style {}
+
 implement Style {
   /// Empty style.
   pub fn new() Self {
@@ -94,53 +98,73 @@ implement Style {
   }
 
   /// Sets the foreground color.
-  pub fn fg(*self, color: Color) void {
-    self._fg = color;
+  pub fn fg(*const self, color: Color) Self {
+    let out = *self;
+    out._fg = color;
+    return out;
   }
 
   /// Sets the background color.
-  pub fn bg(*self, color: Color) void {
-    self._bg = color;
+  pub fn bg(*const self, color: Color) Self {
+    let out = *self;
+    out._bg = color;
+    return out;
   }
 
   /// Enables bold text.
-  pub fn bold(*self) void {
-    self._bold = true;
+  pub fn bold(*const self) Self {
+    let out = *self;
+    out._bold = true;
+    return out;
   }
 
   /// Enables dim text.
-  pub fn dim(*self) void {
-    self._dim = true;
+  pub fn dim(*const self) Self {
+    let out = *self;
+    out._dim = true;
+    return out;
   }
 
   /// Enables italic text.
-  pub fn italic(*self) void {
-    self._italic = true;
+  pub fn italic(*const self) Self {
+    let out = *self;
+    out._italic = true;
+    return out;
   }
 
   /// Enables underlined text.
-  pub fn underline(*self) void {
-    self._underline = true;
+  pub fn underline(*const self) Self {
+    let out = *self;
+    out._underline = true;
+    return out;
   }
 
   /// Enables blinking text.
-  pub fn blink(*self) void {
-    self._blink = true;
+  pub fn blink(*const self) Self {
+    let out = *self;
+    out._blink = true;
+    return out;
   }
 
   /// Enables reverse video.
-  pub fn reverse(*self) void {
-    self._reverse = true;
+  pub fn reverse(*const self) Self {
+    let out = *self;
+    out._reverse = true;
+    return out;
   }
 
   /// Enables hidden text.
-  pub fn hidden(*self) void {
-    self._hidden = true;
+  pub fn hidden(*const self) Self {
+    let out = *self;
+    out._hidden = true;
+    return out;
   }
 
   /// Enables strikethrough.
-  pub fn strikethrough(*self) void {
-    self._strikethrough = true;
+  pub fn strikethrough(*const self) Self {
+    let out = *self;
+    out._strikethrough = true;
+    return out;
   }
 
   /// Wraps `text` in ANSI codes when color is enabled.

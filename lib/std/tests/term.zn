@@ -22,11 +22,7 @@ pub fn paint_wraps_text_when_forced() {
   Env.unset_var("NO_COLOR").unwrap();
   Env.set_var("CLICOLOR_FORCE", "1").unwrap();
 
-  let style = Style.new();
-  style.fg(Color.Red);
-  style.bold();
-
-  const text = style.paint("error");
+  const text = Style.new().fg(Color.Red).bold().paint("error");
 
   Env.unset_var("CLICOLOR_FORCE").unwrap();
 
@@ -39,10 +35,7 @@ pub fn paint_stays_plain_with_no_color() {
   Env.unset_var("FORCE_COLOR").unwrap();
   Env.set_var("NO_COLOR", "1").unwrap();
 
-  let style = Style.new();
-  style.fg(Color.Red);
-
-  const text = style.paint("plain");
+  const text = Style.new().fg(Color.Red).paint("plain");
 
   Env.unset_var("NO_COLOR").unwrap();
 
@@ -54,8 +47,7 @@ pub fn paint_skips_empty_style() {
   Env.unset_var("NO_COLOR").unwrap();
   Env.set_var("CLICOLOR_FORCE", "1").unwrap();
 
-  const style = Style.new();
-  const text = style.paint("plain");
+  const text = Style.new().paint("plain");
 
   Env.unset_var("CLICOLOR_FORCE").unwrap();
 
