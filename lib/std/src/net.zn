@@ -130,11 +130,11 @@ implement Eq : Ipv4Addr {
 implement Display : Ipv4Addr {
   fn display[W: StrWriter](*const self, out: *W) void {
     Fmt.write_uint(out, @as(u64, self._octets[0]));
-    (*out).write_str_single('.');
+    out.write_str_single('.');
     Fmt.write_uint(out, @as(u64, self._octets[1]));
-    (*out).write_str_single('.');
+    out.write_str_single('.');
     Fmt.write_uint(out, @as(u64, self._octets[2]));
-    (*out).write_str_single('.');
+    out.write_str_single('.');
     Fmt.write_uint(out, @as(u64, self._octets[3]));
   }
 }
@@ -317,13 +317,13 @@ implement Display : Ipv6Addr {
 
     while (i < 8) {
       if (best_len >= 2 && i == best_start) {
-        (*out).write_str("::");
+        out.write_str("::");
         i += best_len;
         continue;
       };
 
       if (i > 0 && !(best_len >= 2 && i == best_start + best_len)) {
-        (*out).write_str_single(':');
+        out.write_str_single(':');
       };
 
       Fmt.write_hex(out, @as(u64, groups[i]));
@@ -611,13 +611,13 @@ implement Copy : SocketAddr {}
 implement Display : SocketAddr {
   fn display[W: StrWriter](*const self, out: *W) void {
     Fmt.write_uint(out, @as(u64, (self._ip >> 24) & 255));
-    (*out).write_str_single('.');
+    out.write_str_single('.');
     Fmt.write_uint(out, @as(u64, (self._ip >> 16) & 255));
-    (*out).write_str_single('.');
+    out.write_str_single('.');
     Fmt.write_uint(out, @as(u64, (self._ip >> 8) & 255));
-    (*out).write_str_single('.');
+    out.write_str_single('.');
     Fmt.write_uint(out, @as(u64, self._ip & 255));
-    (*out).write_str_single(':');
+    out.write_str_single(':');
     Fmt.write_uint(out, @as(u64, self._port));
   }
 }
@@ -636,8 +636,8 @@ implement Display : SocketAddr {
   fn fill_v4(addr: *const SocketAddr, sa: *c_SockAddrIn) void {
     @memset(@as(*[16]u8, sa), 0);
     (*sa).sin_family = @as(c_ushort, AF_INET);
-    (*sa).sin_port = htons((*addr).port());
-    (*sa).sin_addr.s_addr = htonl((*addr).ip());
+    (*sa).sin_port = htons(addr.port());
+    (*sa).sin_addr.s_addr = htonl(addr.ip());
   }
 
   fn read_v4(sa: *const c_SockAddrIn) SocketAddr {
@@ -650,8 +650,8 @@ implement Display : SocketAddr {
     @memset(@as(*[16]u8, sa), 0);
     (*sa).sin_len = @as(u8, 16);
     (*sa).sin_family = @as(u8, AF_INET);
-    (*sa).sin_port = htons((*addr).port());
-    (*sa).sin_addr.s_addr = htonl((*addr).ip());
+    (*sa).sin_port = htons(addr.port());
+    (*sa).sin_addr.s_addr = htonl(addr.ip());
   }
 
   fn read_v4(sa: *const c_SockAddrIn) SocketAddr {
@@ -692,8 +692,8 @@ implement Display : SocketAddr {
   fn fill_v4(addr: *const SocketAddr, sa: *c_SockAddrInWin) void {
     @memset(@as(*[16]u8, sa), 0);
     (*sa).family = @as(c_ushort, AF_INET);
-    (*sa).port = htons((*addr).port());
-    (*sa).addr = htonl((*addr).ip());
+    (*sa).port = htons(addr.port());
+    (*sa).addr = htonl(addr.ip());
   }
 
   fn read_v4_win(sa: *const c_SockAddrInWin) SocketAddr {
@@ -1279,7 +1279,7 @@ implement UdpSocket {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
       };
 
-      (*buf).push_str(chunk[0..@as(usize, got)]);
+      buf.push_str(chunk[0..@as(usize, got)]);
 
       return Result.Ok(read_v4_win(&sa));
     } else {
@@ -1299,7 +1299,7 @@ implement UdpSocket {
         return Result.Err(IoError.last_os_error());
       };
 
-      (*buf).push_str(chunk[0..@as(usize, got)]);
+      buf.push_str(chunk[0..@as(usize, got)]);
 
       return Result.Ok(read_v4(&sa));
     }

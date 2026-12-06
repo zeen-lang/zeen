@@ -150,7 +150,7 @@ implement[T] OnceCell[T] {
       self.value = Option.Some(f());
     };
 
-    return (*self).get().unwrap();
+    return self.get().unwrap();
   }
 
   pub fn into_inner(self) Option[T] {

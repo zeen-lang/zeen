@@ -3,7 +3,7 @@ use std.c.ctype;
 pub struct Fmt {
   pub fn write_uint[W: StrWriter](out: *W, value: u64) void {
     if (value == 0) {
-      (*out).write_str_single('0');
+      out.write_str_single('0');
       return;
     };
 
@@ -19,7 +19,7 @@ pub struct Fmt {
 
     while (count > 0) {
       count -= 1;
-      (*out).write_str_single(digits[count]);
+      out.write_str_single(digits[count]);
     };
   }
 
@@ -31,7 +31,7 @@ pub struct Fmt {
     };
 
     if (value < 0) {
-      (*out).write_str_single('-');
+      out.write_str_single('-');
     };
 
     Self.write_uint(out, magnitude);
@@ -41,7 +41,7 @@ pub struct Fmt {
     const digits: []const char = "0123456789abcdef";
 
     if (value == 0) {
-      (*out).write_str_single('0');
+      out.write_str_single('0');
       return;
     };
 
@@ -57,7 +57,7 @@ pub struct Fmt {
 
     while (count > 0) {
       count -= 1;
-      (*out).write_str_single(buffer[count]);
+      out.write_str_single(buffer[count]);
     };
   }
 

@@ -134,7 +134,7 @@ implement Div[u32] : Duration {
 implement Display : Duration {
   fn display[W: StrWriter](*const self, out: *W) void {
     Fmt.write_uint(out, self.as_millis());
-    (*out).write_str(" ms");
+    out.write_str(" ms");
   }
 }
 

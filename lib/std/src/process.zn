@@ -917,7 +917,7 @@ fn merged_env(cmd: *const Command) List[String] {
         break;
       };
 
-      (*out).push_str(chunk[0..@as(usize, got)]);
+      out.push_str(chunk[0..@as(usize, got)]);
       total += @as(usize, got);
     };
 
@@ -1240,7 +1240,7 @@ fn merged_env(cmd: *const Command) List[String] {
       let i: usize = 0;
 
       while (i < len) {
-        (*out).push(units[i]);
+        out.push(units[i]);
 
         i += 1;
       };
@@ -1260,7 +1260,7 @@ fn merged_env(cmd: *const Command) List[String] {
     let i: usize = 0;
 
     while (i < count) {
-      (*line).push(@as(u16, 92));
+      line.push(@as(u16, 92));
 
       i += 1;
     };
@@ -1286,7 +1286,7 @@ fn merged_env(cmd: *const Command) List[String] {
       return;
     };
 
-    (*line).push(@as(u16, '"'));
+    line.push(@as(u16, '"'));
 
     let slashes: usize = 0;
     let j: usize = 0;
@@ -1304,14 +1304,14 @@ fn merged_env(cmd: *const Command) List[String] {
         };
 
         slashes = 0;
-        (*line).push(@as(u16, @as(u32, c)));
+        line.push(@as(u16, @as(u32, c)));
       };
 
       j += 1;
     };
 
     push_backslashes(line, slashes * 2);
-    (*line).push(@as(u16, '"'));
+    line.push(@as(u16, '"'));
   }
 
   fn close_win_handle(handle: WinHANDLE) {
@@ -1402,7 +1402,7 @@ fn merged_env(cmd: *const Command) List[String] {
         break;
       };
 
-      (*out).push_str(chunk[0..@as(usize, got)]);
+      out.push_str(chunk[0..@as(usize, got)]);
       total += @as(usize, got);
     };
 

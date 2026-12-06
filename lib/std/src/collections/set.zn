@@ -111,7 +111,7 @@ implement[T: Hash + Eq] HashSet[T] {
 
     while (idx < self._capacity) {
       switch (self.buckets.get_ptr(idx)) {
-        .Some(bucket) => (*bucket).clear(),
+        .Some(bucket) => bucket.clear(),
         .None => {},
       };
 
@@ -126,7 +126,7 @@ implement[T: Hash + Eq] HashSet[T] {
     if (self._capacity == 0) {
       return false;
     };
-    let h = (*value).hash();
+    let h = value.hash();
     let idx = set_bucket_index(h, self._capacity);
     switch (self.buckets.get_ptr(idx)) {
       .Some(b) => {
@@ -145,7 +145,7 @@ implement[T: Hash + Eq] HashSet[T] {
       return Option.None;
     };
 
-    let hash = (*value).hash();
+    let hash = value.hash();
     let idx = set_bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
@@ -249,7 +249,7 @@ implement[T: Hash + Eq] HashSet[T] {
       return false;
     };
 
-    let hash = (*value).hash();
+    let hash = value.hash();
     let idx = set_bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
@@ -297,8 +297,8 @@ implement[T: Hash + Eq] Iterator : HashSetIter[T] {
   alias Item = *const T;
 
   fn next(*self) Option[*const T] {
-    while (self._bucket < (*self._set).bucket_count()) {
-      if (self._pos >= (*self._set).bucket_len(self._bucket)) {
+    while (self._bucket < self._set.bucket_count()) {
+      if (self._pos >= self._set.bucket_len(self._bucket)) {
         self._bucket += 1;
         self._pos = 0;
         continue;
@@ -307,9 +307,9 @@ implement[T: Hash + Eq] Iterator : HashSetIter[T] {
       const at = self._pos;
       self._pos += 1;
 
-      switch ((*self._set).slot(self._bucket, at)) {
+      switch (self._set.slot(self._bucket, at)) {
         .Some(entry) => {
-          return Option.Some((*entry).key_ptr());
+          return Option.Some(entry.key_ptr());
         },
         .None => {},
       };

@@ -213,7 +213,7 @@ pub struct Stdin {
         return false;
       };
 
-      (*buf).push_str(chunk[0..got]);
+      buf.push_str(chunk[0..got]);
       need -= got;
     };
 
@@ -233,7 +233,7 @@ pub struct Stdin {
       return false;
     };
 
-    (*buf).push_str((@as([*]char, line))[0..@as(usize, n)]);
+    buf.push_str((@as([*]char, line))[0..@as(usize, n)]);
     Allocator.dealloc(@as(*void, line));
 
     true
@@ -261,7 +261,7 @@ pub struct Stdin {
           break;
         };
 
-        (*buf).push(chunk[i]);
+        buf.push(chunk[i]);
 
         if (chunk[i] == '\n') {
           return true;
@@ -285,7 +285,7 @@ pub struct Stdout {
 
   /// Write string to output.
   pub fn write_string(value: *String) void {
-    Stdout.write((*value).slice(..));
+    Stdout.write(value.slice(..));
   }
 
   /// Flush output buffer.
@@ -340,7 +340,7 @@ pub interface Read {
         .Ok(got) => if (got == 0) {
           return Result.Err(IoError.new(IoErrorKind.UnexpectedEof, "early end of file"));
         } else {
-          (*buf).push_str(chunk[0..got]);
+          buf.push_str(chunk[0..got]);
           total += got;
         },
         .Err(e) => {
@@ -367,7 +367,7 @@ pub interface Read {
         .Ok(got) => if (got == 0) {
           break;
         } else {
-          (*buf).push_str(chunk[0..got]);
+          buf.push_str(chunk[0..got]);
           total += got;
         },
         .Err(e) => {
@@ -397,7 +397,7 @@ pub interface Read {
           let i: usize = 0;
 
           while (i < got) {
-            (*buf).push(chunk[i]);
+            buf.push(chunk[i]);
             i += 1;
           };
 
@@ -427,7 +427,7 @@ pub interface Read {
         .Ok(got) => if (got == 0) {
           return Result.Ok(total);
         } else {
-          (*buf).push(one[0]);
+          buf.push(one[0]);
           total += 1;
 
           if (one[0] == '\n') {
@@ -723,11 +723,11 @@ pub fn copy[R: Read, W: Write](reader: *R, writer: *W) Result[u64, IoError] {
   let total: u64 = 0;
 
   while (true) {
-    switch ((*reader).read(chunk[..])) {
+    switch (reader.read(chunk[..])) {
       .Ok(got) => if (got == 0) {
         break;
       } else {
-        switch ((*writer).write_all(chunk[0..got])) {
+        switch (writer.write_all(chunk[0..got])) {
           .Ok(_) => {
             total += @as(u64, got);
           },

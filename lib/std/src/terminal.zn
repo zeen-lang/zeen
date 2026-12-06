@@ -175,12 +175,12 @@ implement TerminalStyle {
   /// Writes `text` with ANSI codes to `out`.
   pub fn write[W: Write](*const self, out: *W, text: []const char) Result[usize, IoError] {
     if (!Terminal.enabled() || self.is_plain()) {
-      return (*out).write_all(text);
+      return out.write_all(text);
     };
 
     const encoded = self.paint(text);
 
-    return (*out).write_all(encoded.slice(..));
+    return out.write_all(encoded.slice(..));
   }
 
   fn is_plain(*const self) bool {

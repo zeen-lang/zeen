@@ -78,14 +78,14 @@ fn lower_byte(c: char) char {
 }
 
 fn header_name_eq(a: *const String, b: []const char) bool {
-  if ((*a).len() != b.len) {
+  if (a.len() != b.len) {
     return false;
   };
 
   let i: usize = 0;
 
   while (i < b.len) {
-    if (lower_byte((*a).get(i).unwrap()) != lower_byte(b.ptr[i])) {
+    if (lower_byte(a.get(i).unwrap()) != lower_byte(b.ptr[i])) {
       return false;
     };
 
@@ -873,7 +873,7 @@ fn build_request(method: Method, url: *const Url, headers: *const Headers, body:
 }
 
 fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoError] {
-  const split = (*raw).find_str("\r\n\r\n");
+  const split = raw.find_str("\r\n\r\n");
 
   if (split.is_none()) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad response"));
@@ -881,8 +881,8 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
   const at = split.unwrap();
   const body_start = at + 4;
-  const head = String.from((*raw).slice(..)[0..at]);
-  const body_raw = (*raw).slice(..)[body_start..(*raw).len()];
+  const head = String.from(raw.slice(..)[0..at]);
+  const body_raw = raw.slice(..)[body_start..raw.len()];
 
   const lines = head.split('\n');
 
@@ -903,7 +903,7 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
   while (i < lines.len()) {
     const line = lines.get_ptr(i).unwrap();
-    const text = (*line).trim_end();
+    const text = line.trim_end();
 
     if (text.len == 0) {
       break;
@@ -969,7 +969,7 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 }
 
 fn parse_status(text: *String) Result[u16, IoError] {
-  if ((*text).len() != 3) {
+  if (text.len() != 3) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
   };
 
@@ -977,7 +977,7 @@ fn parse_status(text: *String) Result[u16, IoError] {
   let i: usize = 0;
 
   while (i < 3) {
-    const c = @as(u32, (*text).get(i).unwrap());
+    const c = @as(u32, text.get(i).unwrap());
 
     if (c < @as(u32, '0') || c > @as(u32, '9')) {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
@@ -1162,7 +1162,7 @@ implement HttpServer {
     while (true) {
       let chunk: [256]char = @uninit();
 
-      switch ((*stream).read(chunk[..])) {
+      switch (stream.read(chunk[..])) {
         .Ok(got) => if (got == 0) {
           break;
         } else {
@@ -1187,7 +1187,7 @@ implement HttpServer {
 }
 
 fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
-  const lines = (*head).split('\n');
+  const lines = head.split('\n');
 
   if (lines.is_empty()) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "empty request"));
@@ -1220,7 +1220,7 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
   while (i < lines.len()) {
     switch (lines.get_ptr(i)) {
       .Some(line) => {
-        const text = (*line).trim_end();
+        const text = line.trim_end();
 
         if (text.len == 0) {
           break;
@@ -1260,7 +1260,7 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
 
   let from: usize = 0;
 
-  switch ((*head).find_str("\r\n\r\n")) {
+  switch (head.find_str("\r\n\r\n")) {
     .Some(at) => {
       from = at + 4;
     },
@@ -1268,11 +1268,11 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad request"));
     },
   };
-  const buffered = (*head).len() - from;
-  let body = String.from((*head).slice(..)[from..(*head).len()]);
+  const buffered = head.len() - from;
+  let body = String.from(head.slice(..)[from..head.len()]);
 
   if (buffered < need) {
-    switch ((*stream).read_exact(&body, need - buffered)) {
+    switch (stream.read_exact(&body, need - buffered)) {
       .Ok(_) => {},
       .Err(e) => {
         return Result.Err(e);
@@ -1359,7 +1359,7 @@ fn trim_view(ptr: [*]const char, len: usize) []const char {
 }
 
 fn parse_digits(s: *const String) Option[usize] {
-  const len = (*s).len();
+  const len = s.len();
 
   if (len == 0) {
     return Option.None;
@@ -1373,7 +1373,7 @@ fn parse_digits(s: *const String) Option[usize] {
   let i: usize = 0;
 
   while (i < len) {
-    const d = @as(u64, (*s).get(i).unwrap());
+    const d = @as(u64, s.get(i).unwrap());
 
     if (d < @as(u64, '0') || d > @as(u64, '9')) {
       return Option.None;

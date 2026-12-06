@@ -74,13 +74,13 @@ implement[T] DerefPtr : Unique[T] {
 
 implement[T: Display] Display : Unique[T] {
   fn display[W: StrWriter](*const self, out: *W) {
-    (*self.ptr).display(out);
+    self.ptr.display(out);
   }
 }
 
 implement[T: Debug] Debug : Unique[T] {
   fn debug[W: StrWriter](*const self, out: *W) {
-    (*self.ptr).debug(out);
+    self.ptr.debug(out);
   }
 }
 
@@ -221,12 +221,12 @@ implement[T] DerefPtr : Shared[T] {
 
 implement[T: Display] Display : Shared[T] {
   fn display[W: StrWriter](*const self, out: *W) {
-    (*self.ptr).display(out);
+    self.ptr.display(out);
   }
 }
 
 implement[T: Debug] Debug : Shared[T] {
   fn debug[W: StrWriter](*const self, out: *W) {
-    (*self.ptr).debug(out);
+    self.ptr.debug(out);
   }
 }

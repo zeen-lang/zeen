@@ -1445,7 +1445,7 @@ pub struct Fs {
           if (is_dir && !is_entry_link) {
             const child = String.from(entry.path());
 
-            (*out).push(entry);
+            out.push(entry);
 
             switch (Fs.walk_into(child.slice(..), out)) {
               .Ok(_) => {},
@@ -1454,7 +1454,7 @@ pub struct Fs {
               },
             }
           } else {
-            (*out).push(entry);
+            out.push(entry);
           };
         };
       },

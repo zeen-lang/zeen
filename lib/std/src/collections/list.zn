@@ -894,19 +894,19 @@ implement[T: Copy] Clone : List[T] {
 
 implement[T: Debug] Debug : List[T] {
   fn debug[W: StrWriter](*const self, out: *W) {
-    (*out).write_str_single('[');
+    out.write_str_single('[');
 
     let i: usize = 0;
     while (i < self._len) {
       if (i > 0) {
-        (*out).write_str(", ");
+        out.write_str(", ");
       };
 
       self.ptr[i].debug(out);
       i += 1;
     };
 
-    (*out).write_str_single(']');
+    out.write_str_single(']');
   }
 }
 

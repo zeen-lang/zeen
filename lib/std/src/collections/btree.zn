@@ -117,7 +117,7 @@ implement[K: Ord, V] BTreeMap[K, V] {
       const mid = (low + high) / 2;
 
       switch (self._keys.get_ptr(mid)) {
-        .Some(at) => switch ((*at).cmp(key)) {
+        .Some(at) => switch (at.cmp(key)) {
           .Less => {
             low = mid + 1;
           },
@@ -208,7 +208,7 @@ implement[T: Ord] BTreeSet[T] {
       const mid = (low + high) / 2;
 
       switch (self._items.get_ptr(mid)) {
-        .Some(at) => switch ((*at).cmp(value)) {
+        .Some(at) => switch (at.cmp(value)) {
           .Less => {
             low = mid + 1;
           },
