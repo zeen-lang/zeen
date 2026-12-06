@@ -1906,10 +1906,13 @@ impl LanguageServer for Backend {
             return Ok(None);
         };
 
-        Ok(
-            crate::indent::newline_indent(&document.text, params.text_document_position.position)
-                .map(|edit| vec![edit]),
+        Ok(crate::indent::newline_indent(
+            &document.text,
+            params.text_document_position.position,
+            params.options.tab_size,
+            params.options.insert_spaces,
         )
+        .map(|edit| vec![edit]))
     }
 
     async fn signature_help(&self, params: SignatureHelpParams) -> Result<Option<SignatureHelp>> {

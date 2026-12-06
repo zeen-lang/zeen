@@ -2,8 +2,6 @@ use tower_lsp_server::ls_types::{Position, Range, TextEdit};
 
 use crate::position;
 
-const INDENT: &str = "  ";
-
 fn previous_code_line(text: &str, line_start: usize) -> Option<&str> {
     let mut end = line_start.checked_sub(1)?;
 
@@ -27,7 +25,12 @@ fn previous_code_line(text: &str, line_start: usize) -> Option<&str> {
     }
 }
 
-pub fn newline_indent(text: &str, position: Position) -> Option<TextEdit> {
+pub fn newline_indent(
+    text: &str,
+    position: Position,
+    tab_size: u32,
+    insert_spaces: bool,
+) -> Option<TextEdit> {
     let offset = position::position_to_offset(text, position);
     let line_start = text
         .get(..offset)?
@@ -45,8 +48,13 @@ pub fn newline_indent(text: &str, position: Position) -> Option<TextEdit> {
 
     let previous = previous_code_line(text, line_start)?;
     let leading = &previous[..previous.len() - previous.trim_start().len()];
+    let unit = if insert_spaces {
+        " ".repeat(tab_size.max(1) as usize)
+    } else {
+        "\t".to_string()
+    };
     let indent = if previous.trim_end().ends_with('{') {
-        format!("{leading}{INDENT}")
+        format!("{leading}{unit}")
     } else {
         leading.to_string()
     };
@@ -71,14 +79,14 @@ mod tests {
     fn edit_at(text: &str) -> Option<String> {
         let position = position::offset_to_position(text, text.len());
 
-        newline_indent(text, position).map(|edit| edit.new_text)
+        newline_indent(text, position, 4, true).map(|edit| edit.new_text)
     }
 
     #[test]
     fn indents_after_brace() {
         let text = "fn main() {\n";
 
-        assert_eq!(edit_at(text).as_deref(), Some("  "));
+        assert_eq!(edit_at(text).as_deref(), Some("    "));
     }
 
     #[test]
@@ -89,10 +97,23 @@ mod tests {
     }
 
     #[test]
+    fn indents_with_tabs_when_requested() {
+        let text = "fn main() {\n";
+        let position = position::offset_to_position(text, text.len());
+
+        assert_eq!(
+            newline_indent(text, position, 4, false)
+                .map(|edit| edit.new_text)
+                .as_deref(),
+            Some("\t")
+        );
+    }
+
+    #[test]
     fn skips_blank_lines_above() {
         let text = "fn main() {\n\n\n";
 
-        assert_eq!(edit_at(text).as_deref(), Some("  "));
+        assert_eq!(edit_at(text).as_deref(), Some("    "));
     }
 
     #[test]
