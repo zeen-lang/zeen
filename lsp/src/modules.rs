@@ -22,6 +22,8 @@ pub struct ModuleMember {
     pub kind: ModuleKind,
     pub is_static: bool,
     pub arity: Option<usize>,
+    pub signature: Option<String>,
+    pub is_extern: bool,
 }
 
 fn fn_takes_self(params: &[zeen_ast::declarations::FnParam<'_>]) -> bool {
@@ -299,6 +301,8 @@ fn members_of_builtin_shape(content: &str, module: &str, type_name: &str) -> Vec
                 kind: ModuleKind::Method,
                 is_static: !fn_takes_self(params),
                 arity: Some(fn_arity(params)),
+                signature: None,
+                is_extern: false,
             });
         }
     }
@@ -328,22 +332,48 @@ fn members_of_source(content: &str, module: &str) -> Vec<ModuleMember> {
 
     let interner = interner.borrow();
     let mut members = Vec::new();
+    let resolve = |spur: &lasso::Spur| interner.resolve(spur).to_string();
 
     for decl in program {
-        let (name, kind, is_pub) = match &decl.kind {
-            DeclarationKind::FnDecl { name, is_pub, .. } => (name.0, ModuleKind::Function, *is_pub),
+        let (name, kind, is_pub, signature, is_extern) = match &decl.kind {
+            DeclarationKind::FnDecl {
+                name,
+                is_pub,
+                is_extern,
+                generics,
+                params,
+                return_type,
+                ..
+            } => (
+                name.0,
+                ModuleKind::Function,
+                *is_pub,
+                Some(fn_signature(
+                    content,
+                    &resolve(&name.0),
+                    generics.as_deref(),
+                    params,
+                    return_type.as_deref(),
+                    &resolve,
+                )),
+                *is_extern,
+            ),
             DeclarationKind::StructDecl { name, is_pub, .. } => {
-                (name.0, ModuleKind::Struct, *is_pub)
+                (name.0, ModuleKind::Struct, *is_pub, None, false)
             }
-            DeclarationKind::EnumDecl { name, is_pub, .. } => (name.0, ModuleKind::Enum, *is_pub),
+            DeclarationKind::EnumDecl { name, is_pub, .. } => {
+                (name.0, ModuleKind::Enum, *is_pub, None, false)
+            }
             DeclarationKind::InterfaceDecl { name, is_pub, .. } => {
-                (name.0, ModuleKind::Interface, *is_pub)
+                (name.0, ModuleKind::Interface, *is_pub, None, false)
             }
             DeclarationKind::ExternVar { name, is_pub, .. }
             | DeclarationKind::GlobalVar { name, is_pub, .. } => {
-                (name.0, ModuleKind::Const, *is_pub)
+                (name.0, ModuleKind::Const, *is_pub, None, false)
             }
-            DeclarationKind::Alias(alias) => (alias.name.0, ModuleKind::Alias, alias.is_pub),
+            DeclarationKind::Alias(alias) => {
+                (alias.name.0, ModuleKind::Alias, alias.is_pub, None, false)
+            }
             _ => continue,
         };
 
@@ -353,10 +383,12 @@ fn members_of_source(content: &str, module: &str) -> Vec<ModuleMember> {
 
         members.push(ModuleMember {
             module: module.to_string(),
-            name: interner.resolve(&name).to_string(),
+            name: resolve(&name),
             kind,
             is_static: false,
             arity: None,
+            signature,
+            is_extern,
         });
     }
 
@@ -410,6 +442,8 @@ fn members_of_type(content: &str, module: &str, type_name: &str) -> Vec<ModuleMe
                         kind: ModuleKind::Field,
                         is_static: false,
                         arity: None,
+                        signature: None,
+                        is_extern: false,
                     });
                 }
 
@@ -427,6 +461,8 @@ fn members_of_type(content: &str, module: &str, type_name: &str) -> Vec<ModuleMe
                             kind: ModuleKind::Method,
                             is_static: !fn_takes_self(params),
                             arity: Some(fn_arity(params)),
+                            signature: None,
+                            is_extern: false,
                         });
                     }
                 }
@@ -448,6 +484,8 @@ fn members_of_type(content: &str, module: &str, type_name: &str) -> Vec<ModuleMe
                         kind: ModuleKind::Variant,
                         is_static: true,
                         arity: None,
+                        signature: None,
+                        is_extern: false,
                     });
                 }
 
@@ -465,6 +503,8 @@ fn members_of_type(content: &str, module: &str, type_name: &str) -> Vec<ModuleMe
                             kind: ModuleKind::Method,
                             is_static: !fn_takes_self(params),
                             arity: Some(fn_arity(params)),
+                            signature: None,
+                            is_extern: false,
                         });
                     }
                 }
@@ -497,6 +537,8 @@ fn members_of_type(content: &str, module: &str, type_name: &str) -> Vec<ModuleMe
                             kind: ModuleKind::Method,
                             is_static: !fn_takes_self(params),
                             arity: Some(fn_arity(params)),
+                            signature: None,
+                            is_extern: false,
                         });
                     }
                 }
@@ -565,6 +607,8 @@ pub fn variant_payload_fields(
                             kind: ModuleKind::Field,
                             is_static: false,
                             arity: None,
+                            signature: None,
+                            is_extern: false,
                         });
                     }
                 }
@@ -661,6 +705,67 @@ pub fn method_source_sig(
     None
 }
 
+fn fn_signature(
+    content: &str,
+    name: &str,
+    generics: Option<&[zeen_ast::declarations::GenericType<'_>]>,
+    params: &[zeen_ast::declarations::FnParam<'_>],
+    return_type: Option<&zeen_ast::types::TypeExpr<'_>>,
+    resolve: &dyn Fn(&lasso::Spur) -> String,
+) -> String {
+    let mut code = format!("fn {name}");
+
+    if let Some(generics) = generics {
+        let mut bounds = Vec::with_capacity(generics.len());
+
+        for generic in generics {
+            let mut bound = resolve(&generic.name.0);
+
+            if let Some(interfaces) = generic.interfaces {
+                let names: Vec<String> = interfaces.iter().map(|(spur, _)| resolve(spur)).collect();
+
+                if !names.is_empty() {
+                    bound.push_str(": ");
+                    bound.push_str(&names.join(" + "));
+                }
+            }
+
+            bounds.push(bound);
+        }
+
+        code.push('[');
+        code.push_str(&bounds.join(", "));
+        code.push(']');
+    }
+
+    let mut args = Vec::with_capacity(params.len());
+
+    for param in params {
+        let start = param.span.offset().min(content.len());
+        let end = start.saturating_add(param.span.len()).min(content.len());
+
+        if let Some(spelling) = content.get(start..end).filter(|text| !text.is_empty()) {
+            args.push(spelling.to_string());
+        }
+    }
+
+    code.push('(');
+    code.push_str(&args.join(", "));
+    code.push(')');
+
+    if let Some(ret) = return_type {
+        let start = ret.span.offset().min(content.len());
+        let end = start.saturating_add(ret.span.len()).min(content.len());
+
+        if let Some(spelling) = content.get(start..end).filter(|text| !text.is_empty()) {
+            code.push(' ');
+            code.push_str(spelling);
+        }
+    }
+
+    code
+}
+
 fn method_sig_in_source(content: &str, type_name: &str, method_name: &str) -> Option<String> {
     let filename = Rc::new(String::from("lookup.zn"));
     let source = Arc::new(content.to_string());
@@ -718,58 +823,14 @@ fn method_sig_in_source(content: &str, type_name: &str, method_name: &str) -> Op
                 continue;
             }
 
-            let mut code = format!("fn {}", resolve(&name.0));
-
-            if let Some(generics) = generics {
-                let mut bounds = Vec::with_capacity(generics.len());
-
-                for generic in *generics {
-                    let mut bound = resolve(&generic.name.0);
-
-                    if let Some(interfaces) = generic.interfaces {
-                        let names: Vec<String> =
-                            interfaces.iter().map(|(spur, _)| resolve(spur)).collect();
-
-                        if !names.is_empty() {
-                            bound.push_str(": ");
-                            bound.push_str(&names.join(" + "));
-                        }
-                    }
-
-                    bounds.push(bound);
-                }
-
-                code.push('[');
-                code.push_str(&bounds.join(", "));
-                code.push(']');
-            }
-
-            let mut args = Vec::with_capacity(params.len());
-
-            for param in *params {
-                let start = param.span.offset().min(content.len());
-                let end = start.saturating_add(param.span.len()).min(content.len());
-
-                if let Some(spelling) = content.get(start..end).filter(|text| !text.is_empty()) {
-                    args.push(spelling.to_string());
-                }
-            }
-
-            code.push('(');
-            code.push_str(&args.join(", "));
-            code.push(')');
-
-            if let Some(ret) = return_type {
-                let start = ret.span.offset().min(content.len());
-                let end = start.saturating_add(ret.span.len()).min(content.len());
-
-                if let Some(spelling) = content.get(start..end).filter(|text| !text.is_empty()) {
-                    code.push(' ');
-                    code.push_str(spelling);
-                }
-            }
-
-            return Some(code);
+            return Some(fn_signature(
+                content,
+                &resolve(&name.0),
+                generics.as_deref(),
+                params,
+                return_type.as_deref(),
+                &resolve,
+            ));
         }
     }
 

@@ -648,7 +648,13 @@ fn method_call_hover(
         let dotted = key.0 > 0 && text.as_bytes().get(key.0 - 1) == Some(&b'.');
 
         if !dotted {
-            info.push("function".to_string());
+            let label = if analysis.extern_fns.contains(&fn_def) {
+                "extern function"
+            } else {
+                "function"
+            };
+
+            info.push(label.to_string());
         } else {
             let is_static = imported_method_static(text, analysis, paths, key.0, name);
             info.push(method_kind_label(is_static).to_string());
@@ -784,7 +790,15 @@ fn function_hover(
     occurrence: &Occurrence,
     filename: &str,
 ) -> HoverResult {
-    let mut info = vec!["function".to_string()];
+    let label = if occurrence
+        .def
+        .is_some_and(|def| analysis.extern_fns.contains(&def))
+    {
+        "extern function"
+    } else {
+        "function"
+    };
+    let mut info = vec![label.to_string()];
 
     let code = occurrence.def.map_or_else(
         || render_fn(name, "", None, None),
@@ -1534,5 +1548,48 @@ mod tests {
 
         assert!(markdown.contains("static method of `i32`"), "{markdown}");
         assert!(markdown.contains("fn tag() u8"), "{markdown}");
+    }
+
+    #[test]
+    fn extern_function_hover_is_labeled() {
+        let text = "extern fn c_abs(a: i32) i32;\n\nfn main() {\n    let x = c_abs(1);\n}\n";
+        let markdown = hovering(text, "c_abs(1)");
+
+        assert!(markdown.contains("extern function"), "{markdown}");
+    }
+
+    #[test]
+    fn imported_extern_function_hover_is_labeled() {
+        let dir = std::env::temp_dir().join(format!("zeen-lsp-hover-ext-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("lib.zn"),
+            "pub extern fn c_open(path: *const u8, flags: i32) i32;\n",
+        )
+        .unwrap();
+
+        let text = "use lib;\n\nfn main() {\n    let x = c_open(1, 2);\n}\n";
+        let main = dir.join("main.zn");
+        std::fs::write(&main, text).unwrap();
+        let uri: tower_lsp_server::ls_types::Uri =
+            format!("file://{}", main.display()).parse().unwrap();
+        let output = crate::diagnostics::check(&uri, text, &[]);
+        let offset = text.find("c_open(1, 2)").unwrap();
+        let paths = ResolvePaths {
+            dir: Some(dir.as_path()),
+            root: Some(dir.as_path()),
+            std: None,
+            packages: None,
+        };
+        let result = hover_markdown(text, &output.analysis, offset, paths, "main.zn").unwrap();
+
+        assert!(
+            result.markdown.contains("extern function"),
+            "{}",
+            result.markdown
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

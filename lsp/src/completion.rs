@@ -259,10 +259,19 @@ pub fn complete(
             continue;
         }
 
+        let extern_fn = occurrence.role == Role::Function
+            && occurrence
+                .def
+                .is_some_and(|def| analysis.extern_fns.contains(&def));
+
         items.push(CompletionItem {
             label: name.to_string(),
             kind: Some(role_kind(occurrence.role)),
             detail: occurrence.ty.clone(),
+            label_details: extern_fn.then(|| CompletionItemLabelDetails {
+                detail: None,
+                description: Some("extern".to_string()),
+            }),
             ..Default::default()
         });
     }
@@ -276,6 +285,7 @@ pub fn complete(
             label: member.name.clone(),
             kind: Some(module_kind(&member.kind)),
             detail: Some(member.module.clone()),
+            label_details: module_label_details(member),
             ..Default::default()
         });
     }
@@ -293,6 +303,7 @@ pub fn complete(
                     label: member.name.clone(),
                     kind: Some(module_kind(&member.kind)),
                     detail: Some(member.module.clone()),
+                    label_details: module_label_details(&member),
                     ..Default::default()
                 });
             }
@@ -865,6 +876,30 @@ fn module_kind(kind: &ModuleKind) -> CompletionItemKind {
         ModuleKind::Field => CompletionItemKind::FIELD,
         ModuleKind::Variant => CompletionItemKind::ENUM_MEMBER,
     }
+}
+
+fn module_label_details(member: &ModuleMember) -> Option<CompletionItemLabelDetails> {
+    let detail = member.signature.as_deref().and_then(|signature| {
+        let rest = signature
+            .strip_prefix("fn ")?
+            .strip_prefix(member.name.as_str())?;
+
+        Some(rest.to_string())
+    });
+    let is_extern = member.kind == ModuleKind::Function && member.is_extern;
+
+    if detail.is_none() && !is_extern {
+        return None;
+    }
+
+    Some(CompletionItemLabelDetails {
+        detail,
+        description: Some(if is_extern {
+            "extern".to_string()
+        } else {
+            member.module.clone()
+        }),
+    })
 }
 
 pub(crate) fn normalize_type_name(ty: &str) -> Option<String> {
@@ -4520,5 +4555,61 @@ mod tests {
 
         assert!(repaired.contains("__zeen_complete = i32;"), "{repaired:?}");
         assert!(crate::diagnostics::parses(&repaired), "{repaired:?}");
+    }
+
+    #[test]
+    fn local_extern_function_gets_extern_badge() {
+        let text = "extern fn c_abs(a: i32) i32;\n\nfn main() {\n    let x = c_abs(1);\n}\n";
+        let analysis = loose_analysis(text);
+        let offset = text.find("c_abs(1)").unwrap() + "c_abs".len();
+        let items = complete(text, &analysis, offset, ResolvePaths::default());
+        let item = items
+            .iter()
+            .find(|item| item.label == "c_abs")
+            .unwrap_or_else(|| panic!("c_abs missing: {:?}", labels(&items)));
+
+        let details = item.label_details.as_ref().expect("extern badge");
+        assert_eq!(details.description.as_deref(), Some("extern"));
+        assert!(item.insert_text.is_none(), "{item:?}");
+    }
+
+    #[test]
+    fn imported_extern_function_shows_arguments_and_badge() {
+        let dir = std::env::temp_dir().join(format!("zeen-lsp-extern-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("lib.zn"),
+            "pub extern fn c_open(path: *const u8, flags: i32) i32;\n",
+        )
+        .unwrap();
+
+        let text = "use lib;\n\nfn main() {\n    c_o\n}\n";
+        let main = dir.join("main.zn");
+        std::fs::write(&main, text).unwrap();
+        let uri: tower_lsp_server::ls_types::Uri =
+            format!("file://{}", main.display()).parse().unwrap();
+        let output = crate::diagnostics::check(&uri, text, &[]);
+        let offset = text.find("c_o\n").unwrap() + "c_o".len();
+        let paths = ResolvePaths {
+            dir: Some(dir.as_path()),
+            root: Some(dir.as_path()),
+            std: None,
+            packages: None,
+        };
+        let items = complete(text, &output.analysis, offset, paths);
+        let item = items
+            .iter()
+            .find(|item| item.label == "c_open")
+            .unwrap_or_else(|| panic!("c_open missing: {:?}", labels(&items)));
+
+        let details = item.label_details.as_ref().expect("extern details");
+        assert_eq!(
+            details.detail.as_deref(),
+            Some("(path: *const u8, flags: i32) i32")
+        );
+        assert_eq!(details.description.as_deref(), Some("extern"));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

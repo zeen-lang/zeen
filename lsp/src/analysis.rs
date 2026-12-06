@@ -130,6 +130,7 @@ pub struct Analysis {
     pub interface_self_owners: HashMap<DefId, DefId>,
     pub generic_bounds: HashMap<DefId, Vec<DefId>>,
     pub builtin_targets: Vec<BuiltinTarget>,
+    pub extern_fns: HashSet<DefId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,6 +270,7 @@ impl Analysis {
             methods,
             analysis: Analysis {
                 builtin_targets,
+                extern_fns: resolution.extern_fns.clone(),
                 ..Analysis::default()
             },
             block_ends: Vec::new(),
