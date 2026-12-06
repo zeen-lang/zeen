@@ -98,73 +98,63 @@ implement Style {
   }
 
   /// Sets the foreground color.
-  pub fn fg(*const self, color: Color) Self {
-    let out = *self;
-    out._fg = color;
-    return out;
+  pub fn fg(self, color: Color) Self {
+    self._fg = color;
+    return self;
   }
 
   /// Sets the background color.
-  pub fn bg(*const self, color: Color) Self {
-    let out = *self;
-    out._bg = color;
-    return out;
+  pub fn bg(self, color: Color) Self {
+    self._bg = color;
+    return self;
   }
 
   /// Enables bold text.
-  pub fn bold(*const self) Self {
-    let out = *self;
-    out._bold = true;
-    return out;
+  pub fn bold(self) Self {
+    self._bold = true;
+    return self;
   }
 
   /// Enables dim text.
-  pub fn dim(*const self) Self {
-    let out = *self;
-    out._dim = true;
-    return out;
+  pub fn dim(self) Self {
+    self._dim = true;
+    return self;
   }
 
   /// Enables italic text.
-  pub fn italic(*const self) Self {
-    let out = *self;
-    out._italic = true;
-    return out;
+  pub fn italic(self) Self {
+    self._italic = true;
+    return self;
   }
 
   /// Enables underlined text.
-  pub fn underline(*const self) Self {
-    let out = *self;
-    out._underline = true;
-    return out;
+  pub fn underline(self) Self {
+    self._underline = true;
+    return self;
   }
 
   /// Enables blinking text.
-  pub fn blink(*const self) Self {
-    let out = *self;
-    out._blink = true;
-    return out;
+  pub fn blink(self) Self {
+    self._blink = true;
+    return self;
   }
 
   /// Enables reverse video.
-  pub fn reverse(*const self) Self {
-    let out = *self;
-    out._reverse = true;
-    return out;
+  pub fn reverse(self) Self {
+    self._reverse = true;
+    return self;
   }
 
   /// Enables hidden text.
-  pub fn hidden(*const self) Self {
-    let out = *self;
-    out._hidden = true;
-    return out;
+  pub fn hidden(self) Self {
+    self._hidden = true;
+    return self;
   }
 
   /// Enables strikethrough.
-  pub fn strikethrough(*const self) Self {
-    let out = *self;
-    out._strikethrough = true;
-    return out;
+  pub fn strikethrough(self) Self {
+    self._strikethrough = true;
+    return self;
   }
 
   /// Wraps `text` in ANSI codes when color is enabled.
