@@ -440,7 +440,7 @@ implement Display : Rune {
   /// Writes the rune as UTF-8.
   pub fn display[W: StrWriter](*const self, out: *W) void {
     let buffer: [4]u8 = {0; 4};
-    let len = self.encode_utf8(&buffer);
+    let len = (*self).encode_utf8(&buffer);
 
     out.write_str_raw(@as([*]const char, &buffer[0]), len);
   }
@@ -451,7 +451,7 @@ implement Debug : Rune {
   pub fn debug[W: StrWriter](*const self, out: *W) void {
     out.write_str_single('\'');
 
-    let code = self.to_u32();
+    let code = (*self).to_u32();
 
     if (code == 0x0A) {
       out.write_str_raw("\\n", 2);
@@ -469,7 +469,7 @@ implement Debug : Rune {
       out.write_str_single(@as(char, code));
     } else {
       let buffer: [4]u8 = {0; 4};
-      let len = self.encode_utf8(&buffer);
+      let len = (*self).encode_utf8(&buffer);
 
       out.write_str_raw(@as([*]const char, &buffer[0]), len);
     };
