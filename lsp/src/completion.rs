@@ -265,13 +265,15 @@ pub fn complete(
                 .is_some_and(|def| analysis.extern_fns.contains(&def));
 
         items.push(CompletionItem {
-            label: name.to_string(),
+            label: if extern_fn {
+                format!("extern {name}")
+            } else {
+                name.to_string()
+            },
             kind: Some(role_kind(occurrence.role)),
             detail: occurrence.ty.clone(),
-            label_details: extern_fn.then(|| CompletionItemLabelDetails {
-                detail: None,
-                description: Some("extern".to_string()),
-            }),
+            insert_text: extern_fn.then(|| name.to_string()),
+            filter_text: extern_fn.then(|| name.to_string()),
             ..Default::default()
         });
     }
@@ -281,13 +283,7 @@ pub fn complete(
             continue;
         }
 
-        items.push(CompletionItem {
-            label: member.name.clone(),
-            kind: Some(module_kind(&member.kind)),
-            detail: Some(member.module.clone()),
-            label_details: module_label_details(member),
-            ..Default::default()
-        });
+        items.push(module_item(member));
     }
 
     if let (Some(dir), Some(root)) = (paths.dir, paths.project()) {
@@ -299,13 +295,7 @@ pub fn complete(
                     continue;
                 }
 
-                items.push(CompletionItem {
-                    label: member.name.clone(),
-                    kind: Some(module_kind(&member.kind)),
-                    detail: Some(member.module.clone()),
-                    label_details: module_label_details(&member),
-                    ..Default::default()
-                });
+                items.push(module_item(&member));
             }
         }
     }
@@ -878,6 +868,24 @@ fn module_kind(kind: &ModuleKind) -> CompletionItemKind {
     }
 }
 
+fn module_item(member: &ModuleMember) -> CompletionItem {
+    let is_extern = member.kind == ModuleKind::Function && member.is_extern;
+
+    CompletionItem {
+        label: if is_extern {
+            format!("extern {}", member.name)
+        } else {
+            member.name.clone()
+        },
+        kind: Some(module_kind(&member.kind)),
+        detail: Some(member.module.clone()),
+        label_details: module_label_details(member),
+        insert_text: is_extern.then(|| member.name.clone()),
+        filter_text: is_extern.then(|| member.name.clone()),
+        ..Default::default()
+    }
+}
+
 fn module_label_details(member: &ModuleMember) -> Option<CompletionItemLabelDetails> {
     let detail = member.signature.as_deref().and_then(|signature| {
         let rest = signature
@@ -885,20 +893,11 @@ fn module_label_details(member: &ModuleMember) -> Option<CompletionItemLabelDeta
             .strip_prefix(member.name.as_str())?;
 
         Some(rest.to_string())
-    });
-    let is_extern = member.kind == ModuleKind::Function && member.is_extern;
-
-    if detail.is_none() && !is_extern {
-        return None;
-    }
+    })?;
 
     Some(CompletionItemLabelDetails {
-        detail,
-        description: Some(if is_extern {
-            "extern".to_string()
-        } else {
-            member.module.clone()
-        }),
+        detail: Some(detail),
+        description: Some(member.module.clone()),
     })
 }
 
@@ -4558,23 +4557,23 @@ mod tests {
     }
 
     #[test]
-    fn local_extern_function_gets_extern_badge() {
+    fn local_extern_function_gets_extern_prefix() {
         let text = "extern fn c_abs(a: i32) i32;\n\nfn main() {\n    let x = c_abs(1);\n}\n";
         let analysis = loose_analysis(text);
         let offset = text.find("c_abs(1)").unwrap() + "c_abs".len();
         let items = complete(text, &analysis, offset, ResolvePaths::default());
         let item = items
             .iter()
-            .find(|item| item.label == "c_abs")
+            .find(|item| item.label == "extern c_abs")
             .unwrap_or_else(|| panic!("c_abs missing: {:?}", labels(&items)));
 
-        let details = item.label_details.as_ref().expect("extern badge");
-        assert_eq!(details.description.as_deref(), Some("extern"));
-        assert!(item.insert_text.is_none(), "{item:?}");
+        assert!(item.label_details.is_none(), "{item:?}");
+        assert_eq!(item.insert_text.as_deref(), Some("c_abs"));
+        assert_eq!(item.filter_text.as_deref(), Some("c_abs"));
     }
 
     #[test]
-    fn imported_extern_function_shows_arguments_and_badge() {
+    fn imported_extern_function_shows_arguments_and_prefix() {
         let dir = std::env::temp_dir().join(format!("zeen-lsp-extern-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -4600,7 +4599,7 @@ mod tests {
         let items = complete(text, &output.analysis, offset, paths);
         let item = items
             .iter()
-            .find(|item| item.label == "c_open")
+            .find(|item| item.label == "extern c_open")
             .unwrap_or_else(|| panic!("c_open missing: {:?}", labels(&items)));
 
         let details = item.label_details.as_ref().expect("extern details");
@@ -4608,7 +4607,9 @@ mod tests {
             details.detail.as_deref(),
             Some("(path: *const u8, flags: i32) i32")
         );
-        assert_eq!(details.description.as_deref(), Some("extern"));
+        assert_eq!(details.description.as_deref(), Some("lib"));
+        assert_eq!(item.insert_text.as_deref(), Some("c_open"));
+        assert_eq!(item.filter_text.as_deref(), Some("c_open"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
