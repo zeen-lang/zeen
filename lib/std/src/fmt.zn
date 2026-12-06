@@ -1,6 +1,42 @@
 use std.c.ctype;
+use std.string;
+
+pub enum Align {
+  Left,
+  Right,
+}
 
 pub struct Fmt {
+  pub fn pad(value: []const char, width: usize) String {
+    return Self.align(value, width, Align.Right);
+  }
+
+  pub fn align(value: []const char, width: usize, align: Align) String {
+    let out = String.new();
+    const padding = if (width > value.len) { width - value.len } else { 0 };
+
+    if (align == Align.Right) {
+      Self.write_spaces(&out, padding);
+    };
+
+    out.push_str(value);
+
+    if (align == Align.Left) {
+      Self.write_spaces(&out, padding);
+    };
+
+    return out;
+  }
+
+  fn write_spaces(out: *String, count: usize) void {
+    let i: usize = 0;
+
+    while (i < count) {
+      out.push(' ');
+      i += 1;
+    };
+  }
+
   pub fn write_uint[W: StrWriter](out: *W, value: u64) void {
     if (value == 0) {
       out.write_str_single('0');

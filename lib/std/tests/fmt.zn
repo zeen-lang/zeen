@@ -53,6 +53,14 @@ pub fn write_hex_renders_lowercase() {
 }
 
 /// @test
+pub fn pad_aligns_to_width() {
+  assert_eq(Fmt.pad("hi", 5), String.from("   hi"));
+  assert_eq(Fmt.align("hi", 5, Align.Left), String.from("hi   "));
+  assert_eq(Fmt.pad("hello", 2), String.from("hello"));
+  assert_eq(Fmt.align("hello", 2, Align.Right), String.from("hello"));
+}
+
+/// @test
 pub fn parse_i32_checks_range() {
   assert_eq(Fmt.parse_i32("42").unwrap(), 42);
   assert_eq(Fmt.parse_i32("  -17  ").unwrap(), -17);
