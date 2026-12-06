@@ -1132,7 +1132,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-ast"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "lasso",
  "miette",
@@ -1142,7 +1142,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-comptime"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bumpalo",
  "lasso",
@@ -1159,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-driver"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "clap",
  "miette",
@@ -1168,7 +1168,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-flow"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "lasso",
  "miette",
@@ -1185,7 +1185,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-hir"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "lasso",
  "miette",
@@ -1200,14 +1200,14 @@ dependencies = [
 
 [[package]]
 name = "zeen-layout"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "zeen-driver",
 ]
 
 [[package]]
 name = "zeen-lexer"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "miette",
  "strum",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-lsp"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bumpalo",
  "lasso",
@@ -1241,7 +1241,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-mir"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "lasso",
  "miette",
@@ -1258,7 +1258,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-parser"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bumpalo",
  "lasso",
@@ -1273,7 +1273,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-preprocessor"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bumpalo",
  "lasso",
@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-resolve"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "bumpalo",
  "lasso",
@@ -1305,7 +1305,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-typecheck"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "lasso",
  "miette",
@@ -1321,7 +1321,7 @@ dependencies = [
 
 [[package]]
 name = "zeen-types"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "lasso",
  "rustc-hash",
