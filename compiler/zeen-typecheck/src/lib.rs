@@ -5368,10 +5368,11 @@ impl<'res> TypeChecker<'res> {
 
         let specs = format_str::arg_specs(&chunks);
         let value_args = &args[1..];
+        let expected = specs.len() + specs.iter().filter(|spec| spec.width_from_arg).count();
 
-        if specs.len() != value_args.len() {
+        if expected != value_args.len() {
             self.report(TypeError::FormatArgCountMismatch {
-                placeholders: specs.len(),
+                expected,
                 args: value_args.len(),
                 src: fmt_arg.source.src(),
                 span: fmt_arg.source.span,
@@ -5379,15 +5380,32 @@ impl<'res> TypeChecker<'res> {
             // return;
         }
 
-        for (spec, arg) in specs.iter().zip(value_args) {
-            let arg_ty = self.synth_expr(arg);
-            let arg_ty = self.default_literal(arg_ty);
+        let mut arg_idx = 0usize;
 
-            self.check_format_arg(*spec, arg_ty, arg);
+        for spec in &specs {
+            if spec.width_from_arg {
+                if let Some(arg) = value_args.get(arg_idx) {
+                    let arg_ty = self.synth_expr(arg);
+                    let arg_ty = self.default_literal(arg_ty);
+
+                    self.check_format_integer_arg(arg_ty, arg);
+                }
+
+                arg_idx += 1;
+            }
+
+            if let Some(arg) = value_args.get(arg_idx) {
+                let arg_ty = self.synth_expr(arg);
+                let arg_ty = self.default_literal(arg_ty);
+
+                self.check_format_arg(*spec, arg_ty, arg);
+            }
+
+            arg_idx += 1;
         }
 
         // checking extra args
-        for arg in value_args.iter().skip(specs.len()) {
+        for arg in value_args.iter().skip(arg_idx) {
             self.synth_expr(arg);
         }
     }
@@ -5421,22 +5439,7 @@ impl<'res> TypeChecker<'res> {
             }
 
             FormatKind::Hex { .. } | FormatKind::Oct | FormatKind::Bin => {
-                match self.result.interner.get(arg_ty) {
-                    Type::Builtin(b) if coerce::builtin_is_integer(*b) => {}
-                    Type::IntLiteral => {}
-                    Type::Error => {}
-                    _ => {
-                        self.report(TypeError::FormatRequiresInteger {
-                            found: self
-                                .result
-                                .interner
-                                .display_type(arg_ty, Rc::clone(&self.interner), self.resolution)
-                                .into(),
-                            src: arg.source.src(),
-                            span: arg.source.span,
-                        });
-                    }
-                }
+                self.check_format_integer_arg(arg_ty, arg);
             }
 
             FormatKind::Float { .. } => match self.result.interner.get(arg_ty) {
@@ -5455,6 +5458,25 @@ impl<'res> TypeChecker<'res> {
                     });
                 }
             },
+        }
+    }
+
+    fn check_format_integer_arg(&mut self, arg_ty: TypeId, arg: &HirExpr) {
+        match self.result.interner.get(arg_ty) {
+            Type::Builtin(b) if coerce::builtin_is_integer(*b) => {}
+            Type::IntLiteral => {}
+            Type::Error => {}
+            _ => {
+                self.report(TypeError::FormatRequiresInteger {
+                    found: self
+                        .result
+                        .interner
+                        .display_type(arg_ty, Rc::clone(&self.interner), self.resolution)
+                        .into(),
+                    src: arg.source.src(),
+                    span: arg.source.span,
+                });
+            }
         }
     }
 

@@ -1,0 +1,16 @@
+fn main() i32 {
+  const width: usize = 7;
+  const big: i64 = 6;
+
+  @println("[{:*}]", 8, "hi");
+  @println("[{:>*}]", 8, "hi");
+  @println("[{:<*}]", 8, "hi");
+  @println("[{:0*x}]", 6, 10);
+  @println("[{hex:0*}]", 6, 10);
+  @println("[{:*.3}]", 10, 3.14159);
+  @println("[{:*}]", 2, "hello");
+  @println("[{:*}]", 6, 42);
+  @println("[{:*}]", width, "usize");
+  @println("[{:>*}]", big, "i64");
+  return 0;
+}

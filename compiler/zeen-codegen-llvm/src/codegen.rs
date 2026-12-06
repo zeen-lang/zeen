@@ -4227,6 +4227,16 @@ impl<'ctx, 'prog> CodeGen<'ctx, 'prog> {
             match chunk {
                 FormatChunk::Literal(text) => format.push_str(&text.replace('%', "%%")),
                 FormatChunk::Arg(spec) => {
+                    let width = if spec.width_from_arg {
+                        arg_iter.next()
+                    } else {
+                        None
+                    };
+                    let width_ty = if spec.width_from_arg {
+                        ty_iter.next().copied()
+                    } else {
+                        None
+                    };
                     let Some(operand) = arg_iter.next() else {
                         break;
                     };
@@ -4234,6 +4244,15 @@ impl<'ctx, 'prog> CodeGen<'ctx, 'prog> {
 
                     let (specifier, arg_values) =
                         self.format_arg_value(operand, arg_ty, *spec, func);
+
+                    if let Some(width) = width {
+                        let value = self.operand_value(width, width_ty, func);
+                        let ty = width_ty
+                            .or_else(|| self.operand_type(width, func))
+                            .unwrap_or(TypeId(0));
+
+                        values.push(self.coerce_to_i32(value, ty));
+                    }
 
                     for value in arg_values {
                         let value = match value.get_type() {
@@ -5212,9 +5231,9 @@ impl<'ctx, 'prog> CodeGen<'ctx, 'prog> {
 }
 
 fn pad_specifier(specifier: String, spec: FormatSpec) -> String {
-    let Some(width) = spec.width else {
+    if !spec.width_from_arg && spec.width.is_none() {
         return specifier;
-    };
+    }
     let Some(idx) = specifier.find('%') else {
         return specifier;
     };
@@ -5231,6 +5250,11 @@ fn pad_specifier(specifier: String, spec: FormatSpec) -> String {
     if spec.zero && numeric && spec.align != Some(Align::Left) {
         flags.push('0');
     }
+
+    let width = match spec.width {
+        Some(width) => width.to_string(),
+        None => "*".to_string(),
+    };
 
     format!(
         "{}{}{}{}",

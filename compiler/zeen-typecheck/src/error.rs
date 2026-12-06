@@ -1312,14 +1312,14 @@ pub enum TypeError {
         span: SourceSpan,
     },
 
-    #[error("format string provides {placeholders} placeholders, but found {args}")]
+    #[error("format string expects {expected} arguments, but found {args}")]
     #[diagnostic(
         severity(Error),
         code(zeen::typechecker::format_parse_error),
         url("https://zeen-lang.tech/diagnostics/#zeen-typechecker-format_parse_error")
     )]
     FormatArgCountMismatch {
-        placeholders: usize,
+        expected: usize,
         args: usize,
 
         #[source_code]
