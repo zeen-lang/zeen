@@ -4155,7 +4155,7 @@ impl<'res> TypeChecker<'res> {
                     self.result.interner.builtin(BuiltinType::char)
                 }
                 Literal::ByteChar(c) => {
-                    if !c.is_ascii() {
+                    if *c as u32 > 0xFF {
                         self.report(TypeError::NonAsciiChar {
                             src: expr.source.src(),
                             span: expr.source.span,

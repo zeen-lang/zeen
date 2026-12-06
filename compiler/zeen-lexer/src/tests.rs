@@ -449,6 +449,41 @@ fn char_literal() {
 }
 
 #[test]
+fn char_literal_escapes() {
+    const SOURCE: &str = "'\\x41' '\\u{41}'";
+
+    let mut tokens = tokenize(SOURCE);
+
+    assert_eq!(
+        tokens.next(),
+        Some(Token::new(
+            TokenKind::Literal {
+                kind: token::LiteralKind::Char {
+                    terminated: true,
+                    empty: false
+                }
+            },
+            SourceSpan::new(0.into(), 6)
+        ))
+    );
+
+    assert_eq!(
+        tokens.next(),
+        Some(Token::new(
+            TokenKind::Literal {
+                kind: token::LiteralKind::Char {
+                    terminated: true,
+                    empty: false
+                }
+            },
+            SourceSpan::new(7.into(), 8)
+        ))
+    );
+
+    assert_eq!(tokens.next(), None);
+}
+
+#[test]
 fn bytechar_literal() {
     const SOURCE: &str = "b'a'";
 

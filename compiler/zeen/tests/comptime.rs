@@ -161,6 +161,38 @@ fn formats_values_like_runtime() {
 }
 
 #[test]
+fn escapes_work_in_comptime_strings() {
+    let source = r#"fn main() {
+  comptime {
+    const text = @format("\u{41}\e{}", 1);
+    @println("{}", text);
+    @println("{}", '\u{7a}');
+    @println("{}", b'\x79');
+  };
+}
+"#;
+
+    let result = compile("escapes", source);
+
+    assert!(result.success, "stderr: {}", result.stderr);
+    assert!(
+        result.stdout.contains("[comptime][main.zn:2] A\x1b1"),
+        "stdout: {}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("[comptime][main.zn:2] z"),
+        "stdout: {}",
+        result.stdout
+    );
+    assert!(
+        result.stdout.contains("[comptime][main.zn:2] y"),
+        "stdout: {}",
+        result.stdout
+    );
+}
+
+#[test]
 fn nested_block_keeps_trailing_value() {
     let source = r#"fn main() i32 {
   comptime {

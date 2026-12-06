@@ -425,9 +425,10 @@ impl<'inp> Tokenizer<'inp> {
 
         if self.first() == '\\' {
             let _ = self.bump();
-        };
-
-        let _ = self.bump();
+            self.escape_sequence();
+        } else {
+            let _ = self.bump();
+        }
 
         let terminated = self.first() == '\'';
 
@@ -440,6 +441,19 @@ impl<'inp> Tokenizer<'inp> {
                 terminated,
                 empty: false,
             },
+        }
+    }
+
+    fn escape_sequence(&mut self) {
+        match self.first() {
+            'x' | 'u' => {
+                let _ = self.bump();
+                self.eat_while(|chr| chr != '\'' && chr != '\n' && chr != '\0');
+            }
+
+            _ => {
+                let _ = self.bump();
+            }
         }
     }
 

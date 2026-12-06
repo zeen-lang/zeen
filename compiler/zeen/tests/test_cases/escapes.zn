@@ -1,0 +1,16 @@
+fn main() {
+  @println("{}", "\e".len - 1);
+  @println("{}", "\a\b\f\v".len - 1);
+  @println("{}", "\x1b[1m".len - 1);
+  @println("{}", "\u{41}\u{1F600}".len - 1);
+  @println("{}", "\u{7d}".len - 1);
+  @println("{}", @as(u8, '\e'));
+  @println("{}", @as(u8, '\x41'));
+  @println("{}", @as(u8, '\u{41}'));
+  @println("{}", @as(u8, '\0'));
+  @println("{}", @as(u8, b'\xff'));
+  @println("{}", @as(u8, b'\x41'));
+  @println("{}", @as(u8, b'\u{7f}'));
+  @println("[{}]", "\u{41}");
+  @println("{}", "\u{1F600}".len - 1);
+}

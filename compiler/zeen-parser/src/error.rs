@@ -115,9 +115,11 @@ pub enum ParserError {
         url("https://zeen-lang.tech/diagnostics/#zeen-parser-invalid_character_escape")
     )]
     InvalidCharacterEscape {
+        label: SmolStr,
+
         #[source_code]
         src: NamedSource<Arc<String>>,
-        #[label]
+        #[label("{label}")]
         span: SourceSpan,
     },
 

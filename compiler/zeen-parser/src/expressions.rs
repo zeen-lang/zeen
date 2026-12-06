@@ -152,13 +152,142 @@ impl BinaryInfo {
 fn character_escape(escape: char) -> Option<char> {
     match escape {
         '0' => Some('\0'),
+        'a' => Some('\x07'),
+        'b' => Some('\x08'),
+        'e' => Some('\x1b'),
+        'f' => Some('\x0c'),
         'n' => Some('\n'),
         'r' => Some('\r'),
         't' => Some('\t'),
+        'v' => Some('\x0b'),
         '\\' => Some('\\'),
         '\'' => Some('\''),
         '"' => Some('"'),
         _ => None,
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EscapeContext {
+    Str,
+    Char,
+    ByteChar,
+}
+
+#[derive(Clone, Copy)]
+enum EscapeError {
+    Unknown,
+    HexDigits,
+    UnicodeBrace,
+    UnicodeDigits,
+    UnicodeScalar,
+    StringHighByte,
+    ByteCharNonAscii,
+}
+
+impl EscapeError {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Unknown => "unknown escape sequence",
+            Self::HexDigits => "`\\x` needs exactly two hex digits",
+            Self::UnicodeBrace => "expected `{` after `\\u`, write `\\u{...}`",
+            Self::UnicodeDigits => "`\\u{...}` needs one to six hex digits",
+            Self::UnicodeScalar => "not a valid Unicode scalar value",
+            Self::StringHighByte => "`\\x` above `0x7F` in a string, use `\\u{...}`",
+            Self::ByteCharNonAscii => {
+                "byte char literal must be ASCII, use `\\xNN` for bytes above `0x7F`"
+            }
+        }
+    }
+}
+
+fn decode_escape_at(src: &str, ctx: EscapeContext) -> Result<(char, usize), (EscapeError, usize)> {
+    debug_assert!(src.starts_with('\\'));
+
+    let mut chars = src.char_indices();
+    let _ = chars.next();
+
+    let (idx, chr) = match chars.next() {
+        Some(value) => value,
+        None => return Err((EscapeError::Unknown, 1)),
+    };
+
+    let consumed = idx + chr.len_utf8();
+
+    match chr {
+        'x' => {
+            let mut value = 0u32;
+            let mut len = consumed;
+
+            for _ in 0..2 {
+                match chars.next() {
+                    Some((index, digit)) if digit.is_ascii_hexdigit() => {
+                        value = value * 16 + digit.to_digit(16).unwrap();
+                        len = index + digit.len_utf8();
+                    }
+
+                    _ => return Err((EscapeError::HexDigits, len)),
+                }
+            }
+
+            if ctx == EscapeContext::Str && value > 0x7F {
+                return Err((EscapeError::StringHighByte, len));
+            }
+
+            Ok((char::from_u32(value).unwrap(), len))
+        }
+
+        'u' => {
+            let (index, brace) = match chars.next() {
+                Some(value) => value,
+                None => return Err((EscapeError::UnicodeBrace, consumed)),
+            };
+
+            if brace != '{' {
+                return Err((EscapeError::UnicodeBrace, index + brace.len_utf8()));
+            }
+
+            let mut value = 0u32;
+            let mut digits = 0;
+            let mut len = index + 1;
+
+            loop {
+                match chars.next() {
+                    Some((index, '}')) => {
+                        len = index + 1;
+                        break;
+                    }
+
+                    Some((index, digit)) if digit.is_ascii_hexdigit() && digits < 6 => {
+                        value = value * 16 + digit.to_digit(16).unwrap();
+                        digits += 1;
+                        len = index + digit.len_utf8();
+                    }
+
+                    _ => return Err((EscapeError::UnicodeDigits, len)),
+                }
+            }
+
+            if digits == 0 {
+                return Err((EscapeError::UnicodeDigits, len));
+            }
+
+            let chr = match char::from_u32(value) {
+                Some(chr) => chr,
+                None => return Err((EscapeError::UnicodeScalar, len)),
+            };
+
+            if ctx == EscapeContext::ByteChar && !chr.is_ascii() {
+                return Err((EscapeError::ByteCharNonAscii, len));
+            }
+
+            Ok((chr, len))
+        }
+
+        _ => match character_escape(chr) {
+            Some(chr) => Ok((chr, consumed)),
+            None => Err((EscapeError::Unknown, consumed)),
+        },
     }
 }
 
@@ -634,39 +763,80 @@ impl<'tok, 'ctx, 'pr> ExprParser<'tok, 'ctx, 'pr> {
         debug_assert_eq!(str_value.chars().last(), Some('\''));
 
         let inner_str = &str_value[1..str_value.len() - 1];
+        let inner_offset = token.span.offset() + byte_literal_offset + 1;
+        let context = if is_byte {
+            EscapeContext::ByteChar
+        } else {
+            EscapeContext::Char
+        };
 
-        let chars: Vec<char> = inner_str.chars().collect();
+        let mut chars = inner_str.char_indices();
 
-        let inner_value = match chars.as_slice() {
-            ['\\', escaped] => character_escape(*escaped).unwrap_or_else(|| {
-                self.p.report(ParserError::InvalidCharacterEscape {
-                    src: self.p.named_src(),
-                    span,
-                });
+        let inner_value = match chars.next() {
+            Some((_, '\\')) => match decode_escape_at(inner_str, context) {
+                Ok((value, len)) => {
+                    if len != inner_str.len() {
+                        self.p.report(ParserError::InvalidLiteral {
+                            message: "invalid char literal".into(),
+                            label: "`char` literal must be a single character".into(),
+                            src: self.p.named_src(),
+                            span,
+                        });
 
-                ' '
-            }),
+                        return None;
+                    }
 
-            ['\\'] => {
-                self.p.report(ParserError::InvalidCharacterEscape {
-                    src: self.p.named_src(),
-                    span,
-                });
+                    value
+                }
 
-                ' '
+                Err((error, len)) => {
+                    self.p.report(ParserError::InvalidCharacterEscape {
+                        label: error.label().into(),
+                        src: self.p.named_src(),
+                        span: (inner_offset, len).into(),
+                    });
+
+                    return None;
+                }
+            },
+
+            Some((_, chr)) => {
+                if chars.next().is_some() {
+                    self.p.report(ParserError::InvalidLiteral {
+                        message: "invalid char literal".into(),
+                        label: "`char` literal must be a single character".into(),
+                        src: self.p.named_src(),
+                        span,
+                    });
+
+                    return None;
+                }
+
+                if is_byte && !chr.is_ascii() {
+                    self.p.report(ParserError::InvalidLiteral {
+                        message: "invalid byte char literal".into(),
+                        label:
+                            "byte char literal must be ASCII, use `\\xNN` for bytes above `0x7F`"
+                                .into(),
+                        src: self.p.named_src(),
+                        span,
+                    });
+
+                    return None;
+                }
+
+                chr
             }
 
-            [chr] => *chr,
-
-            _ => {
+            None => {
                 self.p.report(ParserError::InvalidLiteral {
                     message: "invalid char literal".into(),
-                    label: "`char` literal must be a single character".into(),
+                    label: "char literal shouldn't be empty".into(),
                     src: self.p.named_src(),
                     span,
                 });
 
-                ' '
+                return None;
             }
         };
 
@@ -715,38 +885,36 @@ impl<'tok, 'ctx, 'pr> ExprParser<'tok, 'ctx, 'pr> {
 
         let raw_str = &token_slice[1..token_slice.len() - 1];
 
-        let mut chars = raw_str.char_indices().peekable();
         let mut buffer = String::new();
+        let mut pos = 0;
 
-        while let Some((pos, chr)) = chars.next() {
-            if chr == '\\' {
-                match chars.next() {
-                    Some((_, next_chr)) => {
-                        let escaped = character_escape(next_chr).unwrap_or_else(|| {
-                            let error_offset = span.offset() + 1 + pos;
+        while pos < raw_str.len() {
+            let chr = raw_str[pos..].chars().next().unwrap();
 
-                            self.p.report(ParserError::InvalidCharacterEscape {
-                                src: self.p.named_src(),
-                                span: (error_offset, 2).into(),
-                            });
-
-                            ' '
-                        });
-
-                        buffer.push(escaped);
-                    }
-
-                    None => {
-                        let error_offset = span.offset() + 1 + pos;
-
-                        self.p.report(ParserError::InvalidCharacterEscape {
-                            src: self.p.named_src(),
-                            span: (error_offset, 2).into(),
-                        });
-                    }
-                }
-            } else {
+            if chr != '\\' {
                 buffer.push(chr);
+                pos += chr.len_utf8();
+
+                continue;
+            }
+
+            match decode_escape_at(&raw_str[pos..], EscapeContext::Str) {
+                Ok((decoded, len)) => {
+                    buffer.push(decoded);
+                    pos += len;
+                }
+
+                Err((error, len)) => {
+                    let error_offset = span.offset() + 1 + pos;
+
+                    self.p.report(ParserError::InvalidCharacterEscape {
+                        label: error.label().into(),
+                        src: self.p.named_src(),
+                        span: (error_offset, len).into(),
+                    });
+
+                    break;
+                }
             }
         }
 
