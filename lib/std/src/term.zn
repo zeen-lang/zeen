@@ -10,7 +10,7 @@ use std.env;
 }
 
 /// ANSI terminal color.
-pub enum Color {
+pub enum TerminalColor {
   Default,
   Black,
   Red,
@@ -30,9 +30,9 @@ pub enum Color {
   BrightWhite,
 }
 
-implement Copy : Color {}
+implement Copy : TerminalColor {}
 
-implement Color {
+implement TerminalColor {
   /// ANSI foreground code.
   pub fn fg_code(*const self) u8 {
     const tag = @enumTag(*self);
@@ -65,9 +65,9 @@ implement Color {
 }
 
 /// Text style with colors and attributes.
-pub struct Style {
-  _fg: Color,
-  _bg: Color,
+pub struct TerminalStyle {
+  _fg: TerminalColor,
+  _bg: TerminalColor,
   _bold: bool,
   _dim: bool,
   _italic: bool,
@@ -78,14 +78,14 @@ pub struct Style {
   _strikethrough: bool,
 }
 
-implement Copy : Style {}
+implement Copy : TerminalStyle {}
 
-implement Style {
+implement TerminalStyle {
   /// Empty style.
   pub fn new() Self {
     return Self {
-      ._fg = Color.Default,
-      ._bg = Color.Default,
+      ._fg = TerminalColor.Default,
+      ._bg = TerminalColor.Default,
       ._bold = false,
       ._dim = false,
       ._italic = false,
@@ -98,13 +98,13 @@ implement Style {
   }
 
   /// Sets the foreground color.
-  pub fn fg(self, color: Color) Self {
+  pub fn fg(self, color: TerminalColor) Self {
     self._fg = color;
     return self;
   }
 
   /// Sets the background color.
-  pub fn bg(self, color: Color) Self {
+  pub fn bg(self, color: TerminalColor) Self {
     self._bg = color;
     return self;
   }
@@ -159,7 +159,7 @@ implement Style {
 
   /// Wraps `text` in ANSI codes when color is enabled.
   pub fn paint(*const self, text: []const char) String {
-    if (!Term.enabled() || self.is_plain()) {
+    if (!Terminal.enabled() || self.is_plain()) {
       return String.from(text);
     };
 
@@ -174,7 +174,7 @@ implement Style {
 
   /// Writes `text` with ANSI codes to `out`.
   pub fn write[W: Write](*const self, out: *W, text: []const char) Result[usize, IoError] {
-    if (!Term.enabled() || self.is_plain()) {
+    if (!Terminal.enabled() || self.is_plain()) {
       return (*out).write_all(text);
     };
 
@@ -246,7 +246,7 @@ implement Style {
 }
 
 /// Terminal capability checks.
-pub struct Term {
+pub struct Terminal {
   /// Whether ANSI color should be emitted.
   pub fn enabled() bool {
     if (forced()) {

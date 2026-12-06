@@ -4,17 +4,17 @@ use std.testing;
 
 /// @test
 pub fn color_codes_match_ansi() {
-  assert_eq(Color.Default.fg_code(), 39);
-  assert_eq(Color.Black.fg_code(), 30);
-  assert_eq(Color.White.fg_code(), 37);
-  assert_eq(Color.BrightBlack.fg_code(), 90);
-  assert_eq(Color.BrightWhite.fg_code(), 97);
+  assert_eq(TerminalColor.Default.fg_code(), 39);
+  assert_eq(TerminalColor.Black.fg_code(), 30);
+  assert_eq(TerminalColor.White.fg_code(), 37);
+  assert_eq(TerminalColor.BrightBlack.fg_code(), 90);
+  assert_eq(TerminalColor.BrightWhite.fg_code(), 97);
 
-  assert_eq(Color.Default.bg_code(), 49);
-  assert_eq(Color.Black.bg_code(), 40);
-  assert_eq(Color.White.bg_code(), 47);
-  assert_eq(Color.BrightBlack.bg_code(), 100);
-  assert_eq(Color.BrightWhite.bg_code(), 107);
+  assert_eq(TerminalColor.Default.bg_code(), 49);
+  assert_eq(TerminalColor.Black.bg_code(), 40);
+  assert_eq(TerminalColor.White.bg_code(), 47);
+  assert_eq(TerminalColor.BrightBlack.bg_code(), 100);
+  assert_eq(TerminalColor.BrightWhite.bg_code(), 107);
 }
 
 /// @test
@@ -22,7 +22,7 @@ pub fn paint_wraps_text_when_forced() {
   Env.unset_var("NO_COLOR").unwrap();
   Env.set_var("CLICOLOR_FORCE", "1").unwrap();
 
-  const text = Style.new().fg(Color.Red).bold().paint("error");
+  const text = TerminalStyle.new().fg(TerminalColor.Red).bold().paint("error");
 
   Env.unset_var("CLICOLOR_FORCE").unwrap();
 
@@ -35,7 +35,7 @@ pub fn paint_stays_plain_with_no_color() {
   Env.unset_var("FORCE_COLOR").unwrap();
   Env.set_var("NO_COLOR", "1").unwrap();
 
-  const text = Style.new().fg(Color.Red).paint("plain");
+  const text = TerminalStyle.new().fg(TerminalColor.Red).paint("plain");
 
   Env.unset_var("NO_COLOR").unwrap();
 
@@ -47,7 +47,7 @@ pub fn paint_skips_empty_style() {
   Env.unset_var("NO_COLOR").unwrap();
   Env.set_var("CLICOLOR_FORCE", "1").unwrap();
 
-  const text = Style.new().paint("plain");
+  const text = TerminalStyle.new().paint("plain");
 
   Env.unset_var("CLICOLOR_FORCE").unwrap();
 
