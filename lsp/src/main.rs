@@ -10,6 +10,7 @@ mod diagnostics;
 mod folding;
 mod hierarchy;
 mod hover;
+mod indent;
 mod modules;
 mod position;
 mod rename;
