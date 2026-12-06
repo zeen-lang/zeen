@@ -6,6 +6,7 @@ use std.c.windows.windef;
   pub const STD_OUTPUT_HANDLE: WinDWORD = 0xFFFFFFF5;
   pub const STD_ERROR_HANDLE: WinDWORD = 0xFFFFFFF4;
   pub const CONSOLE_TEXTMODE_BUFFER: WinDWORD = 1;
+  pub const ENABLE_VIRTUAL_TERMINAL_PROCESSING: WinDWORD = 0x0004;
 
   pub struct c_COORD {
     pub x: i16,
@@ -28,6 +29,8 @@ use std.c.windows.windef;
   }
 
   pub extern fn GetStdHandle(n_std_handle: WinDWORD) WinHANDLE;
+  pub extern fn GetConsoleMode(console_handle: WinHANDLE, mode: *WinDWORD) WinBOOL;
+  pub extern fn SetConsoleMode(console_handle: WinHANDLE, mode: WinDWORD) WinBOOL;
   pub extern fn WriteConsoleA(
     output: WinHANDLE,
     buffer: [*]const void,

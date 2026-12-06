@@ -1,0 +1,63 @@
+use std.term;
+use std.env;
+use std.testing;
+
+/// @test
+pub fn color_codes_match_ansi() {
+  assert_eq(Color.Default.fg_code(), 39);
+  assert_eq(Color.Black.fg_code(), 30);
+  assert_eq(Color.White.fg_code(), 37);
+  assert_eq(Color.BrightBlack.fg_code(), 90);
+  assert_eq(Color.BrightWhite.fg_code(), 97);
+
+  assert_eq(Color.Default.bg_code(), 49);
+  assert_eq(Color.Black.bg_code(), 40);
+  assert_eq(Color.White.bg_code(), 47);
+  assert_eq(Color.BrightBlack.bg_code(), 100);
+  assert_eq(Color.BrightWhite.bg_code(), 107);
+}
+
+/// @test
+pub fn paint_wraps_text_when_forced() {
+  Env.unset_var("NO_COLOR").unwrap();
+  Env.set_var("CLICOLOR_FORCE", "1").unwrap();
+
+  let style = Style.new();
+  style.fg(Color.Red);
+  style.bold();
+
+  const text = style.paint("error");
+
+  Env.unset_var("CLICOLOR_FORCE").unwrap();
+
+  assert(text.slice(..) == "\e[31;1merror\e[0m");
+}
+
+/// @test
+pub fn paint_stays_plain_with_no_color() {
+  Env.unset_var("CLICOLOR_FORCE").unwrap();
+  Env.unset_var("FORCE_COLOR").unwrap();
+  Env.set_var("NO_COLOR", "1").unwrap();
+
+  let style = Style.new();
+  style.fg(Color.Red);
+
+  const text = style.paint("plain");
+
+  Env.unset_var("NO_COLOR").unwrap();
+
+  assert(text.slice(..) == "plain");
+}
+
+/// @test
+pub fn paint_skips_empty_style() {
+  Env.unset_var("NO_COLOR").unwrap();
+  Env.set_var("CLICOLOR_FORCE", "1").unwrap();
+
+  const style = Style.new();
+  const text = style.paint("plain");
+
+  Env.unset_var("CLICOLOR_FORCE").unwrap();
+
+  assert(text.slice(..) == "plain");
+}

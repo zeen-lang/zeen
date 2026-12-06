@@ -13,6 +13,7 @@ use std.c.types;
   pub extern fn read(fd: c_int, buf: *void, count: c_size_t) c_ssize_t;
   pub extern fn write(fd: c_int, buf: [*]const void, count: c_size_t) c_ssize_t;
   pub extern fn close(fd: c_int) c_int;
+  pub extern fn isatty(fd: c_int) c_int;
 
   pub extern fn dup(fd: c_int) c_int;
   pub extern fn lseek(fd: c_int, offset: c_off_t, whence: c_int) c_off_t;
