@@ -3832,6 +3832,15 @@ impl<'ctx> MirLowering<'ctx> {
         expr: &HirExpr,
         block: BlockId,
     ) -> (BlockId, Operand) {
+        if let Some(array_ty) = self
+            .typecheck
+            .array_to_many_pointer_coercions
+            .get(&expr.id)
+            .copied()
+        {
+            return self.lower_array_to_many_pointer(fb, expr, array_ty, block);
+        }
+
         let Some(array_ty) = self
             .typecheck
             .array_to_slice_coercions
@@ -3865,6 +3874,43 @@ impl<'ctx> MirLowering<'ctx> {
         };
 
         self.lower_array_to_slice(fb, block, array_place, array_ty, slice_ty, &expr.source)
+    }
+
+    fn lower_array_to_many_pointer(
+        &mut self,
+        fb: &mut FnBuilder,
+        expr: &HirExpr,
+        array_ty: TypeId,
+        block: BlockId,
+    ) -> (BlockId, Operand) {
+        let array_ty = self.substitute_fn_type(fb, array_ty);
+        let pointer_ty = self.expr_type(fb, expr);
+
+        self.expr_type_overrides.insert(expr.id, array_ty);
+        let (block, operand) = self.lower_expr_to_operand_inner(fb, expr, block);
+        self.expr_type_overrides.remove(&expr.id);
+
+        let temp = fb.new_temp(pointer_ty);
+        fb.push_stmt(
+            block,
+            MirStatement::Assign {
+                place: Place::from_local(temp),
+                rvalue: Rvalue::Cast {
+                    operand,
+                    target: pointer_ty,
+                },
+                source: Some(expr.source.clone()),
+            },
+        );
+
+        (
+            block,
+            self.place_to_operand(
+                Place::from_local(temp),
+                pointer_ty,
+                Some(expr.source.clone()),
+            ),
+        )
     }
 
     fn lower_array_to_slice(
