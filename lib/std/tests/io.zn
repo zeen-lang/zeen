@@ -1,6 +1,14 @@
 use std.io;
 use std.string;
 use std.testing;
+use std.c.stdio;
+
+/// @test
+pub fn stdio_streams_are_linked() {
+  assert(stdin_stream() != nullptr);
+  assert(stdout_stream() != nullptr);
+  assert(stderr_stream() != nullptr);
+}
 
 /// @test
 pub fn io_error_maps_errno() {
