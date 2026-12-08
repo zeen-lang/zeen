@@ -289,6 +289,14 @@ impl ObjectLinker {
     ) -> Result<PathBuf, String> {
         let output = Self::apply_extension(&self.target, output);
 
+        let windows = self.target.is_windows();
+        let objects: Vec<PathBuf> = objects
+            .iter()
+            .map(|path| tool_path(path, windows))
+            .collect();
+        let extra: Vec<PathBuf> = extra.iter().map(|path| tool_path(path, windows)).collect();
+        let output_arg = tool_path(&output, windows);
+
         let msvc = matches!(self.toolchain, Toolchain::Msvc { .. });
         let flags = link_flags(&self.target, msvc, self.options);
 
@@ -296,9 +304,9 @@ impl ObjectLinker {
         let result = self
             .toolchain
             .build_command(
-                objects,
-                extra,
-                &output,
+                &objects,
+                &extra,
+                &output_arg,
                 &self.link_dirs,
                 &self.link_libs,
                 &flags,
@@ -321,9 +329,9 @@ impl ObjectLinker {
         {
             let retry = toolchain
                 .build_command(
-                    objects,
-                    extra,
-                    &output,
+                    &objects,
+                    &extra,
+                    &output_arg,
                     &self.link_dirs,
                     &self.link_libs,
                     &flags,
@@ -844,6 +852,23 @@ impl ObjectLinker {
     }
 }
 
+fn tool_path(path: &Path, windows: bool) -> PathBuf {
+    if !windows {
+        return path.to_path_buf();
+    }
+
+    let text = path.as_os_str().to_string_lossy();
+
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path.to_path_buf(),
+    }
+}
+
 fn probe(program: &str) -> bool {
     Command::new(program)
         .arg("--version")
@@ -878,6 +903,24 @@ mod tests {
         let output =
             ObjectLinker::output_path_for("x86_64-unknown-linux-gnu", Path::new("output.bin"));
         assert_eq!(output, PathBuf::from("output.bin"));
+    }
+
+    #[test]
+    fn windows_tool_path_strips_verbatim_prefix() {
+        assert_eq!(
+            tool_path(Path::new(r"\\?\C:\work\vars.c"), true),
+            PathBuf::from(r"C:\work\vars.c")
+        );
+        assert_eq!(
+            tool_path(Path::new(r"\\?\UNC\server\share\vars.c"), true),
+            PathBuf::from(r"\\server\share\vars.c")
+        );
+    }
+
+    #[test]
+    fn non_windows_tool_path_is_unchanged() {
+        let path = Path::new(r"\\?\odd\name");
+        assert_eq!(tool_path(path, false), path);
     }
 
     #[test]
