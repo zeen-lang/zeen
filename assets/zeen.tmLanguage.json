@@ -97,6 +97,14 @@
           "patterns": [
             {
               "name": "constant.character.escape.zeen",
+              "match": "\\\\x[0-9A-Fa-f]{2}"
+            },
+            {
+              "name": "constant.character.escape.zeen",
+              "match": "\\\\u\\{[0-9A-Fa-f]{1,6}\\}"
+            },
+            {
+              "name": "constant.character.escape.zeen",
               "match": "\\\\."
             },
             {
@@ -134,11 +142,11 @@
       "patterns": [
         {
           "name": "constant.character.byte.zeen",
-          "match": "b'(?:\\\\.|[^'\\\\])'"
+          "match": "b'(?:\\\\(?:x[0-9A-Fa-f]{2}|u\\{[0-9A-Fa-f]{1,6}\\}|.)|[^'\\\\])'"
         },
         {
           "name": "constant.character.zeen",
-          "match": "'(?:\\\\.|[^'\\\\])'"
+          "match": "'(?:\\\\(?:x[0-9A-Fa-f]{2}|u\\{[0-9A-Fa-f]{1,6}\\}|.)|[^'\\\\])'"
         }
       ]
     },
