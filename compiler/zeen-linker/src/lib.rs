@@ -502,13 +502,22 @@ impl ObjectLinker {
             other => return Err(format!("unsupported MSVC architecture `{other}`")),
         };
 
-        let Some((link, lib_paths)) = Self::locate_msvc(lib_arch) else {
-            return Err(
-                "MSVC toolchain not found: install the \"Desktop development with C++\" workload \
-                 via Visual Studio Build Tools, or run the compiler from a Developer Command Prompt"
-                    .to_owned(),
-            );
-        };
+        let (link, lib_paths) = Self::locate_msvc(lib_arch).map_err(|err| {
+            let mingw = format!("{}-w64-mingw32-gcc", target.arch);
+            if probe(&mingw) {
+                format!(
+                    "{err}\nMinGW-w64 is available: use `--target {}-pc-windows-gnu` instead",
+                    target.arch
+                )
+            } else {
+                format!(
+                    "{err}\nInstall the \"Desktop development with C++\" workload via Visual Studio \
+                     Build Tools and the Windows SDK, or use `--target {}-pc-windows-gnu` with \
+                     MinGW-w64",
+                    target.arch
+                )
+            }
+        })?;
 
         Ok(Toolchain::msvc(link, lib_paths, target_machine))
     }
@@ -741,37 +750,111 @@ impl ObjectLinker {
         }
     }
 
-    fn locate_msvc(lib_arch: &str) -> Option<(PathBuf, Vec<PathBuf>)> {
+    fn locate_msvc(lib_arch: &str) -> Result<(PathBuf, Vec<PathBuf>), String> {
         let host_arch = if cfg!(target_pointer_width = "64") {
             "x64"
         } else {
             "x86"
         };
 
-        let install = Self::msvc_install_dir()?;
-
-        let msvc_root = install.join("VC").join("Tools").join("MSVC");
-        let version = Self::newest_version_dir(&msvc_root)?;
-        let msvc = msvc_root.join(&version);
+        let install = Self::msvc_install_dir();
+        let msvc = Self::msvc_tools_dir(install.as_deref())?;
 
         let link = msvc.join(format!("bin/Host{host_arch}/{lib_arch}/link.exe"));
         if !link.is_file() {
-            return None;
+            return Err(format!(
+                "MSVC linker not found at `{}`: install the \"Desktop development with C++\" \
+                 workload for the `{lib_arch}` target",
+                link.display()
+            ));
         }
 
-        let kits_lib = [
-            install.join("Windows Kits").join("10").join("Lib"),
-            Self::shared_kits_lib(),
-        ]
-        .into_iter()
-        .find(|path| path.is_dir())?;
-        let sdk_version = Self::newest_version_dir(&kits_lib)?;
+        let kits_lib = Self::windows_sdk_lib(install.as_deref())?;
+        let sdk_version = std::env::var("WindowsSDKVersion")
+            .ok()
+            .map(|version| version.trim_end_matches('\\').to_owned())
+            .filter(|version| !version.is_empty())
+            .or_else(|| Self::newest_version_dir(&kits_lib))
+            .ok_or_else(|| {
+                format!(
+                    "Windows SDK version not found in `{}`: install the Windows SDK",
+                    kits_lib.display()
+                )
+            })?;
+
+        let ucrt = kits_lib.join(&sdk_version).join("ucrt").join(lib_arch);
+        let um = kits_lib.join(&sdk_version).join("um").join(lib_arch);
+
+        if !ucrt.is_dir() || !um.is_dir() {
+            return Err(format!(
+                "Windows SDK `{sdk_version}` has no `{lib_arch}` libraries under `{}`",
+                kits_lib.display()
+            ));
+        }
 
         let mut lib_paths = vec![msvc.join("lib").join(lib_arch)];
-        lib_paths.push(kits_lib.join(&sdk_version).join("ucrt").join(lib_arch));
-        lib_paths.push(kits_lib.join(&sdk_version).join("um").join(lib_arch));
+        lib_paths.push(ucrt);
+        lib_paths.push(um);
 
-        Some((link, lib_paths))
+        Ok((link, lib_paths))
+    }
+
+    fn msvc_tools_dir(install: Option<&Path>) -> Result<PathBuf, String> {
+        if let Ok(dir) = std::env::var("VCToolsInstallDir") {
+            let path = PathBuf::from(dir);
+            if path.is_dir() {
+                return Ok(path);
+            }
+
+            return Err(format!(
+                "VCToolsInstallDir points to `{}`, which is not a directory",
+                path.display()
+            ));
+        }
+
+        let install = install.ok_or_else(|| {
+            "Visual Studio with the C++ workload not found: checked VCINSTALLDIR, vswhere and \
+             the default install paths"
+                .to_owned()
+        })?;
+
+        let root = install.join("VC").join("Tools").join("MSVC");
+        let version = Self::newest_version_dir(&root).ok_or_else(|| {
+            format!(
+                "MSVC tool directory `{}` has no version directory: install the \"Desktop \
+                 development with C++\" workload",
+                root.display()
+            )
+        })?;
+
+        Ok(root.join(version))
+    }
+
+    fn windows_sdk_lib(install: Option<&Path>) -> Result<PathBuf, String> {
+        let mut candidates = Vec::new();
+
+        if let Ok(dir) = std::env::var("WindowsSdkDir") {
+            candidates.push(PathBuf::from(dir).join("Lib"));
+        }
+        if let Some(install) = install {
+            candidates.push(install.join("Windows Kits").join("10").join("Lib"));
+        }
+        candidates.push(Self::shared_kits_lib());
+
+        candidates
+            .iter()
+            .find(|path| path.is_dir())
+            .cloned()
+            .ok_or_else(|| {
+                format!(
+                    "Windows SDK libraries not found: checked {}",
+                    candidates
+                        .iter()
+                        .map(|path| format!("`{}`", path.display()))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            })
     }
 
     fn shared_kits_lib() -> PathBuf {
