@@ -6254,6 +6254,23 @@ impl<'res> TypeChecker<'res> {
         self.result.record_expr_type(expr.id, to);
     }
 
+    fn record_many_pointer_coercion(&mut self, expr: &HirExpr, from: TypeId, to: TypeId) {
+        if matches!(&expr.kind, HirExprKind::Literal(Literal::String(_))) {
+            return;
+        }
+
+        if !matches!(self.result.interner.get(from), Type::Array { .. })
+            || !matches!(self.result.interner.get(to), Type::ManyPointer { .. })
+        {
+            return;
+        }
+
+        self.result
+            .array_to_many_pointer_coercions
+            .insert(expr.id, from);
+        self.result.record_expr_type(expr.id, to);
+    }
+
     fn record_stmt_slice_coercion(&mut self, stmt: &HirStmt, from: TypeId, to: TypeId) {
         let HirStmtKind::Expr(expr) = &stmt.kind else {
             return;
@@ -6303,9 +6320,14 @@ impl<'res> TypeChecker<'res> {
 
             CoerceResult::PinLiteral
             | CoerceResult::AddConst
-            | CoerceResult::ArrayToManyPointer
             | CoerceResult::NeverCoercion
             | CoerceResult::VoidPtrCoercion => {
+                self.result.record_expr_type(id, expected);
+                expected
+            }
+
+            CoerceResult::ArrayToManyPointer => {
+                self.record_many_pointer_coercion(expr, actual, expected);
                 self.result.record_expr_type(id, expected);
                 expected
             }

@@ -207,7 +207,7 @@ pub struct Stdin {
         take = need;
       };
 
-      const got = fread(@as(*void, &chunk[0]), 1, take, stdin);
+      const got = fread(@as(*void, &chunk[0]), 1, take, stdin_stream());
 
       if (got == 0) {
         return false;
@@ -227,7 +227,7 @@ pub struct Stdin {
     let line: *char = @as(*char, nullptr);
     let cap: usize = 0;
 
-    const n = getline(@as(**char, &line), @as(*usize, &cap), stdin);
+    const n = getline(@as(**char, &line), @as(*usize, &cap), stdin_stream());
 
     if (n < 0) {
       return false;
@@ -247,7 +247,7 @@ pub struct Stdin {
     let any = false;
 
     while (true) {
-      const got = fgets(chunk, 256, stdin);
+      const got = fgets(chunk, 256, stdin_stream());
 
       if (@as(*void, got) == nullptr) {
         break;
@@ -290,7 +290,7 @@ pub struct Stdout {
 
   /// Flush output buffer.
   pub fn flush() void {
-    let _ = fflush(stdout);
+    let _ = fflush(stdout_stream());
   }
 }
 
@@ -298,12 +298,12 @@ pub struct Stdout {
 pub struct Stderr {
   /// Write string slice to error output.
   pub fn write(value: []const char) void {
-    let _ = fwrite(@as([*]const void, value.ptr), 1, value.len, stderr);
+    let _ = fwrite(@as([*]const void, value.ptr), 1, value.len, stderr_stream());
   }
 
   /// Flush error output.
   pub fn flush() void {
-    let _ = fflush(stderr);
+    let _ = fflush(stderr_stream());
   }
 }
 

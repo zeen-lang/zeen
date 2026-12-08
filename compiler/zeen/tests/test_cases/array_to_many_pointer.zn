@@ -1,0 +1,12 @@
+fn first(ptr: [*]i32) i32 {
+  return ptr[0];
+}
+
+fn main() {
+  let numbers = {104, 101, 108};
+  let ptr: [*]i32 = numbers;
+
+  ptr[1] = 121;
+
+  @println("{} {} {}", ptr[0], ptr[1], first(numbers));
+}

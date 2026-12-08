@@ -3,9 +3,21 @@ use std.c.types;
 pub struct c_FILE {}
 
 // standard streams
-pub extern let stdin: *c_FILE;
-pub extern let stdout: *c_FILE;
-pub extern let stderr: *c_FILE;
+@os[windows] {
+  extern fn __acrt_iob_func(index: c_int) *c_FILE;
+
+  pub fn stdin_stream() *c_FILE { __acrt_iob_func(0) }
+  pub fn stdout_stream() *c_FILE { __acrt_iob_func(1) }
+  pub fn stderr_stream() *c_FILE { __acrt_iob_func(2) }
+} else {
+  pub extern let stdin: *c_FILE;
+  pub extern let stdout: *c_FILE;
+  pub extern let stderr: *c_FILE;
+
+  pub fn stdin_stream() *c_FILE { stdin }
+  pub fn stdout_stream() *c_FILE { stdout }
+  pub fn stderr_stream() *c_FILE { stderr }
+}
 
 // file operations
 pub extern fn fopen(filename: [*]const char, mode: [*]const char) *c_FILE;
