@@ -6,8 +6,8 @@ Use this default source code style for the Zeen programming language.
 
 Identifiers follow these conventions.
 
+- Functions, methods, fields, locals (local `let`/`const`, modules: `snake_case`.
 - Types, interfaces, enum variants: `PascalCase`.
-- Functions, methods, fields, locals, modules: `snake_case`.
 - Global constants (`const` in declarations and `comptime`): `PascalCase`.
 - C FFI constants: keep the name from the C header.
 - Generic parameters: short uppercase names such as `T`, `U`, `K`, `V`.
