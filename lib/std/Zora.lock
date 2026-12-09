@@ -2,6 +2,6 @@ version = 3
 
 [[package]]
 name = "std"
-version = "0.7.0"
-zeen = "0.7.0"
+version = "0.8.0"
+zeen = "0.8.0"
 dependencies = []
