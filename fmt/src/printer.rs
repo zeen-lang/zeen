@@ -140,7 +140,9 @@ impl<'a> Printer<'a> {
                 end += 1;
             }
 
+            let blank = std::mem::replace(&mut entries[start].1.blank, false);
             entries[start..end].sort_by(|left, right| compare_paths(&left.0, &right.0));
+            entries[start].1.blank = blank;
             start = end;
         }
 
