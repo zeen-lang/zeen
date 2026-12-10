@@ -30,7 +30,7 @@ fn main() -> ExitCode {
 
     files.sort();
 
-    let mut needs_format = false;
+    let mut unformatted = 0;
     let mut failed = false;
 
     for file in files {
@@ -62,8 +62,8 @@ fn main() -> ExitCode {
         }
 
         if args.check {
-            println!("{}", file.display());
-            needs_format = true;
+            println!("needs formatting: {}", file.display());
+            unformatted += 1;
             continue;
         }
 
@@ -73,9 +73,17 @@ fn main() -> ExitCode {
         }
     }
 
+    if args.check && unformatted > 0 {
+        if unformatted == 1 {
+            println!("1 file needs formatting");
+        } else {
+            println!("{unformatted} files need formatting");
+        }
+    }
+
     if failed {
         ExitCode::from(2)
-    } else if needs_format {
+    } else if unformatted > 0 {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS

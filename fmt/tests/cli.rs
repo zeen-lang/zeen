@@ -12,13 +12,18 @@ fn check_reports_and_write_formats() {
     let file = dir.join("sample.zn");
     fs::write(&file, "fn main() {\n    let x = 1;\n}\n").expect("sample should be written");
 
-    let status = Command::new(env!("CARGO_BIN_EXE_zeen-fmt"))
+    let output = Command::new(env!("CARGO_BIN_EXE_zeen-fmt"))
         .arg("--check")
         .arg(&dir)
-        .status()
+        .output()
         .expect("binary should run");
 
-    assert_eq!(status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(1));
+
+    let stdout = String::from_utf8(output.stdout).expect("stdout should be utf-8");
+
+    assert!(stdout.contains(&format!("needs formatting: {}", file.display())));
+    assert!(stdout.contains("1 file needs formatting"));
     assert_eq!(
         fs::read_to_string(&file).expect("sample should be readable"),
         "fn main() {\n    let x = 1;\n}\n"
@@ -35,13 +40,14 @@ fn check_reports_and_write_formats() {
         "fn main() {\n  let x = 1;\n}\n"
     );
 
-    let status = Command::new(env!("CARGO_BIN_EXE_zeen-fmt"))
+    let output = Command::new(env!("CARGO_BIN_EXE_zeen-fmt"))
         .arg("--check")
         .arg(&dir)
-        .status()
+        .output()
         .expect("binary should run");
 
-    assert_eq!(status.code(), Some(0));
+    assert_eq!(output.status.code(), Some(0));
+    assert!(output.stdout.is_empty());
 
     fs::remove_dir_all(&dir).expect("temp dir should be removed");
 }
