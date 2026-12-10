@@ -31,7 +31,7 @@ enum Pad {
 }
 
 struct Item {
-    blank: bool,
+    blank: usize,
     doc: Doc,
 }
 
@@ -51,27 +51,28 @@ impl<'a> Printer<'a> {
     }
 
     pub fn format(mut self, program: &[&'a Declaration<'a>]) -> String {
-        let items = self.declaration_items(program, true);
+        let items = self.declaration_items(program);
+        let empty = items.is_empty();
         let leftover = self.comments.finish();
 
-        let mut docs = vec![self.stack(items, false)];
+        let mut docs = vec![self.stack(items)];
 
         if !leftover.is_empty() {
-            docs.push(hardline());
-            docs.push(hardline());
+            if !empty {
+                docs.push(hardline());
+                docs.push(hardline());
+            }
+
             docs.push(self.comments_joined(leftover));
         }
 
         render(&concat(docs))
     }
 
-    fn declaration_items(
-        &mut self,
-        declarations: &[&'a Declaration<'a>],
-        force_blank: bool,
-    ) -> Vec<Item> {
+    fn declaration_items(&mut self, declarations: &[&'a Declaration<'a>]) -> Vec<Item> {
         let mut items = Vec::new();
         let mut index = 0;
+        let mut previous_end: Option<usize> = None;
 
         while index < declarations.len() {
             if matches!(declarations[index].kind, DeclarationKind::Use { .. }) {
@@ -83,30 +84,44 @@ impl<'a> Printer<'a> {
                     index += 1;
                 }
 
-                self.use_run(&declarations[start..index], &mut items);
+                self.use_run(&declarations[start..index], previous_end, &mut items);
+                previous_end = Some(self.declaration_end_line(declarations[index - 1]));
                 continue;
             }
 
             let declaration = declarations[index];
             let leading = self.comments.take_before(declaration.source.span.offset());
+            let line = leading.first().map_or_else(
+                || self.comments.line_of(declaration.source.span.offset()),
+                |comment| comment.line,
+            );
 
             let doc = self.declaration(declaration);
             let doc = self.with_trailing(declaration.source.span, doc);
 
             items.push(Item {
-                blank: force_blank,
-                doc: concat([self.comments_after(leading), doc]),
+                blank: self.blank_lines(previous_end, line),
+                doc: concat([
+                    self.comments_after(leading, declaration.source.span.offset()),
+                    doc,
+                ]),
             });
 
+            previous_end = Some(self.declaration_end_line(declaration));
             index += 1;
         }
 
         items
     }
 
-    fn use_run(&mut self, declarations: &[&'a Declaration<'a>], items: &mut Vec<Item>) {
+    fn use_run(
+        &mut self,
+        declarations: &[&'a Declaration<'a>],
+        start_end: Option<usize>,
+        items: &mut Vec<Item>,
+    ) {
         let mut entries: Vec<(String, Item)> = Vec::new();
-        let mut previous_end: Option<usize> = None;
+        let mut previous_end = start_end;
 
         for declaration in declarations {
             let leading = self.comments.take_before(declaration.source.span.offset());
@@ -114,11 +129,14 @@ impl<'a> Printer<'a> {
                 || self.comments.line_of(declaration.source.span.offset()),
                 |comment| comment.line,
             );
-            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let blank = self.blank_lines(previous_end, line);
 
             let doc = self.declaration(declaration);
             let doc = self.with_trailing(declaration.source.span, doc);
-            let doc = concat([self.comments_after(leading), doc]);
+            let doc = concat([
+                self.comments_after(leading, declaration.source.span.offset()),
+                doc,
+            ]);
 
             let module = match &declaration.kind {
                 DeclarationKind::Use { module, .. } => self.name(module.0),
@@ -126,13 +144,7 @@ impl<'a> Printer<'a> {
             };
 
             previous_end = Some(self.span_end_line(declaration.source.span));
-            entries.push((
-                module,
-                Item {
-                    blank: blank || entries.is_empty(),
-                    doc,
-                },
-            ));
+            entries.push((module, Item { blank, doc }));
         }
 
         let mut start = 0;
@@ -140,11 +152,11 @@ impl<'a> Printer<'a> {
         while start < entries.len() {
             let mut end = start + 1;
 
-            while end < entries.len() && !entries[end].1.blank {
+            while end < entries.len() && entries[end].1.blank == 0 {
                 end += 1;
             }
 
-            let blank = std::mem::replace(&mut entries[start].1.blank, false);
+            let blank = std::mem::take(&mut entries[start].1.blank);
             entries[start..end].sort_by(|left, right| compare_paths(&left.0, &right.0));
             entries[start].1.blank = blank;
             start = end;
@@ -285,7 +297,7 @@ impl<'a> Printer<'a> {
                         || self.comments.line_of(self.type_span(variant).offset()),
                         |comment| comment.line,
                     );
-                    let blank = previous_end.is_some_and(|end| line >= end + 2);
+                    let blank = self.blank_lines(previous_end, line);
 
                     let mut doc = vec![text(self.name(variant.name))];
 
@@ -308,13 +320,13 @@ impl<'a> Printer<'a> {
 
                     items.push(Item {
                         blank,
-                        doc: concat([self.comments_after(leading), doc]),
+                        doc: concat([self.comments_after(leading, span.offset()), doc]),
                     });
                     previous_end = Some(self.span_end_line(span));
                 }
 
                 for method in methods.iter() {
-                    items.push(self.member_item(method, previous_end, true));
+                    items.push(self.member_item(method, previous_end));
                 }
 
                 concat([
@@ -461,7 +473,7 @@ impl<'a> Printer<'a> {
                 || self.comments.line_of(span.offset()),
                 |comment| comment.line,
             );
-            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let blank = self.blank_lines(previous_end, line);
 
             let mut doc = vec![
                 self.visibility(field.is_pub),
@@ -474,13 +486,13 @@ impl<'a> Printer<'a> {
 
             items.push(Item {
                 blank,
-                doc: concat([self.comments_after(leading), doc]),
+                doc: concat([self.comments_after(leading, span.offset()), doc]),
             });
             previous_end = Some(self.span_end_line(span));
         }
 
         for method in methods.iter() {
-            items.push(self.member_item(method, previous_end, true));
+            items.push(self.member_item(method, previous_end));
             previous_end = Some(self.span_end_line(method.source.span));
         }
 
@@ -498,25 +510,22 @@ impl<'a> Printer<'a> {
         concat(docs)
     }
 
-    fn member_item(
-        &mut self,
-        declaration: &Declaration<'a>,
-        previous_end: Option<usize>,
-        force_blank: bool,
-    ) -> Item {
+    fn member_item(&mut self, declaration: &Declaration<'a>, previous_end: Option<usize>) -> Item {
         let leading = self.comments.take_before(declaration.source.span.offset());
         let line = leading.first().map_or_else(
             || self.comments.line_of(declaration.source.span.offset()),
             |comment| comment.line,
         );
-        let blank = previous_end.is_some_and(|end| line >= end + 2);
 
         let doc = self.declaration(declaration);
         let doc = self.with_trailing(declaration.source.span, doc);
 
         Item {
-            blank: blank || (force_blank && previous_end.is_some()),
-            doc: concat([self.comments_after(leading), doc]),
+            blank: self.blank_lines(previous_end, line),
+            doc: concat([
+                self.comments_after(leading, declaration.source.span.offset()),
+                doc,
+            ]),
         }
     }
 
@@ -525,12 +534,12 @@ impl<'a> Printer<'a> {
         let mut previous_end: Option<usize> = None;
 
         for alias in aliases.iter() {
-            items.push(self.member_item(alias, previous_end, false));
+            items.push(self.member_item(alias, previous_end));
             previous_end = Some(self.span_end_line(alias.source.span));
         }
 
         for method in methods.iter() {
-            items.push(self.member_item(method, previous_end, true));
+            items.push(self.member_item(method, previous_end));
             previous_end = Some(self.span_end_line(method.source.span));
         }
 
@@ -577,7 +586,7 @@ impl<'a> Printer<'a> {
 
         concat([
             text("{"),
-            nest(concat([hardline(), self.stack(members, false)])),
+            nest(concat([hardline(), self.stack(members)])),
             hardline(),
             text("}"),
         ])
@@ -588,7 +597,7 @@ impl<'a> Printer<'a> {
     }
 
     fn conditional_block(&mut self, block: &ConditionalBlock<'a>) -> Doc {
-        let items = self.declaration_items(block.body, true);
+        let items = self.declaration_items(block.body);
 
         let mut docs = vec![
             self.directive(block.directive, block.values),
@@ -601,7 +610,7 @@ impl<'a> Printer<'a> {
 
             match &else_block.kind {
                 DeclarationKind::ConditionalBlock(inner) if inner.bare_else => {
-                    let items = self.declaration_items(inner.body, true);
+                    let items = self.declaration_items(inner.body);
                     docs.push(self.body(items));
                 }
 
@@ -857,7 +866,7 @@ impl<'a> Printer<'a> {
                 || self.comments.line_of(statement.span.offset()),
                 |comment| comment.line,
             );
-            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let blank = self.blank_lines(previous_end, line);
 
             let mut doc = self.statement(statement);
             let next = stmts
@@ -870,10 +879,10 @@ impl<'a> Printer<'a> {
             }
 
             let doc = self.with_trailing(statement.span, doc);
-            let doc = concat([self.comments_after(leading), doc]);
+            let doc = concat([self.comments_after(leading, statement.span.offset()), doc]);
 
             items.push(Item { blank, doc });
-            previous_end = Some(self.span_end_line(statement.span));
+            previous_end = Some(self.statement_end_line(statement));
         }
 
         if let Some(expression) = trailing {
@@ -882,11 +891,11 @@ impl<'a> Printer<'a> {
                 || self.comments.line_of(expression.span.offset()),
                 |comment| comment.line,
             );
-            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let blank = self.blank_lines(previous_end, line);
 
             let doc = self.expression(expression, PREC_LOWEST);
             let doc = self.with_trailing(expression.span, doc);
-            let doc = concat([self.comments_after(leading), doc]);
+            let doc = concat([self.comments_after(leading, expression.span.offset()), doc]);
 
             items.push(Item { blank, doc });
             previous_end = Some(self.span_end_line(expression.span));
@@ -896,7 +905,7 @@ impl<'a> Printer<'a> {
 
         if !leftover.is_empty() {
             let line = leftover[0].line;
-            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let blank = self.blank_lines(previous_end, line);
             items.push(Item {
                 blank,
                 doc: self.comments_joined(leftover),
@@ -907,17 +916,17 @@ impl<'a> Printer<'a> {
             return None;
         }
 
-        Some(self.stack(items, false))
+        Some(self.stack(items))
     }
 
-    fn stack(&self, items: Vec<Item>, force_blank: bool) -> Doc {
+    fn stack(&self, items: Vec<Item>) -> Doc {
         let mut docs = Vec::new();
 
         for (index, item) in items.into_iter().enumerate() {
             if index > 0 {
                 docs.push(hardline());
 
-                if force_blank || item.blank {
+                for _ in 0..item.blank {
                     docs.push(hardline());
                 }
             }
@@ -926,6 +935,50 @@ impl<'a> Printer<'a> {
         }
 
         concat(docs)
+    }
+
+    fn blank_lines(&self, previous_end: Option<usize>, line: usize) -> usize {
+        previous_end.map_or(0, |end| line.saturating_sub(end + 1))
+    }
+
+    fn last_brace_line(&self, span: SourceSpan) -> usize {
+        let end = span.offset() + span.len();
+
+        self.source
+            .get(..end)
+            .and_then(|source| source.rfind('}'))
+            .map_or_else(
+                || self.span_end_line(span),
+                |offset| self.comments.line_of(offset),
+            )
+    }
+
+    fn statement_end_line(&self, statement: &Statement<'a>) -> usize {
+        match &statement.kind {
+            StatementKind::ConditionalBlock(block) => match block.else_block {
+                Some(else_block) => self.statement_end_line(else_block),
+                None if !block.stmts.is_empty() => {
+                    self.statement_end_line(block.stmts[block.stmts.len() - 1]) + 1
+                }
+                None => self.last_brace_line(statement.span),
+            },
+
+            _ => self.span_end_line(statement.span),
+        }
+    }
+
+    fn declaration_end_line(&self, declaration: &Declaration<'a>) -> usize {
+        match &declaration.kind {
+            DeclarationKind::ConditionalBlock(block) => match block.else_block {
+                Some(else_block) => self.declaration_end_line(else_block),
+                None if !block.body.is_empty() => {
+                    self.declaration_end_line(block.body[block.body.len() - 1]) + 1
+                }
+                None => self.last_brace_line(declaration.source.span),
+            },
+
+            _ => self.span_end_line(declaration.source.span),
+        }
     }
 
     fn statement(&mut self, statement: &Statement<'a>) -> Doc {
@@ -1137,15 +1190,15 @@ impl<'a> Printer<'a> {
                 || self.comments.line_of(statement.span.offset()),
                 |comment| comment.line,
             );
-            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let blank = self.blank_lines(previous_end, line);
             let doc = self.statement(statement);
             let doc = self.with_trailing(statement.span, doc);
 
             items.push(Item {
                 blank,
-                doc: concat([self.comments_after(leading), doc]),
+                doc: concat([self.comments_after(leading, statement.span.offset()), doc]),
             });
-            previous_end = Some(self.span_end_line(statement.span));
+            previous_end = Some(self.statement_end_line(statement));
         }
 
         let mut docs = vec![
@@ -1182,7 +1235,7 @@ impl<'a> Printer<'a> {
                 || self.comments.line_of(child.span.offset()),
                 |comment| comment.line,
             );
-            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let blank = self.blank_lines(previous_end, line);
             let mut doc = self.statement(child);
 
             if self.needs_separator(
@@ -1196,9 +1249,9 @@ impl<'a> Printer<'a> {
 
             items.push(Item {
                 blank,
-                doc: concat([self.comments_after(leading), doc]),
+                doc: concat([self.comments_after(leading, child.span.offset()), doc]),
             });
-            previous_end = Some(self.span_end_line(child.span));
+            previous_end = Some(self.statement_end_line(child));
         }
 
         items
@@ -1993,7 +2046,7 @@ impl<'a> Printer<'a> {
                 force = true;
             }
 
-            docs.push(concat([self.comments_after(leading), item]));
+            docs.push(concat([self.comments_after(leading, span.offset()), item]));
         }
 
         let content = join(docs, concat([text(","), line()]));
@@ -2015,25 +2068,53 @@ impl<'a> Printer<'a> {
         ]))
     }
 
-    fn comments_after(&self, comments: Vec<Comment>) -> Doc {
+    fn comments_after(&self, comments: Vec<Comment>, item_offset: usize) -> Doc {
         let mut docs = Vec::new();
+        let mut previous: Option<usize> = None;
+        let mut doc_comment = false;
 
         for comment in comments {
+            if let Some(line) = previous {
+                for _ in 0..line_gap(line, comment.line) {
+                    docs.push(hardline());
+                }
+            }
+
+            doc_comment = comment.text.starts_with("///");
             docs.push(text(comment.text));
             docs.push(hardline());
+            previous = Some(comment.line);
+        }
+
+        if let Some(line) = previous
+            && !doc_comment
+        {
+            for _ in 0..line_gap(line, self.comments.line_of(item_offset)) {
+                docs.push(hardline());
+            }
         }
 
         concat(docs)
     }
 
     fn comments_joined(&self, comments: Vec<Comment>) -> Doc {
-        join(
-            comments
-                .into_iter()
-                .map(|comment| text(comment.text))
-                .collect(),
-            hardline(),
-        )
+        let mut docs = Vec::new();
+        let mut previous: Option<usize> = None;
+
+        for comment in comments {
+            if let Some(line) = previous {
+                docs.push(hardline());
+
+                for _ in 0..line_gap(line, comment.line) {
+                    docs.push(hardline());
+                }
+            }
+
+            docs.push(text(comment.text));
+            previous = Some(comment.line);
+        }
+
+        concat(docs)
     }
 
     fn with_trailing(&mut self, span: SourceSpan, doc: Doc) -> Doc {
@@ -2101,6 +2182,10 @@ impl<'a> Printer<'a> {
             None => variant.span,
         }
     }
+}
+
+fn line_gap(previous: usize, line: usize) -> usize {
+    line.saturating_sub(previous + 1)
 }
 
 fn merge_span(left: SourceSpan, right: SourceSpan) -> SourceSpan {

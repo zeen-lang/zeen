@@ -22,8 +22,35 @@ fn sorts_use_runs_and_keeps_their_groups() {
 }
 
 #[test]
-fn collapses_blank_lines() {
-    check("fn a() {}\n\n\n\nfn b() {}\n", "fn a() {}\n\nfn b() {}\n");
+fn keeps_user_blank_lines() {
+    check(
+        "fn a() {}\n\n\n\nfn b() {}\n",
+        "fn a() {}\n\n\n\nfn b() {}\n",
+    );
+}
+
+#[test]
+fn adds_no_blank_lines() {
+    check(
+        "extern fn one() void;\nextern fn two() void;\nfn three() {}\n",
+        "extern fn one() void;\nextern fn two() void;\nfn three() {}\n",
+    );
+}
+
+#[test]
+fn keeps_blank_after_conditional_block() {
+    check(
+        "@os[windows] {}\n\nfn a() {}\n\n@os[windows] {\n  fn b() {}\n} else {\n  fn c() {}\n}\n\nfn d() {}\n",
+        "@os[windows] {}\n\nfn a() {}\n\n@os[windows] {\n  fn b() {}\n} else {\n  fn c() {}\n}\n\nfn d() {}\n",
+    );
+}
+
+#[test]
+fn keeps_blank_lines_inside_comment_blocks() {
+    check(
+        "// one\n// two\n\n// three\n\nfn a() {}\n",
+        "// one\n// two\n\n// three\n\nfn a() {}\n",
+    );
 }
 
 #[test]
