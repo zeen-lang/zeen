@@ -1184,6 +1184,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "zeen-fmt"
+version = "0.8.0"
+dependencies = [
+ "bumpalo",
+ "clap",
+ "lasso",
+ "miette",
+ "zeen-ast",
+ "zeen-lexer",
+ "zeen-parser",
+]
+
+[[package]]
 name = "zeen-hir"
 version = "0.8.0"
 dependencies = [
@@ -1229,6 +1242,7 @@ dependencies = [
  "zeen-ast",
  "zeen-driver",
  "zeen-flow",
+ "zeen-fmt",
  "zeen-hir",
  "zeen-lexer",
  "zeen-mir",
