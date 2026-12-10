@@ -178,6 +178,22 @@ fn keeps_interface_on_builtin_implement() {
 }
 
 #[test]
+fn breaks_parameters_before_generics() {
+    check(
+        "fn set_find_in_bucket[T: Hash + Eq](bucket: *List[SetEntry[T]], key: *const T, hash: u64) Option[usize] {\n  return Option.None;\n}\n",
+        concat!(
+            "fn set_find_in_bucket[T: Hash + Eq](\n",
+            "  bucket: *List[SetEntry[T]],\n",
+            "  key: *const T,\n",
+            "  hash: u64,\n",
+            ") Option[usize] {\n",
+            "  return Option.None;\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
 fn reports_parse_errors() {
     let error = format_source("fn main( {").expect_err("invalid source should fail");
     assert!(!error.errors().is_empty());
