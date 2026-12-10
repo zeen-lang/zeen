@@ -1845,7 +1845,8 @@ impl<'a> Printer<'a> {
         match literal {
             Literal::Bool(value) => text(if *value { "true" } else { "false" }),
             Literal::Null => text("nullptr"),
-            _ => exempt(self.slice(span).to_string()),
+            Literal::String(_) => exempt(self.slice(span).to_string()),
+            _ => text(self.slice(span).to_string()),
         }
     }
 
