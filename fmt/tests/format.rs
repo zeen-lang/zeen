@@ -1,0 +1,143 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use zeen_fmt::format_source;
+
+fn check(source: &str, expected: &str) {
+    let formatted = format_source(source).expect("source should parse");
+    assert_eq!(formatted, expected);
+
+    let again = format_source(&formatted).expect("formatted output should parse");
+    assert_eq!(again, formatted, "formatting is not idempotent");
+}
+
+#[test]
+fn sorts_use_runs_and_keeps_their_groups() {
+    check(
+        "use std.zeta;\nuse std.alpha;\nuse std.beta;\n\nuse std.other;\n\nfn main() {}\n",
+        "use std.alpha;\nuse std.beta;\nuse std.zeta;\n\nuse std.other;\n\nfn main() {}\n",
+    );
+}
+
+#[test]
+fn collapses_blank_lines() {
+    check("fn a() {}\n\n\n\nfn b() {}\n", "fn a() {}\n\nfn b() {}\n");
+}
+
+#[test]
+fn breaks_long_call() {
+    check(
+        "fn long() {\n  let value = some_function_call(argument_one, argument_two, argument_three, argument_four, argument_five);\n}\n",
+        concat!(
+            "fn long() {\n",
+            "  let value = some_function_call(\n",
+            "    argument_one,\n",
+            "    argument_two,\n",
+            "    argument_three,\n",
+            "    argument_four,\n",
+            "    argument_five,\n",
+            "  );\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
+fn trailing_comma_forces_multiline() {
+    check(
+        "fn main() {\n  let a = call(one, two);\n  let b = call(one, two,);\n}\n",
+        concat!(
+            "fn main() {\n",
+            "  let a = call(one, two);\n",
+            "  let b = call(\n",
+            "    one,\n",
+            "    two,\n",
+            "  );\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
+fn expands_block_statements() {
+    check(
+        "fn next() {\n    if (a) { b(); } else { c(); }\n    while (a) { b(); }\n}\n",
+        concat!(
+            "fn next() {\n",
+            "  if (a) {\n",
+            "    b();\n",
+            "  } else {\n",
+            "    c();\n",
+            "  }\n",
+            "  while (a) {\n",
+            "    b();\n",
+            "  }\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
+fn keeps_comments() {
+    check(
+        "// header\nfn main() {\n    // leading\n    let x = 1; // trailing\n    let y = 2;\n}\n",
+        "// header\nfn main() {\n  // leading\n  let x = 1;  // trailing\n  let y = 2;\n}\n",
+    );
+}
+
+#[test]
+fn expands_switch_arm_with_statement() {
+    check(
+        "fn pick(x: i32) i32 {\n    switch (x) {\n        0 => 1,\n        1 => { let y = 2; return y; },\n        _ => 0,\n    }\n}\n",
+        concat!(
+            "fn pick(x: i32) i32 {\n",
+            "  switch (x) {\n",
+            "    0 => 1,\n",
+            "    1 => {\n",
+            "      let y = 2;\n",
+            "      return y;\n",
+            "    },\n",
+            "    _ => 0,\n",
+            "  }\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
+fn reports_parse_errors() {
+    let error = format_source("fn main( {").expect_err("invalid source should fail");
+    assert!(!error.errors().is_empty());
+}
+
+#[test]
+fn formats_std_sources_idempotently() {
+    let mut sources = Vec::new();
+    collect_zn(&std_dir(), &mut sources);
+    assert!(!sources.is_empty(), "no std sources found");
+
+    for path in sources {
+        let source = fs::read_to_string(&path).expect("std source should be readable");
+        let formatted =
+            format_source(&source).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        let again =
+            format_source(&formatted).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+        assert_eq!(again, formatted, "{} is not idempotent", path.display());
+    }
+}
+
+fn std_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../lib/std")
+}
+
+fn collect_zn(path: &Path, sources: &mut Vec<PathBuf>) {
+    if path.is_dir() {
+        for entry in fs::read_dir(path).expect("directory should be readable") {
+            collect_zn(&entry.expect("entry should be readable").path(), sources);
+        }
+    } else if path.extension().is_some_and(|extension| extension == "zn") {
+        sources.push(path.to_path_buf());
+    }
+}
