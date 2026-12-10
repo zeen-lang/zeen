@@ -1,4 +1,4 @@
-name: Tests LSP
+name: Tests LSP and FMT
 
 on:
   push:
@@ -43,4 +43,34 @@ jobs:
 
     # Run tests
     - name: LSP Tests
+      run: cargo nextest run
+
+  tests-fmt:
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        working-directory: ./fmt
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+    # Checkout
+    - name: Checkout
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+
+    # Install Rust
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+      with:
+          toolchain: stable
+
+    # Install Nextest
+    - name: Install Nextest
+      uses: taiki-e/install-action@6d7ea3ee4000cadd654f6bd50c17380bfa413696
+
+    # Run tests
+    - name: FMT Tests
       run: cargo nextest run
