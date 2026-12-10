@@ -164,6 +164,20 @@ fn counts_number_literals_toward_width() {
 }
 
 #[test]
+fn keeps_interface_on_builtin_implement() {
+    check(
+        "implement Float : builtin f64 {\n  pub fn abs(*const self) f64 { return 0; }\n}\n",
+        concat!(
+            "implement Float : builtin f64 {\n",
+            "  pub fn abs(*const self) f64 {\n",
+            "    return 0;\n",
+            "  }\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
 fn reports_parse_errors() {
     let error = format_source("fn main( {").expect_err("invalid source should fail");
     assert!(!error.errors().is_empty());
