@@ -664,14 +664,10 @@ impl<'a> Printer<'a> {
 
         let items = generics
             .iter()
-            .map(|generic| (generic.name.1, self.generic(generic)))
+            .map(|generic| self.generic(generic))
             .collect::<Vec<_>>();
 
-        let force = items
-            .last()
-            .is_some_and(|(span, _)| self.trailing_comma_after(span.offset() + span.len()));
-
-        self.delimited("[", "]", Pad::None, items, force)
+        concat([text("["), join(items, text(", ")), text("]")])
     }
 
     fn generic(&mut self, generic: &GenericType<'a>) -> Doc {
