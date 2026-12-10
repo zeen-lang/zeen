@@ -944,4 +944,414 @@ impl<'a> Printer<'a> {
         concat(docs)
     }
 
+    fn statement(&mut self, statement: &Statement<'a>) -> Doc {
+        match &statement.kind {
+            StatementKind::Let {
+                name,
+                explicit_type,
+                value,
+                is_const,
+            } => {
+                let mut docs = vec![
+                    text(if *is_const { "const " } else { "let " }),
+                    text(self.name(*name)),
+                ];
+
+                if let Some(ty) = explicit_type {
+                    docs.push(text(": "));
+                    docs.push(self.type_expr(ty));
+                }
+
+                if let Some(value) = value {
+                    docs.push(text(" = "));
+                    docs.push(self.expression(value, PREC_LOWEST));
+                }
+
+                docs.push(text(";"));
+                concat(docs)
+            }
+
+            StatementKind::Assign { object, value } => concat([
+                self.expression(object, PREC_LOWEST),
+                text(" = "),
+                self.expression(value, PREC_LOWEST),
+                text(";"),
+            ]),
+
+            StatementKind::CompoundAssign { object, value, op } => concat([
+                self.expression(object, PREC_LOWEST),
+                text(format!(" {op}= ")),
+                self.expression(value, PREC_LOWEST),
+                text(";"),
+            ]),
+
+            StatementKind::Return { value } => match value {
+                Some(value) => concat([
+                    text("return "),
+                    self.expression(value, PREC_LOWEST),
+                    text(";"),
+                ]),
+                None => text("return;"),
+            },
+
+            StatementKind::Break { label } => self.loop_control("break", *label),
+
+            StatementKind::Continue { label } => self.loop_control("continue", *label),
+
+            StatementKind::While {
+                label,
+                condition,
+                update,
+                block,
+                else_block,
+            } => {
+                let mut docs = vec![
+                    self.label(*label),
+                    text("while "),
+                    self.condition(condition),
+                ];
+
+                if let Some(update) = update {
+                    docs.push(text(" : ("));
+                    docs.push(self.statement_inline(update));
+                    docs.push(text(")"));
+                }
+
+                let block = self.block_statement(block);
+                docs.push(text(" "));
+                docs.push(block);
+                docs.push(self.else_suffix(*else_block));
+
+                concat(docs)
+            }
+
+            StatementKind::For {
+                label,
+                varname,
+                iterator,
+                block,
+                else_block,
+            } => {
+                let block = self.block_statement(block);
+
+                concat([
+                    self.label(*label),
+                    text("for ("),
+                    text(self.name(varname.0)),
+                    text(" : "),
+                    self.expression(iterator, PREC_LOWEST),
+                    text(") "),
+                    block,
+                    self.else_suffix(*else_block),
+                ])
+            }
+
+            StatementKind::Expr(expression) => self.expression_statement(expression),
+
+            StatementKind::TrailingExpr(expression) => self.expression(expression, PREC_LOWEST),
+
+            StatementKind::FnDecl(declaration) => self.declaration(declaration),
+
+            StatementKind::ConditionalBlock(block) => self.statement_conditional_block(block),
+        }
+    }
+
+    fn statement_inline(&mut self, statement: &Statement<'a>) -> Doc {
+        match &statement.kind {
+            StatementKind::Assign { object, value } => concat([
+                self.expression(object, PREC_LOWEST),
+                text(" = "),
+                self.expression(value, PREC_LOWEST),
+            ]),
+
+            StatementKind::CompoundAssign { object, value, op } => concat([
+                self.expression(object, PREC_LOWEST),
+                text(format!(" {op}= ")),
+                self.expression(value, PREC_LOWEST),
+            ]),
+
+            _ => self.statement(statement),
+        }
+    }
+
+    fn needs_separator(&self, statement: &Statement<'a>, next: Option<SourceSpan>) -> bool {
+        if !is_block_expr_statement(statement) {
+            return false;
+        }
+
+        next.is_some_and(|span| {
+            matches!(
+                self.source.as_bytes().get(span.offset()),
+                Some(b'(' | b'[' | b'.' | b'?' | b'*' | b'&' | b'-')
+            )
+        })
+    }
+
+    fn loop_control(&self, keyword: &str, label: Option<Spur>) -> Doc {
+        match label {
+            Some(label) => concat([
+                text(format!("{keyword}: ")),
+                text(self.name(label)),
+                text(";"),
+            ]),
+            None => text(format!("{keyword};")),
+        }
+    }
+
+    fn label(&self, label: Option<Spur>) -> Doc {
+        match label {
+            Some(label) => concat([text(self.name(label)), text(": ")]),
+            None => Doc::Nil,
+        }
+    }
+
+    fn else_suffix(&mut self, else_block: Option<&Statement<'a>>) -> Doc {
+        let else_block = match else_block {
+            Some(else_block) => else_block,
+            None => return Doc::Nil,
+        };
+
+        if let Some(Expression {
+            kind: ExpressionKind::Block { .. },
+            ..
+        }) = statement_expression(else_block)
+        {
+            return concat([text(" else "), self.block_statement(else_block)]);
+        }
+
+        concat([
+            hardline(),
+            text("else"),
+            nest(concat([hardline(), self.statement(else_block)])),
+        ])
+    }
+
+    fn expression_statement(&mut self, expression: &Expression<'a>) -> Doc {
+        match &expression.kind {
+            ExpressionKind::If {
+                condition,
+                then_block,
+                else_block,
+            } => self.if_statement(condition, then_block, *else_block),
+
+            ExpressionKind::Switch { .. }
+            | ExpressionKind::Block { .. }
+            | ExpressionKind::ComptimeBlock { .. }
+            | ExpressionKind::ConditionalBlock(_) => self.expression(expression, PREC_LOWEST),
+
+            _ => concat([self.expression(expression, PREC_LOWEST), text(";")]),
+        }
+    }
+
+    fn statement_conditional_block(&mut self, block: &StmtConditionalBlock<'a>) -> Doc {
+        let mut items = Vec::new();
+        let mut previous_end: Option<usize> = None;
+
+        for statement in block.stmts.iter() {
+            let leading = self.comments.take_before(statement.span.offset());
+            let line = leading.first().map_or_else(
+                || self.comments.line_of(statement.span.offset()),
+                |comment| comment.line,
+            );
+            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let doc = self.statement(statement);
+            let doc = self.with_trailing(statement.span, doc);
+
+            items.push(Item {
+                blank,
+                doc: concat([self.comments_after(leading), doc]),
+            });
+            previous_end = Some(self.span_end_line(statement.span));
+        }
+
+        let mut docs = vec![
+            self.directive(block.directive, block.values),
+            text(" "),
+            self.body(items),
+        ];
+
+        if let Some(else_block) = block.else_block {
+            docs.push(text(" else "));
+
+            if let StatementKind::ConditionalBlock(inner) = &else_block.kind {
+                if block.bare_else {
+                    let items = self.statement_items(inner.stmts);
+                    docs.push(self.body(items));
+                } else {
+                    docs.push(self.statement_conditional_block(inner));
+                }
+            } else {
+                docs.push(self.statement(else_block));
+            }
+        }
+
+        concat(docs)
+    }
+
+    fn statement_items(&mut self, stmts: &[&'a Statement<'a>]) -> Vec<Item> {
+        let mut items = Vec::new();
+        let mut previous_end: Option<usize> = None;
+
+        for (index, child) in stmts.iter().enumerate() {
+            let leading = self.comments.take_before(child.span.offset());
+            let line = leading.first().map_or_else(
+                || self.comments.line_of(child.span.offset()),
+                |comment| comment.line,
+            );
+            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            let mut doc = self.statement(child);
+
+            if self.needs_separator(
+                child,
+                stmts.get(index + 1).map(|next| statement_start_span(next)),
+            ) {
+                doc = concat([doc, text(";")]);
+            }
+
+            let doc = self.with_trailing(child.span, doc);
+
+            items.push(Item {
+                blank,
+                doc: concat([self.comments_after(leading), doc]),
+            });
+            previous_end = Some(self.span_end_line(child.span));
+        }
+
+        items
+    }
+
+    fn if_statement(
+        &mut self,
+        condition: &'a Expression<'a>,
+        then_block: &'a Statement<'a>,
+        else_block: Option<&'a Statement<'a>>,
+    ) -> Doc {
+        let then_is_block = is_block(then_block);
+        let mut docs = vec![text("if "), self.condition(condition)];
+
+        if then_is_block {
+            docs.push(text(" "));
+            docs.push(self.block_statement(then_block));
+        } else {
+            docs.push(nest(concat([hardline(), self.statement(then_block)])));
+        }
+
+        if let Some(else_block) = else_block {
+            if let Some(else_if) = statement_if(else_block) {
+                if then_is_block {
+                    docs.push(text(" else "));
+                    docs.push(self.if_statement(else_if.0, else_if.1, else_if.2));
+                } else {
+                    docs.push(hardline());
+                    docs.push(text("else "));
+                    docs.push(self.if_statement(else_if.0, else_if.1, else_if.2));
+                }
+            } else if is_block(else_block) {
+                if then_is_block {
+                    docs.push(text(" else "));
+                    docs.push(self.block_statement(else_block));
+                } else {
+                    docs.push(hardline());
+                    docs.push(text("else "));
+                    docs.push(self.block_statement(else_block));
+                }
+            } else {
+                docs.push(hardline());
+                docs.push(text("else"));
+                docs.push(nest(concat([hardline(), self.statement(else_block)])));
+            }
+        }
+
+        concat(docs)
+    }
+
+    fn condition(&mut self, expression: &Expression<'a>) -> Doc {
+        group(concat([
+            text("("),
+            nest(concat([softline(), self.binary_expression(expression, 0)])),
+            softline(),
+            text(")"),
+        ]))
+    }
+
+    fn if_expression(
+        &mut self,
+        condition: &'a Expression<'a>,
+        then_block: &'a Statement<'a>,
+        else_block: Option<&'a Statement<'a>>,
+    ) -> Doc {
+        let then_is_block = is_block(then_block);
+        let else_is_block = else_block.is_some_and(is_block)
+            || else_block.is_some_and(|block| statement_if(block).is_some());
+
+        if !then_is_block && !else_is_block {
+            let mut docs = vec![
+                text("if "),
+                self.condition(condition),
+                nest(concat([line(), self.statement_as_expression(then_block)])),
+            ];
+
+            if let Some(else_block) = else_block {
+                docs.push(line());
+                docs.push(text("else"));
+                docs.push(nest(concat([
+                    line(),
+                    self.statement_as_expression(else_block),
+                ])));
+            }
+
+            return group(concat(docs));
+        }
+
+        let mut docs = vec![text("if "), self.condition(condition)];
+
+        if then_is_block {
+            docs.push(text(" "));
+            docs.push(self.block_statement(then_block));
+        } else {
+            docs.push(nest(concat([
+                hardline(),
+                self.statement_as_expression(then_block),
+            ])));
+        }
+
+        if let Some(else_block) = else_block {
+            if let Some(else_if) = statement_if(else_block) {
+                if then_is_block {
+                    docs.push(text(" else "));
+                    docs.push(self.if_expression(else_if.0, else_if.1, else_if.2));
+                } else {
+                    docs.push(hardline());
+                    docs.push(text("else "));
+                    docs.push(self.if_expression(else_if.0, else_if.1, else_if.2));
+                }
+            } else if is_block(else_block) {
+                if then_is_block {
+                    docs.push(text(" else "));
+                    docs.push(self.block_statement(else_block));
+                } else {
+                    docs.push(hardline());
+                    docs.push(text("else "));
+                    docs.push(self.block_statement(else_block));
+                }
+            } else {
+                docs.push(hardline());
+                docs.push(text("else"));
+                docs.push(nest(concat([
+                    hardline(),
+                    self.statement_as_expression(else_block),
+                ])));
+            }
+        }
+
+        concat(docs)
+    }
+
+    fn statement_as_expression(&mut self, statement: &'a Statement<'a>) -> Doc {
+        match statement_expression(statement) {
+            Some(expression) => self.expression(expression, PREC_LOWEST),
+            None => self.statement(statement),
+        }
+    }
+
 }
