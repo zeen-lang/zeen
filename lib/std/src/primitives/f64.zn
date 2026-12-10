@@ -58,7 +58,7 @@ implement builtin f64 {
   /// Checks that the value is not a number.
   pub fn is_nan(self) bool {
     const bits = self.to_bits();
-    const exponent = (bits >> 52) & 0x7FF;
+    const exponent = bits >> 52 & 0x7FF;
     const mantissa = bits & 0x000FFFFFFFFFFFFF;
 
     return exponent == 0x7FF && mantissa != 0;
@@ -67,7 +67,7 @@ implement builtin f64 {
   /// Checks that the value is infinite.
   pub fn is_infinite(self) bool {
     const bits = self.to_bits();
-    const exponent = (bits >> 52) & 0x7FF;
+    const exponent = bits >> 52 & 0x7FF;
     const mantissa = bits & 0x000FFFFFFFFFFFFF;
 
     return exponent == 0x7FF && mantissa == 0;
@@ -76,19 +76,19 @@ implement builtin f64 {
   /// Checks that the value is finite.
   pub fn is_finite(self) bool {
     const bits = self.to_bits();
-    const exponent = (bits >> 52) & 0x7FF;
+    const exponent = bits >> 52 & 0x7FF;
 
     return exponent != 0x7FF;
   }
 
   /// Checks a positive sign bit.
   pub fn is_sign_positive(self) bool {
-    return (self.to_bits() >> 63) == 0;
+    return self.to_bits() >> 63 == 0;
   }
 
   /// Checks a negative sign bit.
   pub fn is_sign_negative(self) bool {
-    return (self.to_bits() >> 63) != 0;
+    return self.to_bits() >> 63 != 0;
   }
 
   /// Absolute value.
@@ -98,7 +98,9 @@ implement builtin f64 {
 
   /// Sign as `-1.0`, `0.0` or `1.0`.
   pub fn signum(self) f64 {
-    if (self.is_nan()) { return f64.nan(); };
+    if (self.is_nan()) {
+      return f64.nan();
+    }
 
     return copysign(1.0, self);
   }
@@ -127,7 +129,7 @@ implement builtin f64 {
   pub fn powi(self, n: i32) f64 {
     if (n < 0) {
       return 1.0 / self.pow_positive(@as(u32, 0 - n));
-    };
+    }
 
     return self.pow_positive(@as(u32, n));
   }
@@ -138,11 +140,13 @@ implement builtin f64 {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) { result = result * base; };
+      if ((e & 1) == 1) {
+        result = result * base;
+      }
 
       base = base * base;
       e = e >> 1;
-    };
+    }
 
     return result;
   }
@@ -350,7 +354,9 @@ implement builtin f64 {
 
   /// Clamps the value into `[min, max]`, panics on a `NaN` bound or reversed bounds.
   pub fn clamp(self, min: f64, max: f64) f64 {
-    if (min.is_nan() || max.is_nan() || min > max) { @panic("clamp: min > max"); };
+    if (min.is_nan() || max.is_nan() || min > max) {
+      @panic("clamp: min > max");
+    }
 
     return switch (true) {
       _ if (self < min) => min,
@@ -377,7 +383,7 @@ implement builtin f64 {
 
     if (remainder < 0.0) {
       return remainder + fabs(rhs);
-    };
+    }
 
     return remainder;
   }

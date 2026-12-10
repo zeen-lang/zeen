@@ -63,11 +63,11 @@ pub struct c_In6Addr {
 // Network byte order helpers (macro/inline in C headers; identical on all
 // little-endian POSIX targets we support).
 pub fn htons(v: u16) u16 {
-  return ((v >> 8) | (v << 8));
+  return v >> 8 | v << 8;
 }
 
 pub fn htonl(v: u32) u32 {
-  return ((v >> 24) | ((v >> 8) & 0x0000ff00) | ((v & 0x0000ff00) << 8) | (v << 24));
+  return v >> 24 | v >> 8 & 0x0000ff00 | (v & 0x0000ff00) << 8 | v << 24;
 }
 
 pub fn ntohs(v: u16) u16 {
@@ -371,13 +371,44 @@ pub fn ntohl(v: u32) u32 {
   pub extern fn getsockname(sockfd: c_int, addr: *c_SockAddr, addrlen: *c_socklen_t) c_int;
   pub extern fn send(sockfd: c_int, buf: [*]const void, len: c_size_t, flags: c_int) c_ssize_t;
   pub extern fn recv(sockfd: c_int, buf: *void, len: c_size_t, flags: c_int) c_ssize_t;
-  pub extern fn sendto(sockfd: c_int, buf: [*]const void, len: c_size_t, flags: c_int, addr: *const c_SockAddr, addrlen: c_socklen_t) c_ssize_t;
-  pub extern fn recvfrom(sockfd: c_int, buf: *void, len: c_size_t, flags: c_int, addr: *c_SockAddr, addrlen: *c_socklen_t) c_ssize_t;
+  pub extern fn sendto(
+    sockfd: c_int,
+    buf: [*]const void,
+    len: c_size_t,
+    flags: c_int,
+    addr: *const c_SockAddr,
+    addrlen: c_socklen_t,
+  ) c_ssize_t;
+  pub extern fn recvfrom(
+    sockfd: c_int,
+    buf: *void,
+    len: c_size_t,
+    flags: c_int,
+    addr: *c_SockAddr,
+    addrlen: *c_socklen_t,
+  ) c_ssize_t;
   pub extern fn shutdown(sockfd: c_int, how: c_int) c_int;
-  pub extern fn getsockopt(sockfd: c_int, level: c_int, optname: c_int, optval: *void, optlen: *c_socklen_t) c_int;
-  pub extern fn setsockopt(sockfd: c_int, level: c_int, optname: c_int, optval: *const void, optlen: c_socklen_t) c_int;
+  pub extern fn getsockopt(
+    sockfd: c_int,
+    level: c_int,
+    optname: c_int,
+    optval: *void,
+    optlen: *c_socklen_t,
+  ) c_int;
+  pub extern fn setsockopt(
+    sockfd: c_int,
+    level: c_int,
+    optname: c_int,
+    optval: *const void,
+    optlen: c_socklen_t,
+  ) c_int;
   pub extern fn socketpair(domain: c_int, ty: c_int, protocol: c_int, sv: *[2]c_int) c_int;
-  pub extern fn getaddrinfo(node: [*]const char, service: [*]const char, hints: *const c_AddrInfo, res: **c_AddrInfo) c_int;
+  pub extern fn getaddrinfo(
+    node: [*]const char,
+    service: [*]const char,
+    hints: *const c_AddrInfo,
+    res: **c_AddrInfo,
+  ) c_int;
   pub extern fn freeaddrinfo(res: *c_AddrInfo) void;
   pub extern fn gai_strerror(errcode: c_int) [*]const char;
   pub extern fn gethostname(name: [*]char, len: c_size_t) c_int;
@@ -388,11 +419,16 @@ pub fn ntohl(v: u32) u32 {
     hostlen: c_socklen_t,
     serv: [*]char,
     servlen: c_socklen_t,
-    flags: c_int
+    flags: c_int,
   ) c_int;
 
   pub extern fn inet_pton(af: c_int, src: [*]const char, dst: *void) c_int;
-  pub extern fn inet_ntop(af: c_int, src: *const void, dst: [*]c_char, size: c_socklen_t) [*]const char;
+  pub extern fn inet_ntop(
+    af: c_int,
+    src: *const void,
+    dst: [*]c_char,
+    size: c_socklen_t,
+  ) [*]const char;
   pub extern fn inet_addr(cp: [*]const char) c_in_addr_t;
   pub extern fn inet_ntoa(addr: c_InAddr) [*]char;
 }

@@ -4,9 +4,9 @@ const M26: u64 = 0x3ffffff;
 
 fn le32(data: []const char, at: usize) u32 {
   return @as(u32, data[at])
-    | (@as(u32, data[at + 1]) << 8)
-    | (@as(u32, data[at + 2]) << 16)
-    | (@as(u32, data[at + 3]) << 24);
+    | @as(u32, data[at + 1]) << 8
+    | @as(u32, data[at + 2]) << 16
+    | @as(u32, data[at + 3]) << 24;
 }
 
 fn store32(out: []char, at: usize, value: u32) {
@@ -28,7 +28,7 @@ implement Poly1305 {
   pub fn new(key: []const char) Self {
     if (key.len != 32) {
       @panic("poly1305 needs a 32-byte key");
-    };
+    }
 
     let r: [16]char = {'\0'; 16};
     let i: usize = 0;
@@ -36,7 +36,7 @@ implement Poly1305 {
     while (i < 16) {
       r[i] = key[i];
       i += 1;
-    };
+    }
 
     r[3] = @as(char, @as(u8, r[3]) & 15);
     r[7] = @as(char, @as(u8, r[7]) & 15);
@@ -48,10 +48,10 @@ implement Poly1305 {
 
     const limbs: [5]u32 = {
       le32(r[0..16], 0) & 0x3ffffff,
-      (le32(r[0..16], 3) >> 2) & 0x3ffffff,
-      (le32(r[0..16], 6) >> 4) & 0x3ffffff,
-      (le32(r[0..16], 9) >> 6) & 0x3ffffff,
-      (le32(r[0..16], 12) >> 8) & 0x3ffffff,
+      le32(r[0..16], 3) >> 2 & 0x3ffffff,
+      le32(r[0..16], 6) >> 4 & 0x3ffffff,
+      le32(r[0..16], 9) >> 6 & 0x3ffffff,
+      le32(r[0..16], 12) >> 8 & 0x3ffffff,
     };
     const pad: [4]u32 = {le32(key, 16), le32(key, 20), le32(key, 24), le32(key, 28)};
 
@@ -72,26 +72,26 @@ implement Poly1305 {
         self._buffer[self._buffered] = data[i];
         self._buffered += 1;
         i += 1;
-      };
+      }
 
       if (self._buffered == 16) {
         self.block(self._buffer[0..16], 1 << 24);
         self._buffered = 0;
-      };
-    };
+      }
+    }
 
     while (data.len - i >= 16) {
       const at = i;
 
       self.block(data[at..at + 16], 1 << 24);
       i += 16;
-    };
+    }
 
     while (i < data.len) {
       self._buffer[self._buffered] = data[i];
       self._buffered += 1;
       i += 1;
-    };
+    }
   }
 
   pub fn finalize(*self) [16]char {
@@ -102,12 +102,12 @@ implement Poly1305 {
       while (i < self._buffered) {
         last[i] = self._buffer[i];
         i += 1;
-      };
+      }
 
       last[self._buffered] = @as(char, 1);
       self.block(last[0..16], 0);
       self._buffered = 0;
-    };
+    }
 
     let h0 = @as(u64, self._h[0]);
     let h1 = @as(u64, self._h[1]);
@@ -160,27 +160,27 @@ implement Poly1305 {
     const mask = (g4 >> 63) - 1;
     const keep = ~mask;
 
-    h0 = (h0 & keep) | (g0 & mask);
-    h1 = (h1 & keep) | (g1 & mask);
-    h2 = (h2 & keep) | (g2 & mask);
-    h3 = (h3 & keep) | (g3 & mask);
-    h4 = (h4 & keep) | (g4 & mask);
+    h0 = h0 & keep | g0 & mask;
+    h1 = h1 & keep | g1 & mask;
+    h2 = h2 & keep | g2 & mask;
+    h3 = h3 & keep | g3 & mask;
+    h4 = h4 & keep | g4 & mask;
 
-    const w0 = @as(u32, (h0 | (h1 << 26)) & 0xffffffff);
-    const w1 = @as(u32, ((h1 >> 6) | (h2 << 20)) & 0xffffffff);
-    const w2 = @as(u32, ((h2 >> 12) | (h3 << 14)) & 0xffffffff);
-    const w3 = @as(u32, ((h3 >> 18) | (h4 << 8)) & 0xffffffff);
+    const w0 = @as(u32, (h0 | h1 << 26) & 0xffffffff);
+    const w1 = @as(u32, (h1 >> 6 | h2 << 20) & 0xffffffff);
+    const w2 = @as(u32, (h2 >> 12 | h3 << 14) & 0xffffffff);
+    const w3 = @as(u32, (h3 >> 18 | h4 << 8) & 0xffffffff);
 
     let f = @as(u64, w0) + @as(u64, self._pad[0]);
     const o0 = @as(u32, f & 0xffffffff);
 
-    f = (@as(u64, w1) + @as(u64, self._pad[1])) + (f >> 32);
+    f = @as(u64, w1) + @as(u64, self._pad[1]) + (f >> 32);
     const o1 = @as(u32, f & 0xffffffff);
 
-    f = (@as(u64, w2) + @as(u64, self._pad[2])) + (f >> 32);
+    f = @as(u64, w2) + @as(u64, self._pad[2]) + (f >> 32);
     const o2 = @as(u32, f & 0xffffffff);
 
-    f = (@as(u64, w3) + @as(u64, self._pad[3])) + (f >> 32);
+    f = @as(u64, w3) + @as(u64, self._pad[3]) + (f >> 32);
     const o3 = @as(u32, f & 0xffffffff);
 
     let out: [16]char = {'\0'; 16};
@@ -195,9 +195,9 @@ implement Poly1305 {
 
   fn block(*self, m: []const char, hibit: u32) {
     let h0 = @as(u64, self._h[0]) + @as(u64, le32(m, 0) & 0x3ffffff);
-    let h1 = @as(u64, self._h[1]) + @as(u64, (le32(m, 3) >> 2) & 0x3ffffff);
-    let h2 = @as(u64, self._h[2]) + @as(u64, (le32(m, 6) >> 4) & 0x3ffffff);
-    let h3 = @as(u64, self._h[3]) + @as(u64, (le32(m, 9) >> 6) & 0x3ffffff);
+    let h1 = @as(u64, self._h[1]) + @as(u64, le32(m, 3) >> 2 & 0x3ffffff);
+    let h2 = @as(u64, self._h[2]) + @as(u64, le32(m, 6) >> 4 & 0x3ffffff);
+    let h3 = @as(u64, self._h[3]) + @as(u64, le32(m, 9) >> 6 & 0x3ffffff);
     let h4 = @as(u64, self._h[4]) + @as(u64, le32(m, 12) >> 8) + @as(u64, hibit);
 
     const r0 = @as(u64, self._r[0]);

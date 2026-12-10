@@ -31,14 +31,14 @@ implement BitSet {
 
     if (word >= self._words.len()) {
       return false;
-    };
+    }
 
     switch (self._words.get_ptr(word)) {
       .Some(ptr) => {
-        return ((*ptr) & (@as(u64, 1) << @as(u64, @as(u32, index % 64)))) != 0;
+        return (*ptr & @as(u64, 1) << @as(u64, @as(u32, index % 64))) != 0;
       },
       .None => {},
-    };
+    }
 
     return false;
   }
@@ -49,23 +49,23 @@ implement BitSet {
 
     while (self._words.len() <= word) {
       self._words.push(@as(u64, 0));
-    };
+    }
 
     switch (self._words.get_ptr(word)) {
       .Some(ptr) => {
         const bit = @as(u64, 1) << @as(u64, @as(u32, index % 64));
 
-        if (((*ptr) & bit) != 0) {
+        if ((*ptr & bit) != 0) {
           return false;
         };
 
-        (*ptr) = (*ptr) | bit;
+        *ptr = *ptr | bit;
         self._set += 1;
 
         return true;
       },
       .None => {},
-    };
+    }
 
     return false;
   }
@@ -76,23 +76,23 @@ implement BitSet {
 
     if (word >= self._words.len()) {
       return false;
-    };
+    }
 
     switch (self._words.get_ptr(word)) {
       .Some(ptr) => {
         const bit = @as(u64, 1) << @as(u64, @as(u32, index % 64));
 
-        if (((*ptr) & bit) == 0) {
+        if ((*ptr & bit) == 0) {
           return false;
         };
 
-        (*ptr) = (*ptr) & ~bit;
+        *ptr = *ptr & ~bit;
         self._set -= 1;
 
         return true;
       },
       .None => {},
-    };
+    }
 
     return false;
   }

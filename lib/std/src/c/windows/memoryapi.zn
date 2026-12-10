@@ -68,11 +68,7 @@ use std.c.windows.windef;
     allocation_type: WinDWORD,
     protect: WinDWORD,
   ) *void;
-  pub extern fn VirtualFree(
-    address: *void,
-    size: c_size_t,
-    free_type: WinDWORD,
-  ) WinBOOL;
+  pub extern fn VirtualFree(address: *void, size: c_size_t, free_type: WinDWORD) WinBOOL;
   pub extern fn VirtualProtect(
     address: *void,
     size: c_size_t,

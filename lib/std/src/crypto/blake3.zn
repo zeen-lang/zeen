@@ -1,7 +1,16 @@
-use std.string;
 use std.crypto.hash;
+use std.string;
 
-const BLAKE3_IV: [8]u32 = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
+const BLAKE3_IV: [8]u32 = {
+  0x6a09e667,
+  0xbb67ae85,
+  0x3c6ef372,
+  0xa54ff53a,
+  0x510e527f,
+  0x9b05688c,
+  0x1f83d9ab,
+  0x5be0cd19,
+};
 const BLAKE3_PERMUTATION: [16]usize = {2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8};
 
 const CHUNK_START: u32 = 1;
@@ -10,7 +19,7 @@ const PARENT: u32 = 4;
 const ROOT: u32 = 8;
 
 fn rotr32(x: u32, n: u32) u32 {
-  return (x >> n) | (x << (32 - n));
+  return x >> n | x << 32 - n;
 }
 
 fn g32(v: *[16]u32, a: usize, b: usize, c: usize, d: usize, x: u32, y: u32) {
@@ -32,13 +41,13 @@ fn compress(cv: [8]u32, block: [16]u32, counter: u64, block_len: u32, flags: u32
   while (i < 8) {
     v[i] = cv[i];
     i += 1;
-  };
+  }
 
   i = 0;
   while (i < 4) {
     v[8 + i] = BLAKE3_IV[i];
     i += 1;
-  };
+  }
 
   v[12] = @as(u32, counter & 0xFFFFFFFF);
   v[13] = @as(u32, counter >> 32);
@@ -62,12 +71,12 @@ fn compress(cv: [8]u32, block: [16]u32, counter: u64, block_len: u32, flags: u32
       while (i < 16) {
         next[i] = m[BLAKE3_PERMUTATION[i]];
         i += 1;
-      };
+      }
       m = next;
-    };
+    }
 
     round += 1;
-  };
+  }
 
   let out: [16]u32 = {0; 16};
 
@@ -76,7 +85,7 @@ fn compress(cv: [8]u32, block: [16]u32, counter: u64, block_len: u32, flags: u32
     out[i] = v[i] ^ v[i + 8];
     out[8 + i] = v[8 + i] ^ cv[i];
     i += 1;
-  };
+  }
 
   return out;
 }
@@ -87,7 +96,7 @@ fn chunk_output(input: []const char, counter: u64, root: bool) [16]u32 {
 
   if (blocks == 0) {
     blocks = 1;
-  };
+  }
 
   let block: usize = 0;
   while (block < blocks) {
@@ -96,47 +105,47 @@ fn chunk_output(input: []const char, counter: u64, root: bool) [16]u32 {
 
     if (take > 64) {
       take = 64;
-    };
+    }
 
     const last = block + 1 == blocks;
     let flags: u32 = 0;
 
     if (block == 0) {
       flags = flags | CHUNK_START;
-    };
+    }
 
     if (last) {
       flags = flags | CHUNK_END;
-    };
+    }
 
     if (last && root) {
       flags = flags | ROOT;
-    };
+    }
 
     let m: [16]u32 = {0; 16};
     let i: usize = 0;
 
     while (i < take) {
-      const shift = @as(u32, (i % 4) * 8);
+      const shift = @as(u32, i % 4 * 8);
 
-      m[i / 4] = m[i / 4] | (@as(u32, input[offset + i]) << shift);
+      m[i / 4] = m[i / 4] | @as(u32, input[offset + i]) << shift;
       i += 1;
-    };
+    }
 
     const out = compress(cv, m, counter, @as(u32, take), flags);
 
     if (last) {
       return out;
-    };
+    }
 
     i = 0;
     while (i < 8) {
       cv[i] = out[i];
       i += 1;
-    };
+    }
 
     block += 1;
-  };
+  }
 
   return compress(cv, {0; 16}, counter, 0, CHUNK_END);
 }
@@ -147,7 +156,7 @@ fn left_len(len: usize) usize {
 
   while (power * 2 <= full_chunks) {
     power *= 2;
-  };
+  }
 
   return power * 1024;
 }
@@ -160,13 +169,13 @@ fn parent_output(left: [8]u32, right: [8]u32, root: bool) [16]u32 {
     m[i] = left[i];
     m[8 + i] = right[i];
     i += 1;
-  };
+  }
 
   let flags: u32 = PARENT;
 
   if (root) {
     flags = flags | ROOT;
-  };
+  }
 
   return compress(BLAKE3_IV, m, 0, 64, flags);
 }
@@ -180,10 +189,10 @@ fn subtree_cv(input: []const char, counter: u64) [8]u32 {
     while (i < 8) {
       cv[i] = out[i];
       i += 1;
-    };
+    }
 
     return cv;
-  };
+  }
 
   const split = left_len(input.len);
   const left = subtree_cv(input[0..split], counter);
@@ -195,7 +204,7 @@ fn subtree_cv(input: []const char, counter: u64) [8]u32 {
   while (i < 8) {
     cv[i] = out[i];
     i += 1;
-  };
+  }
 
   return cv;
 }
@@ -203,7 +212,7 @@ fn subtree_cv(input: []const char, counter: u64) [8]u32 {
 fn root_output(input: []const char) [16]u32 {
   if (input.len <= 1024) {
     return chunk_output(input, 0, true);
-  };
+  }
 
   const split = left_len(input.len);
   const left = subtree_cv(input[0..split], 0);
@@ -212,8 +221,7 @@ fn root_output(input: []const char) [16]u32 {
   return parent_output(left, right, true);
 }
 
-pub struct Blake3 {
-}
+pub struct Blake3 {}
 
 implement Blake3 {
   pub fn digest(data: []const char) [32]char {
@@ -222,9 +230,9 @@ implement Blake3 {
     let i: usize = 0;
 
     while (i < 32) {
-      out[i] = @as(char, full[i / 4] >> @as(u32, (i % 4) * 8));
+      out[i] = @as(char, full[i / 4] >> @as(u32, i % 4 * 8));
       i += 1;
-    };
+    }
 
     return out;
   }

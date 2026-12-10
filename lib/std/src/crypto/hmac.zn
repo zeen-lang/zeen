@@ -12,15 +12,15 @@ fn pad_key256(key: []const char) [64]char {
     while (i < 32) {
       block[i] = hashed[i];
       i += 1;
-    };
+    }
   } else {
     let i: usize = 0;
 
     while (i < key.len) {
       block[i] = key[i];
       i += 1;
-    };
-  };
+    }
+  }
 
   return block;
 }
@@ -35,15 +35,15 @@ fn pad_key512(key: []const char) [128]char {
     while (i < 64) {
       block[i] = hashed[i];
       i += 1;
-    };
+    }
   } else {
     let i: usize = 0;
 
     while (i < key.len) {
       block[i] = key[i];
       i += 1;
-    };
-  };
+    }
+  }
 
   return block;
 }
@@ -55,7 +55,7 @@ fn xor_pad256(key: [64]char, pad: u8) [64]char {
   while (i < 64) {
     out[i] = @as(char, @as(u8, key[i]) ^ pad);
     i += 1;
-  };
+  }
 
   return out;
 }
@@ -67,7 +67,7 @@ fn xor_pad512(key: [128]char, pad: u8) [128]char {
   while (i < 128) {
     out[i] = @as(char, @as(u8, key[i]) ^ pad);
     i += 1;
-  };
+  }
 
   return out;
 }

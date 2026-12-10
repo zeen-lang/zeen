@@ -31,7 +31,7 @@ pub struct c_tm {
   pub tm_year: c_int,
   pub tm_wday: c_int,
   pub tm_yday: c_int,
-  pub tm_isdst: c_int
+  pub tm_isdst: c_int,
 }
 
 // struct timespec: tv_sec is time_t, tv_nsec is long on every supported target.
@@ -75,4 +75,9 @@ pub extern fn gmtime(timer: *const c_time_t) *c_tm;
 pub extern fn localtime(timer: *const c_time_t) *c_tm;
 pub extern fn asctime(tm: *const c_tm) *char;
 pub extern fn ctime(timer: *const c_time_t) *char;
-pub extern fn strftime( buf: [*]char, max_size: c_size_t, fmt: [*]const char, tm: *const c_tm) c_size_t;
+pub extern fn strftime(
+  buf: [*]char,
+  max_size: c_size_t,
+  fmt: [*]const char,
+  tm: *const c_tm,
+) c_size_t;

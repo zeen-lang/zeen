@@ -1,8 +1,8 @@
-use std.string;
 use std.collections.list;
+use std.fmt;
 use std.io;
 use std.net;
-use std.fmt;
+use std.string;
 use std.url;
 
 comptime MaxRequestBodySize = 8 * 1024 * 1024;
@@ -58,10 +58,10 @@ implement Headers {
           return Option.Some((*h).value.clone());
         },
         .None => {},
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return Option.None;
   }
@@ -72,7 +72,7 @@ fn lower_byte(c: char) char {
 
   if (v >= @as(u32, 'A') && v <= @as(u32, 'Z')) {
     return @as(char, v + 32);
-  };
+  }
 
   return c;
 }
@@ -80,17 +80,17 @@ fn lower_byte(c: char) char {
 fn header_name_eq(a: *const String, b: []const char) bool {
   if (a.len() != b.len) {
     return false;
-  };
+  }
 
   let i: usize = 0;
 
   while (i < b.len) {
     if (lower_byte(a.get(i).unwrap()) != lower_byte(b.ptr[i])) {
       return false;
-    };
+    }
 
     i += 1;
-  };
+  }
 
   return true;
 }
@@ -773,15 +773,19 @@ implement Client {
 
     if (parsed.is_none()) {
       return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad url"));
-    };
+    }
 
     const target = parsed.unwrap();
 
     if (!is_http_scheme(target.scheme())) {
       return Result.Err(IoError.new(IoErrorKind.Unsupported, "only http is supported"));
-    };
+    }
 
-    const port = if (target.port().is_some()) { target.port().unwrap() } else { @as(u16, 80) };
+    const port = if (target.port().is_some()) {
+      target.port().unwrap()
+    } else {
+      @as(u16, 80)
+    };
     const addr = SocketAddr.resolve(target.host(), port)?;
     let stream = TcpStream.connect(&addr)?;
 
@@ -798,7 +802,7 @@ implement Client {
 fn is_http_scheme(scheme: []const char) bool {
   if (scheme.len != 4) {
     return false;
-  };
+  }
 
   return lower_byte(scheme.ptr[0]) == 'h'
     && lower_byte(scheme.ptr[1]) == 't'
@@ -819,7 +823,12 @@ fn method_name(method: Method) []const char {
   };
 }
 
-fn build_request(method: Method, url: *const Url, headers: *const Headers, body: []const char) String {
+fn build_request(
+  method: Method,
+  url: *const Url,
+  headers: *const Headers,
+  body: []const char,
+) String {
   let out = String.new();
   out.push_str(method_name(method));
   out.push(' ');
@@ -831,7 +840,7 @@ fn build_request(method: Method, url: *const Url, headers: *const Headers, body:
       out.push_str(query);
     },
     .None => {},
-  };
+  }
 
   out.push_str(" HTTP/1.1\r\n");
 
@@ -842,10 +851,10 @@ fn build_request(method: Method, url: *const Url, headers: *const Headers, body:
     if (url.port().is_some() && url.port().unwrap() != 80) {
       out.push(':');
       Fmt.write_uint(&out, @as(u64, url.port().unwrap()));
-    };
+    }
 
     out.push_str("\r\n");
-  };
+  }
 
   let i: usize = 0;
 
@@ -856,7 +865,7 @@ fn build_request(method: Method, url: *const Url, headers: *const Headers, body:
     out.push_str((*header).value.slice(..));
     out.push_str("\r\n");
     i += 1;
-  };
+  }
 
   out.push_str("Connection: close\r\n");
 
@@ -864,7 +873,7 @@ fn build_request(method: Method, url: *const Url, headers: *const Headers, body:
     out.push_str("Content-Length: ");
     Fmt.write_uint(&out, @as(u64, body.len));
     out.push_str("\r\n");
-  };
+  }
 
   out.push_str("\r\n");
   out.push_str(body);
@@ -877,7 +886,7 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
   if (split.is_none()) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad response"));
-  };
+  }
 
   const at = split.unwrap();
   const body_start = at + 4;
@@ -888,14 +897,14 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
   if (lines.is_empty()) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "empty response"));
-  };
+  }
 
   const status_line = String.from(lines.get_ptr(0).unwrap().trim_end());
   const parts = status_line.split(' ');
 
   if (parts.len() < 2) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status line"));
-  };
+  }
 
   const status = parse_status(parts.get_ptr(1).unwrap())?;
   let headers = Headers.new();
@@ -907,7 +916,7 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
     if (text.len == 0) {
       break;
-    };
+    }
 
     switch (find_colon(text)) {
       .Some(colon) => {
@@ -920,14 +929,16 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
       .None => {
         return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad header line"));
       },
-    };
+    }
 
     i += 1;
-  };
+  }
 
   if (method == Method.Head || status == 204 || status == 304) {
-    return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = String.new() });
-  };
+    return Result.Ok(
+      ClientResponse { .status = status, .headers = headers, ._body = String.new() },
+    );
+  }
 
   let chunked = false;
   const encoding = headers.get("transfer-encoding");
@@ -937,13 +948,13 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
     if (contains_ci(encoding_text.slice(..), "chunked")) {
       chunked = true;
-    };
-  };
+    }
+  }
 
   if (chunked) {
     const body = decode_chunked(body_raw)?;
     return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = body });
-  };
+  }
 
   const length = headers.get("content-length");
 
@@ -953,25 +964,27 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
     if (parsed.is_none()) {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad content length"));
-    };
+    }
 
     const want = parsed.unwrap();
 
     if (want > @as(u64, body_raw.len)) {
       return Result.Err(IoError.new(IoErrorKind.UnexpectedEof, "short response body"));
-    };
+    }
 
     const body = String.from(body_raw[0..@as(usize, want)]);
     return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = body });
-  };
+  }
 
-  return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = String.from(body_raw) });
+  return Result.Ok(
+    ClientResponse { .status = status, .headers = headers, ._body = String.from(body_raw) },
+  );
 }
 
 fn parse_status(text: *String) Result[u16, IoError] {
   if (text.len() != 3) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
-  };
+  }
 
   let value: u32 = 0;
   let i: usize = 0;
@@ -981,11 +994,11 @@ fn parse_status(text: *String) Result[u16, IoError] {
 
     if (c < @as(u32, '0') || c > @as(u32, '9')) {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
-    };
+    }
 
     value = value * 10 + (c - @as(u32, '0'));
     i += 1;
-  };
+  }
 
   return Result.Ok(@as(u16, value));
 }
@@ -999,7 +1012,7 @@ fn decode_chunked(raw: []const char) Result[String, IoError] {
 
     if (line_end.is_none()) {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk"));
-    };
+    }
 
     const line = raw[pos..line_end.unwrap()];
     const size = parse_chunk_size(line, raw.len)?;
@@ -1007,21 +1020,21 @@ fn decode_chunked(raw: []const char) Result[String, IoError] {
 
     if (size == 0) {
       break;
-    };
+    }
 
     if (pos + size + 2 > raw.len) {
       return Result.Err(IoError.new(IoErrorKind.UnexpectedEof, "short chunk"));
-    };
+    }
 
     out.push_str(raw[pos..pos + size]);
     pos += size;
 
     if (raw.ptr[pos] != '\r' || raw.ptr[pos + 1] != '\n') {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk terminator"));
-    };
+    }
 
     pos += 2;
-  };
+  }
 
   return Result.Ok(out);
 }
@@ -1036,31 +1049,31 @@ fn parse_chunk_size(line: []const char, limit: usize) Result[usize, IoError] {
 
     if (c == ';' || c == ' ' || c == '\t') {
       break;
-    };
+    }
 
     const digit = hex_value(c);
 
     if (digit.is_none()) {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk size"));
-    };
+    }
 
     if (value > @as(u64, limit) / 16) {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "chunk too large"));
-    };
+    }
 
     value = value * 16 + @as(u64, digit.unwrap());
 
     if (value > @as(u64, limit)) {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "chunk too large"));
-    };
+    }
 
     digits += 1;
     i += 1;
-  };
+  }
 
   if (digits == 0) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk size"));
-  };
+  }
 
   return Result.Ok(@as(usize, value));
 }
@@ -1070,15 +1083,15 @@ fn hex_value(c: char) Option[u32] {
 
   if (value >= @as(u32, '0') && value <= @as(u32, '9')) {
     return Option.Some(value - @as(u32, '0'));
-  };
+  }
 
   if (value >= @as(u32, 'a') && value <= @as(u32, 'f')) {
     return Option.Some(value - @as(u32, 'a') + 10);
-  };
+  }
 
   if (value >= @as(u32, 'A') && value <= @as(u32, 'F')) {
     return Option.Some(value - @as(u32, 'A') + 10);
-  };
+  }
 
   return Option.None;
 }
@@ -1089,10 +1102,10 @@ fn find_crlf(text: []const char, from: usize) Option[usize] {
   while (i + 1 < text.len) {
     if (text.ptr[i] == '\r' && text.ptr[i + 1] == '\n') {
       return Option.Some(i);
-    };
+    }
 
     i += 1;
-  };
+  }
 
   return Option.None;
 }
@@ -1100,7 +1113,7 @@ fn find_crlf(text: []const char, from: usize) Option[usize] {
 fn contains_ci(text: []const char, needle: []const char) bool {
   if (needle.len == 0 || text.len < needle.len) {
     return false;
-  };
+  }
 
   let i: usize = 0;
 
@@ -1112,17 +1125,17 @@ fn contains_ci(text: []const char, needle: []const char) bool {
       if (lower_byte(text.ptr[i + k]) != lower_byte(needle.ptr[k])) {
         same = false;
         break;
-      };
+      }
 
       k += 1;
-    };
+    }
 
     if (same) {
       return true;
-    };
+    }
 
     i += 1;
-  };
+  }
 
   return false;
 }
@@ -1140,7 +1153,7 @@ implement HttpServer {
       .Err(e) => {
         return Result.Err(e);
       },
-    };
+    }
   }
 
   /// Next incoming connection, waits until one arrives.
@@ -1171,16 +1184,16 @@ implement HttpServer {
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
 
       if (head.contains_str("\r\n\r\n")) {
         break;
-      };
+      }
 
       if (head.len() > 8192) {
         return Result.Err(IoError.new(IoErrorKind.InvalidData, "header too large"));
-      };
-    };
+      }
+    }
 
     return parse_request(&head, stream);
   }
@@ -1191,7 +1204,7 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
 
   if (lines.is_empty()) {
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "empty request"));
-  };
+  }
 
   const request_line = String.from(lines.get_ptr(0).unwrap().trim_end());
   const parts = request_line.split(' ');
@@ -1201,14 +1214,14 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
     .None => {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad request line"));
     },
-  };
+  }
 
   switch (parts.get_ptr(1)) {
     .Some(_) => {},
     .None => {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad request line"));
     },
-  };
+  }
 
   const method = parse_method(parts.get_ptr(0).unwrap());
   const path = parts.get_ptr(1).unwrap().clone();
@@ -1224,39 +1237,40 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
 
         if (text.len == 0) {
           break;
-        };
+        }
 
         switch (find_colon(text)) {
           .Some(at) => {
             const vs = at + 1;
-            mut_headers.push(String.from(trim_view(text.ptr, at)), String.from(trim_view(text.ptr + vs, text.len - vs)));
+            mut_headers.push(
+              String.from(trim_view(text.ptr, at)),
+              String.from(trim_view(text.ptr + vs, text.len - vs)),
+            );
           },
           .None => {
             return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad header line"));
           },
-        };
+        }
       },
       .None => {},
-    };
+    }
 
     i += 1;
-  };
+  }
 
   let need: usize = 0;
 
   switch (mut_headers.get("content-length")) {
-    .Some(raw) => {
-      switch (parse_digits(&raw)) {
-        .Some(n) => {
-          need = n;
-        },
-        .None => {
-          return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad content length"));
-        },
-      };
+    .Some(raw) => switch (parse_digits(&raw)) {
+      .Some(n) => {
+        need = n;
+      },
+      .None => {
+        return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad content length"));
+      },
     },
     .None => {},
-  };
+  }
 
   let from: usize = 0;
 
@@ -1267,7 +1281,7 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
     .None => {
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad request"));
     },
-  };
+  }
   const buffered = head.len() - from;
   let body = String.from(head.slice(..)[from..head.len()]);
 
@@ -1277,45 +1291,47 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
       .Err(e) => {
         return Result.Err(e);
       },
-    };
-  };
+    }
+  }
 
-  return Result.Ok(Request {
-    .method = method,
-    .path = path,
-    .headers = mut_headers,
-    .body = body,
-  });
+  return Result.Ok(
+    Request {
+      .method = method,
+      .path = path,
+      .headers = mut_headers,
+      .body = body,
+    },
+  );
 }
 
 fn parse_method(token: *String) Method {
-  if ((*token) == String.from("GET")) {
+  if (*token == String.from("GET")) {
     return Method.Get;
-  };
+  }
 
-  if ((*token) == String.from("POST")) {
+  if (*token == String.from("POST")) {
     return Method.Post;
-  };
+  }
 
-  if ((*token) == String.from("PUT")) {
+  if (*token == String.from("PUT")) {
     return Method.Put;
-  };
+  }
 
-  if ((*token) == String.from("DELETE")) {
+  if (*token == String.from("DELETE")) {
     return Method.Delete;
-  };
+  }
 
-  if ((*token) == String.from("PATCH")) {
+  if (*token == String.from("PATCH")) {
     return Method.Patch;
-  };
+  }
 
-  if ((*token) == String.from("HEAD")) {
+  if (*token == String.from("HEAD")) {
     return Method.Head;
-  };
+  }
 
-  if ((*token) == String.from("OPTIONS")) {
+  if (*token == String.from("OPTIONS")) {
     return Method.Options;
-  };
+  }
 
   return Method.Unknown;
 }
@@ -1326,10 +1342,10 @@ fn find_colon(s: []const char) Option[usize] {
   while (i < s.len) {
     if (s.ptr[i] == ':') {
       return Option.Some(i);
-    };
+    }
 
     i += 1;
-  };
+  }
 
   return Option.None;
 }
@@ -1340,20 +1356,20 @@ fn trim_view(ptr: [*]const char, len: usize) []const char {
   while (start < len) {
     if (ptr[start] != ' ' && ptr[start] != '\t') {
       break;
-    };
+    }
 
     start += 1;
-  };
+  }
 
   let end = len;
 
   while (end > start) {
     if (ptr[end - 1] != ' ' && ptr[end - 1] != '\t') {
       break;
-    };
+    }
 
     end -= 1;
-  };
+  }
 
   ptr[start..end]
 }
@@ -1363,7 +1379,7 @@ fn parse_digits(s: *const String) Option[usize] {
 
   if (len == 0) {
     return Option.None;
-  };
+  }
 
   const max: u64 = @as(u64, MaxRequestBodySize);
   const cutoff = max / @as(u64, 10);
@@ -1377,17 +1393,17 @@ fn parse_digits(s: *const String) Option[usize] {
 
     if (d < @as(u64, '0') || d > @as(u64, '9')) {
       return Option.None;
-    };
+    }
 
     const digit = d - @as(u64, '0');
 
-    if (num > cutoff || (num == cutoff && digit > cutlim)) {
+    if (num > cutoff || num == cutoff && digit > cutlim) {
       return Option.None;
-    };
+    }
 
     num = num * 10 + digit;
     i += 1;
-  };
+  }
 
   return Option.Some(@as(usize, num));
 }

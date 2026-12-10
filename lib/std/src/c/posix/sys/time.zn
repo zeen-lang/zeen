@@ -1,5 +1,5 @@
-use std.c.types;
 use std.c.time;
+use std.c.types;
 
 // suseconds_t is `long` except on Darwin where it is `int`.
 @os[darwin] {

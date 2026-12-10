@@ -5,11 +5,11 @@ use std.time;
 pub use std.sync;
 
 @os[windows] {
-  use std.c.windows.windef;
-  use std.c.windows.winbase;
-  use std.c.windows.processthreadsapi;
   use std.c.windows.fileapi;
+  use std.c.windows.processthreadsapi;
   use std.c.windows.synchapi;
+  use std.c.windows.winbase;
+  use std.c.windows.windef;
 
   alias NativeThread = WinHANDLE;
 } else {
@@ -28,7 +28,7 @@ struct SpawnPacket[T, F] {
     let packet = @as(*SpawnPacket[T, F], arg);
     let owned = *packet;
     let out = owned.f();
-    *(owned.slot) = out;
+    *owned.slot = out;
     Allocator.dealloc(arg);
     return 0;
   }
@@ -37,7 +37,7 @@ struct SpawnPacket[T, F] {
     let packet = @as(*SpawnPacket[T, F], arg);
     let owned = *packet;
     const out = owned.f();
-    *(owned.slot) = out;
+    *owned.slot = out;
     Allocator.dealloc(arg);
     return nullptr;
   }
@@ -65,7 +65,7 @@ pub struct Thread {
 
       if (handle == nullptr) {
         @panic("spawn failed");
-      };
+      }
 
       return JoinHandle { .native = handle, .slot = slot, .done = false };
     } else {
@@ -74,7 +74,7 @@ pub struct Thread {
 
       if (rc != 0) {
         @panic("spawn failed");
-      };
+      }
 
       return JoinHandle { .native = tid, .slot = slot, .done = false };
     }
@@ -125,7 +125,7 @@ implement[T] Drop : JoinHandle[T] {
   fn drop(self) {
     if (self.done) {
       return;
-    };
+    }
 
     @os[windows] {
       let _ = CloseHandle(self.native);

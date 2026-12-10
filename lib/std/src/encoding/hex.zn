@@ -20,7 +20,7 @@ pub struct Hex {
   pub fn decode(data: []const char) Option[String] {
     if (data.len % 2 != 0) {
       return Option.None;
-    };
+    }
 
     let out = String.new();
     let i: usize = 0;
@@ -30,8 +30,8 @@ pub struct Hex {
       const lo = data[i + 1].to_digit(16);
       if (hi.is_none() || lo.is_none()) {
         return Option.None;
-      };
-      out.push(@as(char, (hi.unwrap() << 4) | lo.unwrap()));
+      }
+      out.push(@as(char, hi.unwrap() << 4 | lo.unwrap()));
       i += 2;
     }
 

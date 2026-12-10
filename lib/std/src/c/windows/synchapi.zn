@@ -46,10 +46,7 @@ use std.c.windows.windef;
   pub extern fn ReleaseSRWLockExclusive(lock: *WinSrwLock) void;
   pub extern fn ReleaseSRWLockShared(lock: *WinSrwLock) void;
 
-  pub extern fn WaitForSingleObject(
-    handle: WinHANDLE,
-    ms: WinDWORD,
-  ) WinDWORD;
+  pub extern fn WaitForSingleObject(handle: WinHANDLE, ms: WinDWORD) WinDWORD;
   pub extern fn WaitForMultipleObjects(
     n_count: WinDWORD,
     handles: [*]const WinHANDLE,
@@ -74,11 +71,7 @@ use std.c.windows.windef;
   pub extern fn ResetEvent(event: WinHANDLE) WinBOOL;
 
   // Mutexes
-  pub extern fn CreateMutexA(
-    attr: *void,
-    initial_owner: WinBOOL,
-    name: [*]const c_char,
-  ) WinHANDLE;
+  pub extern fn CreateMutexA(attr: *void, initial_owner: WinBOOL, name: [*]const c_char) WinHANDLE;
   pub extern fn CreateMutexW(
     attr: *void,
     initial_owner: WinBOOL,

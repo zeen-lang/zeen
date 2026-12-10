@@ -1,5 +1,5 @@
-use std.c.types;
 use std.c.stdlib;
+use std.c.types;
 
 @os[windows] {
   use std.c.windows.ntsecapi;
@@ -11,12 +11,12 @@ pub struct Random {
   pub fn fill_bytes(buf: []char) void {
     if (buf.len == 0) {
       return;
-    };
+    }
 
     @os[windows] {
       if (SystemFunction036(@as(*void, &buf[0]), @as(c_ulong, buf.len)) == 0) {
         @panic("system random source failed");
-      };
+      }
     } else {
       @os[linux | android] {
         let filled: usize = 0;
@@ -26,10 +26,10 @@ pub struct Random {
 
           if (got <= 0) {
             @panic("system random source failed");
-          };
+          }
 
           filled += @as(usize, got);
-        };
+        }
       } else {
         arc4random_buf(@as(*void, &buf[0]), buf.len);
       }
@@ -46,9 +46,9 @@ pub struct Random {
     let i: usize = 0;
 
     while (i < 8) {
-      value = (value << 8) | @as(u64, bytes[i]);
+      value = value << 8 | @as(u64, bytes[i]);
       i += 1;
-    };
+    }
 
     return value;
   }
@@ -62,14 +62,14 @@ pub struct Random {
   pub fn below(upper: u64) u64 {
     if (upper <= 1) {
       return 0;
-    };
+    }
 
     const tail = (@as(u64, 0) - upper) % upper;
     let value = Random.next_u64();
 
     while (value < tail) {
       value = Random.next_u64();
-    };
+    }
 
     return value % upper;
   }
@@ -91,6 +91,6 @@ pub struct Random {
 
       items[i] = items[j];
       items[j] = temp;
-    };
+    }
   }
 }

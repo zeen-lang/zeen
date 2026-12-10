@@ -44,10 +44,10 @@ implement CString {
     while (i < s.len) {
       if (s.ptr[i] == '\0') {
         return Option.None;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     let buf = @as([*]char, Allocator.alloc(s.len + 1));
     let j: usize = 0;
@@ -55,7 +55,7 @@ implement CString {
     while (j < s.len) {
       buf[j] = s.ptr[j];
       j += 1;
-    };
+    }
 
     buf[s.len] = '\0';
 

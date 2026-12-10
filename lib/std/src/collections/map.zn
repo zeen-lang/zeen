@@ -8,7 +8,7 @@ fn next_pow2(n: usize) usize {
 
   while (cap < n) {
     cap <<= @as(usize, 1);
-  };
+  }
 
   cap
 }
@@ -17,7 +17,11 @@ fn bucket_index(hash: u64, cap: usize) usize {
   @as(usize, hash % @as(u64, cap))
 }
 
-fn find_in_bucket[K: Hash + Eq, V](bucket: *List[BucketEntry[K, V]], key: *const K, hash: u64) Option[usize] {
+fn find_in_bucket[K: Hash + Eq, V](
+  bucket: *List[BucketEntry[K, V]],
+  key: *const K,
+  hash: u64,
+) Option[usize] {
   const len = bucket.len();
   let idx: usize = 0;
 
@@ -27,10 +31,10 @@ fn find_in_bucket[K: Hash + Eq, V](bucket: *List[BucketEntry[K, V]], key: *const
         return Option.Some(idx);
       },
       .None => {},
-    };
+    }
 
     idx += 1;
-  };
+  }
 
   return Option.None;
 }
@@ -76,7 +80,7 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
     while (idx < cap) {
       buckets.push(List#[BucketEntry[K, V]].new());
       idx += 1;
-    };
+    }
 
     Self {
       .buckets = buckets,
@@ -87,14 +91,20 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
   /// Empty map with room for `cap` entries.
   pub fn with_capacity(cap: usize) Self {
-    let cap = next_pow2(if (cap < InitialMapCapacity) { InitialMapCapacity } else { cap });
+    let cap = next_pow2(
+      if (cap < InitialMapCapacity) {
+        InitialMapCapacity
+      } else {
+        cap
+      },
+    );
     let buckets = List#[List[BucketEntry[K, V]]].with_capacity(cap);
 
     let idx: usize = 0;
     while (idx < cap) {
       buckets.push(List#[BucketEntry[K, V]].new());
       idx += 1;
-    };
+    }
 
     Self {
       .buckets = buckets,
@@ -126,10 +136,10 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
       switch (self.buckets.get_ptr(idx)) {
         .Some(bucket) => bucket.clear(),
         .None => {},
-      };
+      }
 
       idx += 1;
-    };
+    }
 
     self._len = 0;
   }
@@ -138,17 +148,15 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
   pub fn contains_key(*const self, key: *const K) bool {
     if (self._capacity == 0) {
       return false;
-    };
+    }
 
     const hash = key.hash();
     const idx = bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
-      .Some(bucket) => {
-        switch (find_in_bucket(bucket, key, hash)) {
-          .Some(_) => true,
-          .None => false,
-        }
+      .Some(bucket) => switch (find_in_bucket(bucket, key, hash)) {
+        .Some(_) => true,
+        .None => false,
       },
       .None => false,
     }
@@ -158,22 +166,18 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
   pub fn get(*const self, key: *const K) Option[*const V] {
     if (self._capacity == 0) {
       return Option.None;
-    };
+    }
 
     const hash = key.hash();
     const idx = bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
-      .Some(bucket) => {
-        switch (find_in_bucket(bucket, key, hash)) {
-          .Some(pos) => {
-            switch (bucket.get_ptr(pos)) {
-              .Some(entry) => Option.Some(entry.value_const_ptr()),
-              .None => Option.None,
-            }
-          },
+      .Some(bucket) => switch (find_in_bucket(bucket, key, hash)) {
+        .Some(pos) => switch (bucket.get_ptr(pos)) {
+          .Some(entry) => Option.Some(entry.value_const_ptr()),
           .None => Option.None,
-        }
+        },
+        .None => Option.None,
       },
       .None => Option.None,
     }
@@ -183,22 +187,18 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
   pub fn get_mut(*self, key: *const K) Option[*V] {
     if (self._capacity == 0) {
       return Option.None;
-    };
+    }
 
     let hash = key.hash();
     let idx = bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
-      .Some(bucket) => {
-        switch (find_in_bucket(bucket, key, hash)) {
-          .Some(pos) => {
-            switch (bucket.get_ptr(pos)) {
-              .Some(entry) => Option.Some(entry.value_ptr()),
-              .None => Option.None,
-            }
-          },
+      .Some(bucket) => switch (find_in_bucket(bucket, key, hash)) {
+        .Some(pos) => switch (bucket.get_ptr(pos)) {
+          .Some(entry) => Option.Some(entry.value_ptr()),
           .None => Option.None,
-        }
+        },
+        .None => Option.None,
       },
       .None => Option.None,
     }
@@ -214,20 +214,18 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
     switch (self.buckets.get_ptr(idx)) {
       .Some(bucket) => {
         switch (find_in_bucket(bucket, &key, hash)) {
-          .Some(pos) => {
-            switch (bucket.get_ptr(pos)) {
-              .Some(entry) => {
-                const old = (*entry).value;
-                (*entry).value = value;
+          .Some(pos) => switch (bucket.get_ptr(pos)) {
+            .Some(entry) => {
+              const old = (*entry).value;
+              (*entry).value = value;
 
-                let _drop_key = key;
-                return Option.Some(old);
-              },
-              .None => {},
-            };
+              let _drop_key = key;
+              return Option.Some(old);
+            },
+            .None => {},
           },
           .None => {},
-        };
+        }
 
         bucket.push(BucketEntry { .hash = hash, .key = key, .value = value });
         self._len += 1;
@@ -248,19 +246,17 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
       switch (self.buckets.get_ptr(idx)) {
         .Some(bucket) => switch (find_in_bucket(bucket, &key, hash)) {
-          .Some(pos) => {
-            switch (bucket.get_ptr(pos)) {
-              .Some(entry) => {
-                found = entry;
-              },
-              .None => {},
-            };
+          .Some(pos) => switch (bucket.get_ptr(pos)) {
+            .Some(entry) => {
+              found = entry;
+            },
+            .None => {},
           },
           .None => {},
         },
         .None => {},
-      };
-    };
+      }
+    }
 
     return Entry {
       ._map = self,
@@ -277,7 +273,7 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
     while (idx < cap) {
       new_buckets.push(List#[BucketEntry[K, V]].new());
       idx += 1;
-    };
+    }
 
     self.buckets = new_buckets;
     self._capacity = cap;
@@ -287,11 +283,11 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
     if (self._capacity == 0) {
       self.init_buckets(InitialMapCapacity);
       return;
-    };
+    }
 
     if ((self._len + 1) * @as(usize, 4) > self._capacity * @as(usize, 3)) {
       self.grow();
-    };
+    }
   }
 
   fn grow(*self) {
@@ -302,7 +298,7 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
     while (idx < new_cap) {
       new_buckets.push(List#[BucketEntry[K, V]].new());
       idx += 1;
-    };
+    }
 
     let idx: usize = 0;
     while (idx < self._capacity) {
@@ -316,17 +312,17 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
                 switch (new_buckets.get_ptr(new_idx)) {
                   .Some(dest) => dest.push(entry),
                   .None => {},
-                };
+                }
               },
               .None => {},
-            };
-          };
+            }
+          }
         },
         .None => {},
-      };
+      }
 
       idx += 1;
-    };
+    }
 
     self.buckets = new_buckets;
     self._capacity = new_cap;
@@ -336,27 +332,23 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
   pub fn remove(*self, key: *const K) Option[V] {
     if (self._capacity == 0) {
       return Option.None;
-    };
+    }
 
     let hash = key.hash();
     let idx = bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
-      .Some(bucket) => {
-        switch (find_in_bucket(bucket, key, hash)) {
-          .Some(pos) => {
-            switch (bucket.remove(pos)) {
-              .Some(entry) => {
-                self._len -= 1;
+      .Some(bucket) => switch (find_in_bucket(bucket, key, hash)) {
+        .Some(pos) => switch (bucket.remove(pos)) {
+          .Some(entry) => {
+            self._len -= 1;
 
-                let _drop_key = entry.key;
-                return Option.Some(entry.value);
-              },
-              .None => Option.None,
-            }
+            let _drop_key = entry.key;
+            return Option.Some(entry.value);
           },
           .None => Option.None,
-        }
+        },
+        .None => Option.None,
       },
       .None => Option.None,
     }
@@ -366,25 +358,21 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
   pub fn remove_entry(*self, key: *const K) Option[BucketEntry[K, V]] {
     if (self._capacity == 0) {
       return Option.None;
-    };
+    }
 
     let hash = key.hash();
     let idx = bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
-      .Some(bucket) => {
-        switch (find_in_bucket(bucket, key, hash)) {
-          .Some(pos) => {
-            switch (bucket.remove(pos)) {
-              .Some(entry) => {
-                self._len -= 1;
-                return Option.Some(entry);
-              },
-              .None => Option.None,
-            }
+      .Some(bucket) => switch (find_in_bucket(bucket, key, hash)) {
+        .Some(pos) => switch (bucket.remove(pos)) {
+          .Some(entry) => {
+            self._len -= 1;
+            return Option.Some(entry);
           },
           .None => Option.None,
-        }
+        },
+        .None => Option.None,
       },
       .None => Option.None,
     }
@@ -404,7 +392,7 @@ implement[K: Hash + Eq, V] Entry[K, V] {
   pub fn and_modify[F: Callable(*V) void](self, f: F) Self {
     if (self._found != nullptr) {
       f(self._found.value_ptr());
-    };
+    }
 
     return self;
   }
@@ -413,7 +401,7 @@ implement[K: Hash + Eq, V] Entry[K, V] {
   pub fn or_insert(self, default: V) *V {
     if (self._found != nullptr) {
       return self._found.value_ptr();
-    };
+    }
 
     return self._map.push_entry(self._hash, self._key, default);
   }
@@ -422,7 +410,7 @@ implement[K: Hash + Eq, V] Entry[K, V] {
   pub fn or_insert_with[F: CallableOnce() V](self, f: F) *V {
     if (self._found != nullptr) {
       return self._found.value_ptr();
-    };
+    }
 
     return self._map.push_entry(self._hash, self._key, f());
   }
@@ -444,7 +432,7 @@ implement[K: Hash + Eq, V] Iterator : HashMapIter[K, V] {
         self._bucket += 1;
         self._pos = 0;
         continue;
-      };
+      }
 
       const at = self._pos;
       self._pos += 1;
@@ -454,8 +442,8 @@ implement[K: Hash + Eq, V] Iterator : HashMapIter[K, V] {
           return Option.Some(entry);
         },
         .None => {},
-      };
-    };
+      }
+    }
 
     return Option.None;
   }
@@ -489,7 +477,7 @@ implement[K: Hash + Eq, V] Iterator : HashMapIterMut[K, V] {
         self._bucket += 1;
         self._pos = 0;
         continue;
-      };
+      }
 
       const at = self._pos;
       self._pos += 1;
@@ -499,8 +487,8 @@ implement[K: Hash + Eq, V] Iterator : HashMapIterMut[K, V] {
           return Option.Some(value);
         },
         .None => {},
-      };
-    };
+      }
+    }
 
     return Option.None;
   }
@@ -534,7 +522,7 @@ implement[K: Hash + Eq, V] Iterator : HashMapKeys[K, V] {
       .None => {
         return Option.None;
       },
-    };
+    }
   }
 }
 
@@ -554,7 +542,7 @@ implement[K: Hash + Eq, V] Iterator : HashMapValues[K, V] {
       .None => {
         return Option.None;
       },
-    };
+    }
   }
 }
 
@@ -571,7 +559,7 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
         return bucket.len();
       },
       .None => {},
-    };
+    }
 
     return 0;
   }
@@ -586,7 +574,7 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
         .None => {},
       },
       .None => {},
-    };
+    }
 
     return Option.None;
   }
@@ -601,7 +589,7 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
         .None => {},
       },
       .None => {},
-    };
+    }
 
     return Option.None;
   }
@@ -614,11 +602,13 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
     switch (self.buckets.get_ptr(idx)) {
       .Some(bucket) => {
-        bucket.push(BucketEntry {
-          .hash = hash,
-          .key = key,
-          .value = value,
-        });
+        bucket.push(
+          BucketEntry {
+            .hash = hash,
+            .key = key,
+            .value = value,
+          },
+        );
         self._len += 1;
 
         switch (bucket.get_ptr(bucket.len() - 1)) {
@@ -626,10 +616,10 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
             return entry.value_ptr();
           },
           .None => {},
-        };
+        }
       },
       .None => {},
-    };
+    }
 
     return @as(*V, nullptr);
   }
@@ -661,13 +651,13 @@ implement[K: Hash + Eq, V] Iterator : OwnedHashMapIter[K, V] {
           const entry = bucket.pop();
           if (entry.is_some()) {
             return entry;
-          };
+          }
         },
         .None => {},
-      };
+      }
 
       self._bucket += 1;
-    };
+    }
 
     return Option.None;
   }
@@ -706,16 +696,16 @@ implement[K: Hash + Eq + Clone, V: Clone] Clone : HashMap[K, V] {
                 out.insert((*entry).key.clone(), (*entry).value.clone());
               },
               .None => {},
-            };
+            }
 
             pos += 1;
-          };
+          }
         },
         .None => {},
-      };
+      }
 
       idx += 1;
-    };
+    }
 
     out
   }

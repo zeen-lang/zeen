@@ -5,11 +5,11 @@ pub struct Allocator {
   /// Allocates `size` bytes, panics on failure.
   pub fn alloc(size: usize) *void {
     const ptr = G_ALLOC(size);
-    
+
     if (ptr == nullptr) {
       @panic("Null pointer appeared on std allocation");
-    };
-    
+    }
+
     ptr
   }
 
@@ -19,15 +19,14 @@ pub struct Allocator {
 
     if (ptr == nullptr) {
       @panic("Null pointer appeared on std allocation");
-    };
+    }
 
     ptr
   }
 
   /// Frees the allocation at `ptr`, ignores null.
   pub fn dealloc(ptr: *void) {
-    if (ptr != nullptr)
-      G_FREE(ptr);
+    if (ptr != nullptr) G_FREE(ptr)
   }
 
   /// Replaces the global allocator functions.
@@ -49,5 +48,5 @@ pub struct AllocatorInstance {
   /// Resize function.
   pub realloc: fn(*void, usize) *void,
   /// Free function.
-  pub free: fn(*void) void
+  pub free: fn(*void) void,
 }

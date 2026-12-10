@@ -24,7 +24,7 @@ pub struct Log {
   pub fn log(l: Level, msg: []const char) {
     if (@enumTag(l) >= @enumTag(level)) {
       @println("[{}] {}", l, msg);
-    };
+    }
   }
 
   /// Writes a debug message.

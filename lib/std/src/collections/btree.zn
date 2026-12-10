@@ -37,7 +37,7 @@ implement[K: Ord, V] BTreeMap[K, V] {
         return self._values.get_ptr(pos);
       },
       .None => {},
-    };
+    }
 
     return Option.None;
   }
@@ -49,7 +49,7 @@ implement[K: Ord, V] BTreeMap[K, V] {
         return self._values.get_ptr(pos);
       },
       .None => {},
-    };
+    }
 
     return Option.None;
   }
@@ -57,20 +57,18 @@ implement[K: Ord, V] BTreeMap[K, V] {
   /// Stores `value` under `key`, returning the previous value.
   pub fn insert(*self, key: K, value: V) Option[V] {
     switch (self._keys.binary_search(&key)) {
-      .Some(pos) => {
-        switch (self._values.get_ptr(pos)) {
-          .Some(slot) => {
-            const old = *slot;
-            *slot = value;
-            let _drop_key = key;
+      .Some(pos) => switch (self._values.get_ptr(pos)) {
+        .Some(slot) => {
+          const old = *slot;
+          *slot = value;
+          let _drop_key = key;
 
-            return Option.Some(old);
-          },
-          .None => {},
-        };
+          return Option.Some(old);
+        },
+        .None => {},
       },
       .None => {},
-    };
+    }
 
     const pos = self.insert_position(&key);
     self._keys.insert(pos, key);
@@ -88,7 +86,7 @@ implement[K: Ord, V] BTreeMap[K, V] {
         return self._values.remove(pos);
       },
       .None => {},
-    };
+    }
 
     return Option.None;
   }
@@ -128,8 +126,8 @@ implement[K: Ord, V] BTreeMap[K, V] {
         .None => {
           high = mid;
         },
-      };
-    };
+      }
+    }
 
     return low;
   }
@@ -168,7 +166,7 @@ implement[T: Ord] BTreeSet[T] {
         return false;
       },
       .None => {},
-    };
+    }
 
     const pos = self.insert_position(&value);
     self._items.insert(pos, value);
@@ -185,7 +183,7 @@ implement[T: Ord] BTreeSet[T] {
         return true;
       },
       .None => {},
-    };
+    }
 
     return false;
   }
@@ -219,8 +217,8 @@ implement[T: Ord] BTreeSet[T] {
         .None => {
           high = mid;
         },
-      };
-    };
+      }
+    }
 
     return low;
   }

@@ -1,13 +1,13 @@
 use std.alloc;
 use std.collections.deque;
 
-use std.c.types;
 use std.c.errno;
+use std.c.types;
 
 @os[windows] {
-  use std.c.windows.windef;
-  use std.c.windows.winbase;
   use std.c.windows.synchapi;
+  use std.c.windows.winbase;
+  use std.c.windows.windef;
 
   pub alias OsMutex = WinCriticalSection;
   alias OsRwLock = WinSrwLock;
@@ -38,7 +38,7 @@ implement[T] Mutex[T] {
       const rc = pthread_mutex_init(&m.os, nullptr);
       if (rc != 0) {
         @panic("mutex init failed");
-      };
+      }
     }
 
     return m;
@@ -52,7 +52,7 @@ implement[T] Mutex[T] {
       const rc = pthread_mutex_lock(&self.os);
       if (rc != 0) {
         @panic("mutex lock failed");
-      };
+      }
     }
 
     return MutexGuard { .lock = &self.os, .got = &self.data };
@@ -64,15 +64,15 @@ implement[T] Mutex[T] {
       let ok = TryEnterCriticalSection(&self.os);
       if (ok == 0) {
         return Option.None;
-      };
+      }
     } else {
       let rc = pthread_mutex_trylock(&self.os);
       if (rc == EBUSY) {
         return Option.None;
-      };
+      }
       if (rc != 0) {
         @panic("mutex try_lock failed");
-      };
+      }
     }
 
     return Option.Some(MutexGuard { .lock = &self.os, .got = &self.data });
@@ -96,7 +96,7 @@ implement[T] Drop : Mutex[T] {
   fn drop(self) {
     if (!self.open) {
       return;
-    };
+    }
 
     @os[windows] {
       DeleteCriticalSection(&self.os);
@@ -164,7 +164,7 @@ implement[T] RwLock[T] {
 
       if (rc != 0) {
         @panic("rwlock init failed");
-      };
+      }
 
       return m;
     }
@@ -179,7 +179,7 @@ implement[T] RwLock[T] {
 
       if (rc != 0) {
         @panic("rwlock read failed");
-      };
+      }
     }
 
     return RwReadGuard { .lock = &self.os, .got = &self.data };
@@ -192,17 +192,17 @@ implement[T] RwLock[T] {
 
       if (ok == 0) {
         return Option.None;
-      };
+      }
     } else {
       let rc = pthread_rwlock_tryrdlock(&self.os);
 
       if (rc == EBUSY) {
         return Option.None;
-      };
+      }
 
       if (rc != 0) {
         @panic("rwlock try_read failed");
-      };
+      }
     }
 
     return Option.Some(RwReadGuard { .lock = &self.os, .got = &self.data });
@@ -217,7 +217,7 @@ implement[T] RwLock[T] {
 
       if (rc != 0) {
         @panic("rwlock write failed");
-      };
+      }
     }
 
     return RwWriteGuard { .lock = &self.os, .got = &self.data };
@@ -230,17 +230,17 @@ implement[T] RwLock[T] {
 
       if (ok == 0) {
         return Option.None;
-      };
+      }
     } else {
       let rc = pthread_rwlock_trywrlock(&self.os);
 
       if (rc == EBUSY) {
         return Option.None;
-      };
+      }
 
       if (rc != 0) {
         @panic("rwlock try_write failed");
-      };
+      }
     }
 
     return Option.Some(RwWriteGuard { .lock = &self.os, .got = &self.data });
@@ -248,8 +248,7 @@ implement[T] RwLock[T] {
 
   /// Consumes the lock, returning the data.
   pub fn into_inner(self) T {
-    @os[windows] {
-    } else {
+    @os[windows] {} else {
       let _ = pthread_rwlock_destroy(&self.os);
     }
 
@@ -263,10 +262,9 @@ implement[T] Drop : RwLock[T] {
   fn drop(self) {
     if (!self.open) {
       return;
-    };
+    }
 
-    @os[windows] {
-    } else {
+    @os[windows] {} else {
       let _ = pthread_rwlock_destroy(&self.os);
     }
 
@@ -430,7 +428,7 @@ implement[T] Drop : Arc[T] {
       let _owned: T = *self.ptr;
       Allocator.dealloc(@as(*void, self.ptr));
       Allocator.dealloc(@as(*void, self.count));
-    };
+    }
   }
 }
 
@@ -482,7 +480,7 @@ implement Once {
 
     if (*guard) {
       return;
-    };
+    }
 
     f();
     *guard = true;
@@ -504,7 +502,7 @@ implement Condvar {
 
       if (rc != 0) {
         @panic("condvar init failed");
-      };
+      }
     }
 
     return cond;
@@ -518,7 +516,7 @@ implement Condvar {
 
       if (rc != 0) {
         @panic("condvar wait failed");
-      };
+      }
     }
   }
 
@@ -565,9 +563,13 @@ implement[T] Channel[T] {
   pub fn new(capacity: usize) Self {
     if (capacity == 0) {
       @panic("channel capacity must be positive");
-    };
+    }
 
-    const state: ChannelState[T] = ChannelState#[T] {
+    const state: ChannelState[
+      T,
+    ] = ChannelState#[
+      T,
+    ] {
       .items = Deque#[T].new(),
       .capacity = capacity,
       .closed = false,
@@ -587,11 +589,11 @@ implement[T] Channel[T] {
 
     while (state.items.len() >= state.capacity && !state.closed) {
       self.not_full.wait(&guard);
-    };
+    }
 
     if (state.closed) {
       return false;
-    };
+    }
 
     state.items.push_back(value);
     self.not_empty.notify_one();
@@ -605,11 +607,11 @@ implement[T] Channel[T] {
 
     while (state.items.len() == 0 && !state.closed) {
       self.not_empty.wait(&guard);
-    };
+    }
 
     if (state.items.len() == 0) {
       return Option.None;
-    };
+    }
 
     const value = state.items.pop_front().unwrap();
 
@@ -624,7 +626,7 @@ implement[T] Channel[T] {
 
     if (state.closed || state.items.len() >= state.capacity) {
       return false;
-    };
+    }
 
     state.items.push_back(value);
     self.not_empty.notify_one();
@@ -638,7 +640,7 @@ implement[T] Channel[T] {
 
     if (state.items.len() == 0) {
       return Option.None;
-    };
+    }
 
     const value = state.items.pop_front().unwrap();
 

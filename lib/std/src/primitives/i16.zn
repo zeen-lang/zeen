@@ -25,9 +25,9 @@ implement builtin i16 {
     let count: u32 = 0;
 
     while (v != 0) {
-      v = v & (v - 1);
+      v = v & v - 1;
       count += 1;
-    };
+    }
 
     return count;
   }
@@ -41,14 +41,16 @@ implement builtin i16 {
   pub fn leading_zeros(self) u32 {
     const v = @as(u16, self);
 
-    if (v == 0) { return i16.bits(); };
+    if (v == 0) {
+      return i16.bits();
+    }
     let mask: u16 = @as(u16, 1) << @as(u16, i16.bits() - 1);
     let count: u32 = 0;
 
     while ((v & mask) == 0) {
       count += 1;
       mask = mask >> 1;
-    };
+    }
 
     return count;
   }
@@ -57,13 +59,15 @@ implement builtin i16 {
   pub fn trailing_zeros(self) u32 {
     let v = @as(u16, self);
 
-    if (v == 0) { return i16.bits(); };
+    if (v == 0) {
+      return i16.bits();
+    }
     let count: u32 = 0;
 
     while ((v & 1) == 0) {
       count += 1;
       v = v >> 1;
-    };
+    }
 
     return count;
   }
@@ -87,10 +91,12 @@ implement builtin i16 {
     const bits = i16.bits();
     const shift = n % bits;
 
-    if (shift == 0) { return self; };
+    if (shift == 0) {
+      return self;
+    }
     const v = @as(u16, self);
 
-    return @as(i16, (v << @as(u16, shift)) | (v >> @as(u16, bits - shift)));
+    return @as(i16, v << @as(u16, shift) | v >> @as(u16, bits - shift));
   }
 
   /// Rotates the bits right by `n`.
@@ -98,10 +104,12 @@ implement builtin i16 {
     const bits = i16.bits();
     const shift = n % bits;
 
-    if (shift == 0) { return self; };
+    if (shift == 0) {
+      return self;
+    }
     const v = @as(u16, self);
 
-    return @as(i16, (v >> @as(u16, shift)) | (v << @as(u16, bits - shift)));
+    return @as(i16, v >> @as(u16, shift) | v << @as(u16, bits - shift));
   }
 
   /// Swaps the byte order.
@@ -111,10 +119,10 @@ implement builtin i16 {
     let i: u32 = 0;
 
     while (i < 2) {
-      out = (out << 8) | (v & 0xFF);
+      out = out << 8 | v & 0xFF;
       v = v >> 8;
       i += 1;
-    };
+    }
 
     return @as(i16, out);
   }
@@ -126,61 +134,87 @@ implement builtin i16 {
     let i: u32 = 0;
 
     while (i < i16.bits()) {
-      out = (out << 1) | (v & 1);
+      out = out << 1 | v & 1;
       v = v >> 1;
       i += 1;
-    };
+    }
 
     return @as(i16, out);
   }
 
   /// Adds `rhs`, `None` on overflow.
   pub fn checked_add(self, rhs: i16) Option[i16] {
-    if (rhs > 0 && self > i16.max_value() - rhs) { return Option.None; };
-    if (rhs < 0 && self < i16.min_value() - rhs) { return Option.None; };
+    if (rhs > 0 && self > i16.max_value() - rhs) {
+      return Option.None;
+    }
+    if (rhs < 0 && self < i16.min_value() - rhs) {
+      return Option.None;
+    }
 
     return Option.Some(self + rhs);
   }
 
   /// Subtracts `rhs`, `None` on overflow.
   pub fn checked_sub(self, rhs: i16) Option[i16] {
-    if (rhs > 0 && self < i16.min_value() + rhs) { return Option.None; };
-    if (rhs < 0 && self > i16.max_value() + rhs) { return Option.None; };
+    if (rhs > 0 && self < i16.min_value() + rhs) {
+      return Option.None;
+    }
+    if (rhs < 0 && self > i16.max_value() + rhs) {
+      return Option.None;
+    }
 
     return Option.Some(self - rhs);
   }
 
   /// Multiplies by `rhs`, `None` on overflow.
   pub fn checked_mul(self, rhs: i16) Option[i16] {
-    if (self == 0 || rhs == 0) { return Option.Some(@as(i16, 0)); };
-    if (self == -1 && rhs == i16.min_value()) { return Option.None; };
-    if (rhs == -1 && self == i16.min_value()) { return Option.None; };
+    if (self == 0 || rhs == 0) {
+      return Option.Some(@as(i16, 0));
+    }
+    if (self == -1 && rhs == i16.min_value()) {
+      return Option.None;
+    }
+    if (rhs == -1 && self == i16.min_value()) {
+      return Option.None;
+    }
     const product = self * rhs;
 
-    if (product / rhs != self) { return Option.None; };
+    if (product / rhs != self) {
+      return Option.None;
+    }
 
     return Option.Some(product);
   }
 
   /// Divides by `rhs`, `None` on overflow or a zero divisor.
   pub fn checked_div(self, rhs: i16) Option[i16] {
-    if (rhs == 0) { return Option.None; };
-    if (self == i16.min_value() && rhs == -1) { return Option.None; };
+    if (rhs == 0) {
+      return Option.None;
+    }
+    if (self == i16.min_value() && rhs == -1) {
+      return Option.None;
+    }
 
     return Option.Some(self / rhs);
   }
 
   /// Remainder of the division by `rhs`, `None` on overflow or a zero divisor.
   pub fn checked_rem(self, rhs: i16) Option[i16] {
-    if (rhs == 0) { return Option.None; };
-    if (self == i16.min_value() && rhs == -1) { return Option.None; };
+    if (rhs == 0) {
+      return Option.None;
+    }
+    if (self == i16.min_value() && rhs == -1) {
+      return Option.None;
+    }
 
     return Option.Some(self % rhs);
   }
 
   /// Negates the value, `None` on overflow.
   pub fn checked_neg(self) Option[i16] {
-    if (self == i16.min_value()) { return Option.None; };
+    if (self == i16.min_value()) {
+      return Option.None;
+    }
 
     return Option.Some(0 - self);
   }
@@ -204,34 +238,42 @@ implement builtin i16 {
       if ((e & 1) == 1) {
         const next = result.checked_mul(base);
 
-        if (next.is_none()) { return Option.None; };
+        if (next.is_none()) {
+          return Option.None;
+        }
 
         result = next.unwrap();
-      };
+      }
 
       e = e >> 1;
       if (e > 0) {
         const squared = base.checked_mul(base);
 
-        if (squared.is_none()) { return Option.None; };
+        if (squared.is_none()) {
+          return Option.None;
+        }
 
         base = squared.unwrap();
-      };
-    };
+      }
+    }
 
     return Option.Some(result);
   }
 
   /// Shifts left by `rhs`, `None` when the shift reaches the bit width.
   pub fn checked_shl(self, rhs: u32) Option[i16] {
-    if (rhs >= i16.bits()) { return Option.None; };
+    if (rhs >= i16.bits()) {
+      return Option.None;
+    }
 
     return Option.Some(self << @as(i16, rhs));
   }
 
   /// Shifts right by `rhs`, `None` when the shift reaches the bit width.
   pub fn checked_shr(self, rhs: u32) Option[i16] {
-    if (rhs >= i16.bits()) { return Option.None; };
+    if (rhs >= i16.bits()) {
+      return Option.None;
+    }
 
     return Option.Some(self >> @as(i16, rhs));
   }
@@ -268,11 +310,15 @@ implement builtin i16 {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) { result = result * base; };
+      if ((e & 1) == 1) {
+        result = result * base;
+      }
 
       e = e >> 1;
-      if (e > 0) { base = base * base; };
-    };
+      if (e > 0) {
+        base = base * base;
+      }
+    }
 
     return result;
   }
@@ -298,7 +344,9 @@ implement builtin i16 {
 
   /// Absolute value, wraps for the smallest value.
   pub fn wrapping_abs(self) i16 {
-    if (self < 0) { return 0 - self; };
+    if (self < 0) {
+      return 0 - self;
+    }
 
     return self;
   }
@@ -306,7 +354,7 @@ implement builtin i16 {
   /// Adds `rhs` and reports the overflow.
   pub fn overflowing_add(self, rhs: i16) Overflowing[i16] {
     const sum = self + rhs;
-    const overflowed = (rhs > 0 && sum < self) || (rhs < 0 && sum > self);
+    const overflowed = rhs > 0 && sum < self || rhs < 0 && sum > self;
 
     return Overflowing { .value = sum, .overflowed = overflowed };
   }
@@ -314,7 +362,7 @@ implement builtin i16 {
   /// Subtracts `rhs` and reports the overflow.
   pub fn overflowing_sub(self, rhs: i16) Overflowing[i16] {
     const difference = self - rhs;
-    const overflowed = (rhs > 0 && difference > self) || (rhs < 0 && difference < self);
+    const overflowed = rhs > 0 && difference > self || rhs < 0 && difference < self;
 
     return Overflowing { .value = difference, .overflowed = overflowed };
   }
@@ -341,7 +389,11 @@ implement builtin i16 {
 
   /// Absolute value and the overflow flag.
   pub fn overflowing_abs(self) Overflowing[i16] {
-    const value = if (self < 0) { 0 - self } else { self };
+    const value = if (self < 0) {
+      0 - self
+    } else {
+      self
+    };
 
     return Overflowing { .value = value, .overflowed = self == i16.min_value() };
   }
@@ -358,15 +410,15 @@ implement builtin i16 {
         const next = result.overflowing_mul(base);
         result = next.value;
         overflowed = overflowed || next.overflowed;
-      };
+      }
 
       e = e >> 1;
       if (e > 0) {
         const squared = base.overflowing_mul(base);
         base = squared.value;
         overflowed = overflowed || squared.overflowed;
-      };
-    };
+      }
+    }
 
     return Overflowing { .value = result, .overflowed = overflowed };
   }
@@ -391,7 +443,9 @@ implement builtin i16 {
   pub fn saturating_add(self, rhs: i16) i16 {
     const sum = self.checked_add(rhs);
 
-    if (sum.is_some()) { return sum.unwrap(); };
+    if (sum.is_some()) {
+      return sum.unwrap();
+    }
 
     return switch (rhs > 0) {
       true => i16.max_value(),
@@ -403,7 +457,9 @@ implement builtin i16 {
   pub fn saturating_sub(self, rhs: i16) i16 {
     const difference = self.checked_sub(rhs);
 
-    if (difference.is_some()) { return difference.unwrap(); };
+    if (difference.is_some()) {
+      return difference.unwrap();
+    }
 
     return switch (rhs > 0) {
       true => i16.min_value(),
@@ -415,9 +471,11 @@ implement builtin i16 {
   pub fn saturating_mul(self, rhs: i16) i16 {
     const product = self.checked_mul(rhs);
 
-    if (product.is_some()) { return product.unwrap(); };
+    if (product.is_some()) {
+      return product.unwrap();
+    }
 
-    return switch ((self > 0) == (rhs > 0)) {
+    return switch (self > 0 == rhs > 0) {
       true => i16.max_value(),
       false => i16.min_value(),
     };
@@ -430,7 +488,9 @@ implement builtin i16 {
 
   /// Negates the value and clamps to the type bounds.
   pub fn saturating_neg(self) i16 {
-    if (self == i16.min_value()) { return i16.max_value(); };
+    if (self == i16.min_value()) {
+      return i16.max_value();
+    }
 
     return 0 - self;
   }
@@ -448,7 +508,9 @@ implement builtin i16 {
   pub fn saturating_pow(self, exp: u32) i16 {
     const powered = self.checked_pow(exp);
 
-    if (powered.is_some()) { return powered.unwrap(); };
+    if (powered.is_some()) {
+      return powered.unwrap();
+    }
 
     return switch ((exp & 1) == 1 && self < 0) {
       true => i16.min_value(),
@@ -488,7 +550,9 @@ implement builtin i16 {
   pub fn checked_div_euclid(self, rhs: i16) Option[i16] {
     const quotient = self.checked_div(rhs);
 
-    if (quotient.is_none()) { return Option.None; };
+    if (quotient.is_none()) {
+      return Option.None;
+    }
 
     const remainder = self % rhs;
 
@@ -503,7 +567,9 @@ implement builtin i16 {
   pub fn checked_rem_euclid(self, rhs: i16) Option[i16] {
     const remainder = self.checked_rem(rhs);
 
-    if (remainder.is_none()) { return Option.None; };
+    if (remainder.is_none()) {
+      return Option.None;
+    }
 
     return switch (true) {
       _ if (remainder.unwrap() >= 0) => remainder,
@@ -517,7 +583,9 @@ implement builtin i16 {
     const quotient = self / rhs;
     const remainder = self % rhs;
 
-    if ((remainder > 0 && rhs > 0) || (remainder < 0 && rhs < 0)) { return quotient + 1; };
+    if (remainder > 0 && rhs > 0 || remainder < 0 && rhs < 0) {
+      return quotient + 1;
+    }
 
     return quotient;
   }
@@ -528,7 +596,7 @@ implement builtin i16 {
 
     return switch (true) {
       _ if (remainder == 0) => self,
-      _ if ((remainder > 0) == (rhs > 0)) => self + (rhs - remainder),
+      _ if (remainder > 0 == rhs > 0) => self + (rhs - remainder),
       _ => self - remainder,
     };
   }
@@ -539,14 +607,16 @@ implement builtin i16 {
 
     return switch (true) {
       _ if (remainder == 0) => Option.Some(self),
-      _ if ((remainder > 0) == (rhs > 0)) => self.checked_add(rhs - remainder),
+      _ if (remainder > 0 == rhs > 0) => self.checked_add(rhs - remainder),
       _ => self.checked_sub(remainder),
     };
   }
 
   /// Absolute difference between the two values.
   pub fn abs_diff(self, other: i16) u16 {
-    if (self > other) { return @as(u16, self) - @as(u16, other); };
+    if (self > other) {
+      return @as(u16, self) - @as(u16, other);
+    }
 
     return @as(u16, other) - @as(u16, self);
   }
@@ -563,14 +633,18 @@ implement builtin i16 {
 
   /// Smaller of the two values.
   pub fn min(self, other: i16) i16 {
-    if (self < other) { return self; };
+    if (self < other) {
+      return self;
+    }
 
     return other;
   }
 
   /// Larger of the two values.
   pub fn max(self, other: i16) i16 {
-    if (self > other) { return self; };
+    if (self > other) {
+      return self;
+    }
 
     return other;
   }
@@ -586,14 +660,18 @@ implement builtin i16 {
 
   /// Absolute value, wraps for the smallest value.
   pub fn abs(self) i16 {
-    if (self < 0) { return 0 - self; };
+    if (self < 0) {
+      return 0 - self;
+    }
 
     return self;
   }
 
   /// Absolute value as the unsigned type.
   pub fn unsigned_abs(self) u16 {
-    if (self < 0) { return @as(u16, 0) - @as(u16, self); };
+    if (self < 0) {
+      return @as(u16, 0) - @as(u16, self);
+    }
 
     return @as(u16, self);
   }
@@ -619,7 +697,9 @@ implement builtin i16 {
 
   /// Base 2 logarithm rounded down, panics on zero.
   pub fn ilog2(self) u32 {
-    if (self <= 0) { @panic("ilog2: argument must be positive"); };
+    if (self <= 0) {
+      @panic("ilog2: argument must be positive");
+    }
     const value = @as(u16, self);
 
     return i16.bits() - 1 - value.leading_zeros();
@@ -627,22 +707,28 @@ implement builtin i16 {
 
   /// Base 10 logarithm rounded down, panics on zero.
   pub fn ilog10(self) u32 {
-    if (self <= 0) { @panic("ilog10: argument must be positive"); };
+    if (self <= 0) {
+      @panic("ilog10: argument must be positive");
+    }
     let value = @as(u64, self);
     let count: u32 = 0;
 
     while (value >= 10) {
       value = value / 10;
       count += 1;
-    };
+    }
 
     return count;
   }
 
   /// Logarithm for `base` rounded down, panics on zero or a base below two.
   pub fn ilog(self, base: u32) u32 {
-    if (self <= 0) { @panic("ilog: argument must be positive"); };
-    if (base < 2) { @panic("ilog: base must be at least 2"); };
+    if (self <= 0) {
+      @panic("ilog: argument must be positive");
+    }
+    if (base < 2) {
+      @panic("ilog: base must be at least 2");
+    }
     let value = @as(u64, self);
     const step = @as(u64, base);
     let count: u32 = 0;
@@ -650,7 +736,7 @@ implement builtin i16 {
     while (value >= step) {
       value = value / step;
       count += 1;
-    };
+    }
 
     return count;
   }
@@ -684,7 +770,7 @@ implement builtin i16 {
     while (i < 2) {
       bytes[@as(usize, i)] = @as(u8, v >> @as(u16, (2 - 1 - i) * 8));
       i += 1;
-    };
+    }
 
     return bytes;
   }
@@ -698,7 +784,7 @@ implement builtin i16 {
     while (i < 2) {
       bytes[@as(usize, i)] = @as(u8, v >> @as(u16, i * 8));
       i += 1;
-    };
+    }
 
     return bytes;
   }
@@ -714,9 +800,9 @@ implement builtin i16 {
     let i: usize = 0;
 
     while (i < 2) {
-      v = (v << 8) | @as(u16, bytes[i]);
+      v = v << 8 | @as(u16, bytes[i]);
       i += 1;
-    };
+    }
 
     return @as(i16, v);
   }
@@ -727,9 +813,9 @@ implement builtin i16 {
     let i: usize = 0;
 
     while (i < 2) {
-      v = v | (@as(u16, bytes[i]) << @as(u16, i * 8));
+      v = v | @as(u16, bytes[i]) << @as(u16, i * 8);
       i += 1;
-    };
+    }
 
     return @as(i16, v);
   }

@@ -29,7 +29,7 @@ pub const S_IRWXO: c_mode_t = 0o0007;
       pub st_mtime_nsec: i64,
       pub st_ctime: i64,
       pub st_ctime_nsec: i64,
-      pub _unused: [3]i64
+      pub _unused: [3]i64,
     }
   } else @arch[aarch64] {
     pub struct c_Stat {
@@ -51,7 +51,7 @@ pub const S_IRWXO: c_mode_t = 0o0007;
       pub st_mtime_nsec: i64,
       pub st_ctime: i64,
       pub st_ctime_nsec: i64,
-      pub _unused: [2]c_int
+      pub _unused: [2]c_int,
     }
   } else @arch[i686] {
     pub struct c_Stat {
@@ -73,7 +73,7 @@ pub const S_IRWXO: c_mode_t = 0o0007;
       pub st_mtime_nsec: i64,
       pub st_ctime: i64,
       pub st_ctime_nsec: i64,
-      pub _unused: [2]c_int
+      pub _unused: [2]c_int,
     }
   } else {
     pub struct c_Stat {
@@ -95,7 +95,7 @@ pub const S_IRWXO: c_mode_t = 0o0007;
       pub st_mtime_nsec: i64,
       pub st_ctime: i64,
       pub st_ctime_nsec: i64,
-      pub _unused: [2]c_int
+      pub _unused: [2]c_int,
     }
   }
 
@@ -132,7 +132,7 @@ pub const S_IRWXO: c_mode_t = 0o0007;
     pub st_flags: c_uint,
     pub st_gen: c_uint,
     pub st_lspare: c_int,
-    pub st_qspare: [2]i64
+    pub st_qspare: [2]i64,
   }
 
   pub extern fn stat(path: [*]const char, buf: *c_Stat) c_int;
@@ -168,7 +168,7 @@ pub const S_IRWXO: c_mode_t = 0o0007;
     pub st_flags: c_uint,
     pub st_gen: u64,
     pub st_filerev: u64,
-    pub st_spare: [9]u64
+    pub st_spare: [9]u64,
   }
 
   pub extern fn stat(path: [*]const char, buf: *c_Stat) c_int;

@@ -27,11 +27,7 @@ implement[T] List[T] {
     const bytes_capacity = align_capacity_up(capacity * @sizeof(T));
     const ptr = @as([*]T, Allocator.alloc(bytes_capacity));
 
-    Self {
-      .ptr = ptr,
-      ._len = 0,
-      ._capacity = capacity
-    }
+    Self { .ptr = ptr, ._len = 0, ._capacity = capacity }
   }
 
   /// UNSAFE: Construct `List` from raw parts (pointer must be heap allocated).
@@ -78,10 +74,7 @@ implement[T] List[T] {
 
       const new_ptr = @as(
         [*]T,
-        Allocator.realloc(
-          @as(*void, self.ptr),
-          self._capacity * @sizeof(T)
-        )
+        Allocator.realloc(@as(*void, self.ptr), self._capacity * @sizeof(T)),
       );
 
       self.ptr = new_ptr;
@@ -96,7 +89,7 @@ implement[T] List[T] {
     self.__capacity_extend();
     self.ptr[self._len - 1] = value;
   }
-  
+
   /// Pop last element and return it.
   pub fn pop(*self) Option[T] {
     if (self._capacity < 1 || self._len < 1) {
@@ -111,17 +104,13 @@ implement[T] List[T] {
 
   /// Remove element by provided index and return it.
   pub fn remove(*self, index: usize) Option[T] {
-    if (
-      self._capacity < 1
-      || self._len < 1
-      || index >= self._len
-    ) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
       return Option.None;
-    };
+    }
 
     if (index == self._len - 1) {
       return self.pop();
-    };
+    }
 
     let cursor = @as(*T, self.ptr);
     let end = @as(*T, self.ptr + self._len);
@@ -139,7 +128,7 @@ implement[T] List[T] {
 
       left += 1;
       right += 1;
-    };
+    }
 
     self._len -= 1;
 
@@ -148,39 +137,27 @@ implement[T] List[T] {
 
   /// Get element by index, copying it out (out of bounds returns `None`).
   pub fn get[T: Copy](*const self, index: usize) Option[T] {
-    if (
-      self._capacity < 1
-      || self._len < 1
-      || index >= self._len
-    ) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
       return Option.None;
-    };
+    }
 
     Option.Some(self.ptr[index])
   }
 
   /// Get pointer to element by index (out of bounds returns `None`).
   pub fn get_ptr(*const self, index: usize) Option[*T] {
-    if (
-      self._capacity < 1
-      || self._len < 1
-      || index >= self._len
-    ) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
       return Option.None;
-    };
+    }
 
     Option.Some(&self.ptr[index])
   }
 
   /// Set element by index and return old (out of bounds returns `None`).
   pub fn set(*self, index: usize, value: T) Option[T] {
-    if (
-      self._capacity < 1
-      || self._len < 1
-      || index >= self._len
-    ) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
       return Option.None;
-    };
+    }
 
     let output = Option.Some(self.ptr[index]);
     self.ptr[index] = value;
@@ -197,10 +174,10 @@ implement[T] List[T] {
     while (i < self._len) {
       if (self.ptr[i] == *value) {
         return Option.Some(i);
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return Option.None;
   }
@@ -214,7 +191,7 @@ implement[T] List[T] {
   pub fn reverse(*self) {
     if (self._capacity < 1 || self._len < 1) {
       return;
-    };
+    }
 
     let len = self._len;
     let start: usize = 0;
@@ -234,30 +211,29 @@ implement[T] List[T] {
   pub fn clear(*self) {
     while (!self.is_empty()) {
       let _item = self.pop().unwrap();
-    };
+    }
   }
 
   /// Truncate list with new length, dropping removed elements (capacity saves).
   pub fn truncate(*self, new_len: usize) {
-    if (new_len >= self._len) { return; };
+    if (new_len >= self._len) {
+      return;
+    }
 
     while (self._len > new_len) {
       let _item = self.pop().unwrap();
-    };
+    }
   }
 
   /// Swap elements at two indices.
   pub fn swap(*self, a: usize, b: usize) {
     if (a >= self._len || b >= self._len) {
-      @panic(
-        "out of bounds, List len is {} but indices are {} and {}",
-        self._len,
-        a,
-        b
-      );
-    };
+      @panic("out of bounds, List len is {} but indices are {} and {}", self._len, a, b);
+    }
 
-    if (a == b) { return; };
+    if (a == b) {
+      return;
+    }
 
     let left = @as(*T, self.ptr + a);
     let right = @as(*T, self.ptr + b);
@@ -271,12 +247,14 @@ implement[T] List[T] {
   pub fn sort[T: Ord](*self) {
     let len = self._len;
 
-    if (len < 2) { return; };
+    if (len < 2) {
+      return;
+    }
 
     if (len <= SortInsertionThreshold) {
       self.__insertion_sort(0, len);
       return;
-    };
+    }
 
     let buf_len = len / @as(usize, 2) + 1;
     let buf = @as([*]T, Allocator.alloc(buf_len * @sizeof(T)));
@@ -296,11 +274,11 @@ implement[T] List[T] {
       while (j > lo && self.ptr[j - 1] > tmp) {
         self.ptr[j] = self.ptr[j - 1];
         j -= 1;
-      };
+      }
 
       self.ptr[j] = tmp;
       i += 1;
-    };
+    }
   }
 
   /// Top-down merge sort of `[lo, hi)` with `buf` scratch storage.
@@ -310,7 +288,7 @@ implement[T] List[T] {
     if (len <= SortInsertionThreshold) {
       self.__insertion_sort(lo, hi);
       return;
-    };
+    }
 
     let mid = lo + len / @as(usize, 2);
 
@@ -324,7 +302,9 @@ implement[T] List[T] {
     let left_len = mid - lo;
     let right_len = hi - mid;
 
-    if (left_len == 0 || right_len == 0) { return; };
+    if (left_len == 0 || right_len == 0) {
+      return;
+    }
 
     let l = @as(*T, nullptr);
     let r = @as(*T, nullptr);
@@ -334,7 +314,7 @@ implement[T] List[T] {
       while (i < left_len) {
         buf[i] = self.ptr[lo + i];
         i += 1;
-      };
+      }
 
       let left: usize = 0;
       let right: usize = mid;
@@ -350,23 +330,23 @@ implement[T] List[T] {
         } else {
           self.ptr[out] = self.ptr[right];
           right += 1;
-        };
+        }
 
         out += 1;
-      };
+      }
 
       while (left < left_len) {
         l = @as(*T, buf + left);
         self.ptr[out] = *l;
         left += 1;
         out += 1;
-      };
+      }
     } else {
       let i: usize = 0;
       while (i < right_len) {
         buf[i] = self.ptr[mid + i];
         i += 1;
-      };
+      }
 
       let left: usize = mid;
       let right: usize = right_len;
@@ -388,28 +368,30 @@ implement[T] List[T] {
           out -= 1;
           self.ptr[out] = *r;
           left += 1;
-        };
-      };
+        }
+      }
 
       while (right > 0) {
         right -= 1;
         out -= 1;
         r = @as(*T, buf + right);
         self.ptr[out] = *r;
-      };
-    };
+      }
+    }
   }
 
   /// Sort list with comparator (stable).
   pub fn sort_by(*self, compare: fn(*const T, *const T) Ordering) {
     let len = self._len;
 
-    if (len < 2) { return; };
+    if (len < 2) {
+      return;
+    }
 
     if (len <= SortInsertionThreshold) {
       self.__insertion_sort_by(0, len, compare);
       return;
-    };
+    }
 
     let buf_len = len / @as(usize, 2) + 1;
     let buf = @as([*]T, Allocator.alloc(buf_len * @sizeof(T)));
@@ -429,21 +411,27 @@ implement[T] List[T] {
       while (j > lo && compare(&self.ptr[j - 1], &tmp) == Ordering.Greater) {
         self.ptr[j] = self.ptr[j - 1];
         j -= 1;
-      };
+      }
 
       self.ptr[j] = tmp;
       i += 1;
-    };
+    }
   }
 
   /// Merge sort with comparator.
-  fn __merge_sort_by(*self, buf: [*]T, lo: usize, hi: usize, compare: fn(*const T, *const T) Ordering) {
+  fn __merge_sort_by(
+    *self,
+    buf: [*]T,
+    lo: usize,
+    hi: usize,
+    compare: fn(*const T, *const T) Ordering,
+  ) {
     let len = hi - lo;
 
     if (len <= SortInsertionThreshold) {
       self.__insertion_sort_by(lo, hi, compare);
       return;
-    };
+    }
 
     let mid = lo + len / @as(usize, 2);
 
@@ -453,11 +441,20 @@ implement[T] List[T] {
   }
 
   /// Merge with comparator (stable).
-  fn __merge_by(*self, buf: [*]T, lo: usize, mid: usize, hi: usize, compare: fn(*const T, *const T) Ordering) {
+  fn __merge_by(
+    *self,
+    buf: [*]T,
+    lo: usize,
+    mid: usize,
+    hi: usize,
+    compare: fn(*const T, *const T) Ordering,
+  ) {
     let left_len = mid - lo;
     let right_len = hi - mid;
 
-    if (left_len == 0 || right_len == 0) { return; };
+    if (left_len == 0 || right_len == 0) {
+      return;
+    }
 
     let l = @as(*T, nullptr);
     let r = @as(*T, nullptr);
@@ -467,7 +464,7 @@ implement[T] List[T] {
       while (i < left_len) {
         buf[i] = self.ptr[lo + i];
         i += 1;
-      };
+      }
 
       let left: usize = 0;
       let right: usize = mid;
@@ -486,23 +483,23 @@ implement[T] List[T] {
           r = @as(*T, self.ptr + right);
           self.ptr[out] = *r;
           right += 1;
-        };
+        }
 
         out += 1;
-      };
+      }
 
       while (left < left_len) {
         l = @as(*T, buf + left);
         self.ptr[out] = *l;
         left += 1;
         out += 1;
-      };
+      }
     } else {
       let i: usize = 0;
       while (i < right_len) {
         buf[i] = self.ptr[mid + i];
         i += 1;
-      };
+      }
 
       let left: usize = mid;
       let right: usize = right_len;
@@ -526,16 +523,16 @@ implement[T] List[T] {
           r = @as(*T, buf + right);
           self.ptr[out] = *r;
           left += 1;
-        };
-      };
+        }
+      }
 
       while (right > 0) {
         right -= 1;
         out -= 1;
         r = @as(*T, buf + right);
         self.ptr[out] = *r;
-      };
-    };
+      }
+    }
   }
 
   /// Binary search on sorted list.
@@ -552,8 +549,8 @@ implement[T] List[T] {
         hi = mid;
       } else {
         return Option.Some(mid);
-      };
-    };
+      }
+    }
 
     return Option.None;
   }
@@ -562,12 +559,12 @@ implement[T] List[T] {
   pub fn insert(*self, index: usize, value: T) {
     if (index > self._len) {
       @panic("out of bounds, List len is {} but index is {}", self.len(), index);
-    };
+    }
 
     if (index == self._len) {
       self.push(value);
       return;
-    };
+    }
 
     self._len += 1;
     self.__capacity_extend();
@@ -581,7 +578,7 @@ implement[T] List[T] {
       w = @as(*T, self.ptr + i);
       *w = *r;
       i -= 1;
-    };
+    }
 
     self.ptr[index] = value;
   }
@@ -595,7 +592,7 @@ implement[T] List[T] {
       r = @as(*T, other.ptr + i);
       self.push(*r);
       i += 1;
-    };
+    }
 
     other._len = 0;
   }
@@ -604,8 +601,12 @@ implement[T] List[T] {
     where I.Item = T {
     while (true) {
       switch (source.next()) {
-        .Some(item) => { self.push(item); },
-        .None => { break; },
+        .Some(item) => {
+          self.push(item);
+        },
+        .None => {
+          break;
+        },
       }
     }
   }
@@ -613,7 +614,7 @@ implement[T] List[T] {
   pub fn split_off(*self, at: usize) List[T] {
     if (at >= self._len) {
       return List#[T].new();
-    };
+    }
 
     let out = List#[T].with_capacity(self._len - at);
 
@@ -621,7 +622,7 @@ implement[T] List[T] {
     while (i < self._len) {
       out.push(self.ptr[i]);
       i += 1;
-    };
+    }
 
     self._len = at;
 
@@ -646,28 +647,25 @@ implement[T] List[T] {
     if (self._len == 0) {
       if (self._capacity > 0) {
         Allocator.dealloc(@as(*void, self.ptr));
-      };
+      }
 
       self.ptr = @as([*]T, nullptr);
       self._capacity = 0;
       return;
-    };
+    }
 
     if (self._len == self._capacity) {
       return;
-    };
+    }
 
-    self.ptr = @as(
-      [*]T,
-      Allocator.realloc(@as(*void, self.ptr), self._len * @sizeof(T))
-    );
+    self.ptr = @as([*]T, Allocator.realloc(@as(*void, self.ptr), self._len * @sizeof(T)));
     self._capacity = self._len;
   }
 
   fn __reverse_range(*self, start: usize, end: usize) {
     if (end <= start + 1) {
       return;
-    };
+    }
 
     let i = start;
     let j = end - 1;
@@ -685,12 +683,12 @@ implement[T] List[T] {
   pub fn rotate_left(*self, n: usize) {
     if (self._len < 2) {
       return;
-    };
+    }
 
     const k = n % self._len;
     if (k == 0) {
       return;
-    };
+    }
 
     self.__reverse_range(0, k);
     self.__reverse_range(k, self._len);
@@ -700,12 +698,12 @@ implement[T] List[T] {
   pub fn rotate_right(*self, n: usize) {
     if (self._len < 2) {
       return;
-    };
+    }
 
     const k = n % self._len;
     if (k == 0) {
       return;
-    };
+    }
 
     self.rotate_left(self._len - k);
   }
@@ -718,9 +716,15 @@ implement[T] List[T] {
       const mid = lo + (hi - lo) / @as(usize, 2);
 
       switch (compare(&self.ptr[mid])) {
-        .Less => { lo = mid + 1; },
-        .Greater => { hi = mid; },
-        .Equal => { return Option.Some(mid); },
+        .Less => {
+          lo = mid + 1;
+        },
+        .Greater => {
+          hi = mid;
+        },
+        .Equal => {
+          return Option.Some(mid);
+        },
       }
     }
 
@@ -729,17 +733,13 @@ implement[T] List[T] {
 
   /// Remove element by index, swapping in last (out of bounds is `None`).
   pub fn swap_remove(*self, index: usize) Option[T] {
-    if (
-      self._capacity < 1
-      || self._len < 1
-      || index >= self._len
-    ) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
       return Option.None;
-    };
+    }
 
     if (index == self._len - 1) {
       return self.pop();
-    };
+    }
 
     let a = @as(*T, self.ptr + index);
     let b = @as(*T, self.ptr + self._len - 1);
@@ -754,17 +754,13 @@ implement[T] List[T] {
   pub fn reserve(*self, additional: usize) {
     let need = self._len + additional;
 
-    if (need <= self._capacity) { return; };
+    if (need <= self._capacity) {
+      return;
+    }
 
     self._capacity = align_capacity_up(need);
 
-    let new_ptr = @as(
-      [*]T,
-      Allocator.realloc(
-        @as(*void, self.ptr),
-        self._capacity * @sizeof(T)
-      )
-    );
+    let new_ptr = @as([*]T, Allocator.realloc(@as(*void, self.ptr), self._capacity * @sizeof(T)));
 
     self.ptr = new_ptr;
   }
@@ -778,7 +774,7 @@ implement[T] List[T] {
   pub fn last[T: Copy](*const self) Option[T] {
     if (self._len < 1) {
       return Option.None;
-    };
+    }
 
     return self.get(self._len - 1);
   }
@@ -789,7 +785,7 @@ implement[T: Copy] List[T] {
     if (new_len < self._len) {
       self.truncate(new_len);
       return;
-    };
+    }
 
     while (self._len < new_len) {
       self.push(value);
@@ -806,7 +802,7 @@ implement[T: Copy] List[T] {
     while (i < len) {
       ptr[i] = value[i];
       i += 1;
-    };
+    }
 
     Self {
       .ptr = ptr,
@@ -820,7 +816,7 @@ implement[T: Eq] List[T] {
   pub fn dedup(*self) {
     if (self._len < 2) {
       return;
-    };
+    }
 
     let i: usize = 1;
 
@@ -839,7 +835,7 @@ implement[T: Clone] List[T] {
     if (new_len < self._len) {
       self.truncate(new_len);
       return;
-    };
+    }
 
     while (self._len < new_len) {
       self.push(value.clone());
@@ -856,7 +852,7 @@ implement[T: Clone] List[T] {
     while (i < len) {
       ptr[i] = value[i].clone();
       i += 1;
-    };
+    }
 
     Self {
       .ptr = ptr,
@@ -873,8 +869,7 @@ implement[T] Drop : List[T] {
     self.clear();
 
     const self_voided = @as(*void, self.ptr);
-    if (self_voided != nullptr)
-      Allocator.dealloc(self_voided);
+    if (self_voided != nullptr) Allocator.dealloc(self_voided)
   }
 }
 
@@ -886,7 +881,7 @@ implement[T: Copy] Clone : List[T] {
     while (i < self._len) {
       out.push(self.ptr[i]);
       i += 1;
-    };
+    }
 
     out
   }
@@ -900,11 +895,11 @@ implement[T: Debug] Debug : List[T] {
     while (i < self._len) {
       if (i > 0) {
         out.write_str(", ");
-      };
+      }
 
       self.ptr[i].debug(out);
       i += 1;
-    };
+    }
 
     out.write_str_single(']');
   }
@@ -914,16 +909,16 @@ implement[T: Eq] Eq : List[T] {
   fn eq(*const self, other: *const List[T]) bool {
     if (self._len != other._len) {
       return false;
-    };
+    }
 
     let i: usize = 0;
     while (i < self._len) {
       if (self.ptr[i] != other.ptr[i]) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     true
   }
@@ -1002,7 +997,7 @@ implement[T] Iterator : ListIter[T] {
   fn next(*self) Option[*const T] {
     if (self.idx >= self.len) {
       return Option.None;
-    };
+    }
 
     let i = self.idx;
     self.idx += 1;
@@ -1032,7 +1027,7 @@ implement[T] Iterator : ListMutIter[T] {
   fn next(*self) Option[*T] {
     if (self.idx >= self.len) {
       return Option.None;
-    };
+    }
 
     let i = self.idx;
     self.idx += 1;
@@ -1088,7 +1083,7 @@ implement[T] Iterator : OwnedListIter[T] {
   fn next(*self) Option[T] {
     if (self.idx >= self.len) {
       return Option.None;
-    };
+    }
 
     let i = self.idx;
     self.idx += 1;
@@ -1102,7 +1097,7 @@ implement[T] Drop : OwnedListIter[T] {
     while (self.idx < self.len) {
       let _item = self.ptr[self.idx];
       self.idx += 1;
-    };
+    }
 
     Allocator.dealloc(@as(*void, self.ptr));
   }
@@ -1112,5 +1107,5 @@ implement[T] Drop : OwnedListIter[T] {
 
 fn align_capacity_up(x: usize) usize {
   const align: usize = 2;
-  return (x + align - 1) & ~(align - 1);
+  return x + align - 1 & ~(align - 1);
 }

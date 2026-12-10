@@ -1,5 +1,5 @@
-use std.c.types;
 use std.c.stdlib;
+use std.c.types;
 use std.time;
 
 /// Simple deterministic random numbers over C rand.
@@ -35,7 +35,7 @@ implement Rng {
   pub fn from_seed(seed: u64) Self {
     if (seed == 0) {
       return Rng { .state = 2685821657736338717 };
-    };
+    }
 
     return Rng { .state = seed };
   }
@@ -43,9 +43,9 @@ implement Rng {
   /// Next unsigned value.
   pub fn next_u64(*self) u64 {
     const x = self.state;
-    const x = x ^ (x >> 12);
-    const x = x ^ (x << 25);
-    const x = x ^ (x >> 27);
+    const x = x ^ x >> 12;
+    const x = x ^ x << 25;
+    const x = x ^ x >> 27;
     self.state = x;
     return x * 2685821657736338717;
   }
@@ -57,6 +57,6 @@ implement Rng {
 
   /// Value in `[from, to)`.
   pub fn range(*self, from: u32, to: u32) u32 {
-    return from + (self.next_u32() % (to - from));
+    return from + self.next_u32() % (to - from);
   }
 }

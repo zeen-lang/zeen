@@ -21,7 +21,7 @@ implement[T: Ord] Math[T] {
   pub fn min(a: T, b: T) T {
     if (a < b) {
       return a;
-    };
+    }
 
     return b;
   }
@@ -30,7 +30,7 @@ implement[T: Ord] Math[T] {
   pub fn max(a: T, b: T) T {
     if (a > b) {
       return a;
-    };
+    }
 
     return b;
   }
@@ -39,11 +39,11 @@ implement[T: Ord] Math[T] {
   pub fn clamp(value: T, lo: T, hi: T) T {
     if (value < lo) {
       return lo;
-    };
+    }
 
     if (value > hi) {
       return hi;
-    };
+    }
 
     return value;
   }
@@ -54,7 +54,7 @@ implement[T: Ord + Neg] Math[T] {
   pub fn abs(x: T) T {
     if (x < -x) {
       return -x;
-    };
+    }
 
     return x;
   }
@@ -514,25 +514,33 @@ implement Math[i32] {
     while (e > 0) {
       if ((e & 1) == 1) {
         result = result * b;
-      };
+      }
 
       b = b * b;
       e = e >> 1;
-    };
+    }
 
     return result;
   }
 
   /// Greatest common divisor (always non-negative).
   pub fn gcd(a: i32, b: i32) i32 {
-    let x = if (a < 0) { -a } else { a };
-    let y = if (b < 0) { -b } else { b };
+    let x = if (a < 0) {
+      -a
+    } else {
+      a
+    };
+    let y = if (b < 0) {
+      -b
+    } else {
+      b
+    };
 
     while (y != 0) {
       const r = x % y;
       x = y;
       y = r;
-    };
+    }
 
     return x;
   }
@@ -541,21 +549,21 @@ implement Math[i32] {
   pub fn lcm(a: i32, b: i32) i32 {
     if (a == 0 || b == 0) {
       return 0;
-    };
+    }
 
     const d = Math.gcd(a, b);
-    return (a / d) * b;
+    return a / d * b;
   }
 
   /// Sign of `x` as `-1`, `0` or `1`.
   pub fn signum(x: i32) i32 {
     if (x < 0) {
       return -1;
-    };
+    }
 
     if (x > 0) {
       return 1;
-    };
+    }
 
     return 0;
   }
@@ -571,25 +579,33 @@ implement Math[i64] {
     while (e > 0) {
       if ((e & 1) == 1) {
         result = result * b;
-      };
+      }
 
       b = b * b;
       e = e >> 1;
-    };
+    }
 
     return result;
   }
 
   /// Greatest common divisor (always non-negative).
   pub fn gcd(a: i64, b: i64) i64 {
-    let x = if (a < 0) { -a } else { a };
-    let y = if (b < 0) { -b } else { b };
+    let x = if (a < 0) {
+      -a
+    } else {
+      a
+    };
+    let y = if (b < 0) {
+      -b
+    } else {
+      b
+    };
 
     while (y != 0) {
       const r = x % y;
       x = y;
       y = r;
-    };
+    }
 
     return x;
   }
@@ -598,21 +614,21 @@ implement Math[i64] {
   pub fn lcm(a: i64, b: i64) i64 {
     if (a == 0 || b == 0) {
       return 0;
-    };
+    }
 
     const d = Math.gcd(a, b);
-    return (a / d) * b;
+    return a / d * b;
   }
 
   /// Sign of `x` as `-1`, `0` or `1`.
   pub fn signum(x: i64) i64 {
     if (x < 0) {
       return -1;
-    };
+    }
 
     if (x > 0) {
       return 1;
-    };
+    }
 
     return 0;
   }
@@ -628,11 +644,11 @@ implement Math[u32] {
     while (e > 0) {
       if ((e & 1) == 1) {
         result = result * b;
-      };
+      }
 
       b = b * b;
       e = e >> 1;
-    };
+    }
 
     return result;
   }
@@ -646,7 +662,7 @@ implement Math[u32] {
       const r = x % y;
       x = y;
       y = r;
-    };
+    }
 
     return x;
   }
@@ -655,17 +671,17 @@ implement Math[u32] {
   pub fn lcm(a: u32, b: u32) u32 {
     if (a == 0 || b == 0) {
       return 0;
-    };
+    }
 
     const d = Math.gcd(a, b);
-    return (a / d) * b;
+    return a / d * b;
   }
 
   /// Sign of `x` as `0` or `1`.
   pub fn signum(x: u32) u32 {
     if (x > 0) {
       return 1;
-    };
+    }
 
     return 0;
   }
@@ -681,11 +697,11 @@ implement Math[u64] {
     while (e > 0) {
       if ((e & 1) == 1) {
         result = result * b;
-      };
+      }
 
       b = b * b;
       e = e >> 1;
-    };
+    }
 
     return result;
   }
@@ -699,7 +715,7 @@ implement Math[u64] {
       const r = x % y;
       x = y;
       y = r;
-    };
+    }
 
     return x;
   }
@@ -708,17 +724,17 @@ implement Math[u64] {
   pub fn lcm(a: u64, b: u64) u64 {
     if (a == 0 || b == 0) {
       return 0;
-    };
+    }
 
     const d = Math.gcd(a, b);
-    return (a / d) * b;
+    return a / d * b;
   }
 
   /// Sign of `x` as `0` or `1`.
   pub fn signum(x: u64) u64 {
     if (x > 0) {
       return 1;
-    };
+    }
 
     return 0;
   }
@@ -1315,4 +1331,3 @@ implement Float : builtin f32 {
     return Math.is_sign_negative(*self);
   }
 }
-

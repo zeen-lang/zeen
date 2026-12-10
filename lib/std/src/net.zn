@@ -1,19 +1,19 @@
-use std.ffi;
-use std.string;
-use std.io;
-use std.time;
-use std.fmt;
-use std.c.types;
-use std.c.string;
 use std.c.posix.sys.socket;
+use std.c.string;
+use std.c.types;
+use std.ffi;
+use std.fmt;
+use std.io;
+use std.string;
+use std.time;
 
 @os[windows] {
-  use std.c.windows.windef;
   use std.c.windows.winbase;
+  use std.c.windows.windef;
   use std.c.windows.winsock2;
 } else {
-  use std.c.posix.unistd;
   use std.c.posix.sys.time;
+  use std.c.posix.unistd;
 }
 
 @os[windows] {
@@ -38,8 +38,8 @@ implement Ipv4Addr {
   pub fn from_u32(value: u32) Self {
     const octets: [4]u8 = {
       @as(u8, value >> 24),
-      @as(u8, (value >> 16) & 255),
-      @as(u8, (value >> 8) & 255),
+      @as(u8, value >> 16 & 255),
+      @as(u8, value >> 8 & 255),
       @as(u8, value & 255),
     };
 
@@ -57,7 +57,7 @@ implement Ipv4Addr {
     while (i < 4) {
       value = value * 256 + @as(u32, self._octets[i]);
       i += 1;
-    };
+    }
 
     return value;
   }
@@ -83,7 +83,7 @@ implement Ipv4Addr {
       if (c == '.') {
         if (digits == 0 || part >= 3) {
           return Option.None;
-        };
+        }
 
         octets[part] = @as(u8, value);
         part += 1;
@@ -91,27 +91,27 @@ implement Ipv4Addr {
         digits = 0;
         i += 1;
         continue;
-      };
+      }
 
       const d = @as(i32, c) - @as(i32, '0');
 
       if (d < 0 || d > 9) {
         return Option.None;
-      };
+      }
 
       value = value * 10 + @as(u32, d);
       digits += 1;
 
       if (value > 255) {
         return Option.None;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     if (part != 3 || digits == 0) {
       return Option.None;
-    };
+    }
 
     octets[part] = @as(u8, value);
 
@@ -158,10 +158,10 @@ implement Ipv6Addr {
     while (i < 16) {
       if (self._octets[i] != 0) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -172,10 +172,10 @@ implement Ipv6Addr {
     while (i < 15) {
       if (self._octets[i] != 0) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return self._octets[15] == 1;
   }
@@ -190,22 +190,26 @@ implement Ipv6Addr {
       if (s.ptr[i] == ':' && s.ptr[i + 1] == ':') {
         if (dbl >= 0) {
           return Option.None;
-        };
+        }
 
         dbl = @as(i64, i);
         i += 2;
         continue;
-      };
+      }
 
       i += 1;
-    };
+    }
 
-    const left_end = if (dbl >= 0) { @as(usize, dbl) } else { s.len };
+    const left_end = if (dbl >= 0) {
+      @as(usize, dbl)
+    } else {
+      s.len
+    };
     const left = parse_v6_groups(s.ptr[0..left_end], &left_groups);
 
     if (left > 8) {
       return Option.None;
-    };
+    }
 
     let right: usize = 0;
 
@@ -215,14 +219,14 @@ implement Ipv6Addr {
 
       if (right > 8) {
         return Option.None;
-      };
+      }
 
       if (left + right > 7) {
         return Option.None;
-      };
+      }
     } else if (left != 8) {
       return Option.None;
-    };
+    }
 
     let groups: [8]u16 = {0; 8};
     let k: usize = 0;
@@ -230,14 +234,14 @@ implement Ipv6Addr {
     while (k < left) {
       groups[k] = left_groups[k];
       k += 1;
-    };
+    }
 
     k = 0;
 
     while (k < right) {
       groups[8 - right + k] = right_groups[k];
       k += 1;
-    };
+    }
 
     let octets: [16]u8 = {0; 16};
     k = 0;
@@ -248,7 +252,7 @@ implement Ipv6Addr {
       octets[at] = @as(u8, groups[k] >> 8);
       octets[at + 1] = @as(u8, groups[k] & 255);
       k += 1;
-    };
+    }
 
     return Option.Some(Self { ._octets = octets });
   }
@@ -263,10 +267,10 @@ implement Eq : Ipv6Addr {
     while (i < 16) {
       if (self._octets[i] != other._octets[i]) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -280,9 +284,9 @@ implement Display : Ipv6Addr {
     while (i < 8) {
       const at = i * 2;
 
-      groups[i] = (@as(u16, self._octets[at]) << 8) | @as(u16, self._octets[at + 1]);
+      groups[i] = @as(u16, self._octets[at]) << 8 | @as(u16, self._octets[at + 1]);
       i += 1;
-    };
+    }
 
     let best_start: usize = 0;
     let best_len: usize = 0;
@@ -294,24 +298,24 @@ implement Display : Ipv6Addr {
       if (groups[i] == 0) {
         if (run_len == 0) {
           run_start = i;
-        };
+        }
 
         run_len += 1;
 
         if (run_len > best_len) {
           best_len = run_len;
           best_start = run_start;
-        };
+        }
       } else {
         run_len = 0;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     if (best_len < 2) {
       best_len = 0;
-    };
+    }
 
     i = 0;
 
@@ -320,15 +324,15 @@ implement Display : Ipv6Addr {
         out.write_str("::");
         i += best_len;
         continue;
-      };
+      }
 
       if (i > 0 && !(best_len >= 2 && i == best_start + best_len)) {
         out.write_str_single(':');
-      };
+      }
 
       Fmt.write_hex(out, @as(u64, groups[i]));
       i += 1;
-    };
+    }
   }
 }
 
@@ -339,7 +343,7 @@ fn parse_v6_groups(text: []const char, out: *[8]u16) usize {
   while (i < text.len) {
     if (count >= 8) {
       return 9;
-    };
+    }
 
     let value: u32 = 0;
     let digits: usize = 0;
@@ -349,16 +353,16 @@ fn parse_v6_groups(text: []const char, out: *[8]u16) usize {
 
       if (digit.is_none() || digits >= 4) {
         return 9;
-      };
+      }
 
       value = value * 16 + digit.unwrap();
       digits += 1;
       i += 1;
-    };
+    }
 
     if (digits == 0) {
       return 9;
-    };
+    }
 
     out[count] = @as(u16, value);
     count += 1;
@@ -368,9 +372,9 @@ fn parse_v6_groups(text: []const char, out: *[8]u16) usize {
 
       if (i == text.len) {
         return 9;
-      };
-    };
-  };
+      }
+    }
+  }
 
   return count;
 }
@@ -404,15 +408,17 @@ implement IpAddr {
   pub fn as_v4(*const self) Option[Ipv4Addr] {
     if (self._v6) {
       return Option.None;
-    };
+    }
 
-    return Option.Some(Ipv4Addr.new(self._octets[0], self._octets[1], self._octets[2], self._octets[3]));
+    return Option.Some(
+      Ipv4Addr.new(self._octets[0], self._octets[1], self._octets[2], self._octets[3]),
+    );
   }
 
   pub fn as_v6(*const self) Option[Ipv6Addr] {
     if (!self._v6) {
       return Option.None;
-    };
+    }
 
     return Option.Some(Ipv6Addr.new(self._octets));
   }
@@ -420,22 +426,26 @@ implement IpAddr {
   pub fn is_loopback(*const self) bool {
     if (self._v6) {
       return Ipv6Addr.new(self._octets).is_loopback();
-    };
+    }
 
     return self._octets[0] == 127;
   }
 
   pub fn is_unspecified(*const self) bool {
     let i: usize = 0;
-    const limit = if (self._v6) { @as(usize, 16) } else { @as(usize, 4) };
+    const limit = if (self._v6) {
+      @as(usize, 16)
+    } else {
+      @as(usize, 4)
+    };
 
     while (i < limit) {
       if (self._octets[i] != 0) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -448,17 +458,17 @@ implement IpAddr {
       if (s.ptr[i] == ':') {
         has_colon = true;
         break;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     if (has_colon) {
       return switch (Ipv6Addr.from_str(s)) {
         .Some(addr) => Option.Some(Self.from_v6(addr)),
         .None => Option.None,
       };
-    };
+    }
 
     return switch (Ipv4Addr.from_str(s)) {
       .Some(addr) => Option.Some(Self.from_v4(addr)),
@@ -473,18 +483,22 @@ implement Eq : IpAddr {
   fn eq(*const self, other: *const Self) bool {
     if (self._v6 != other._v6) {
       return false;
-    };
+    }
 
-    const limit = if (self._v6) { @as(usize, 16) } else { @as(usize, 4) };
+    const limit = if (self._v6) {
+      @as(usize, 16)
+    } else {
+      @as(usize, 4)
+    };
     let i: usize = 0;
 
     while (i < limit) {
       if (self._octets[i] != other._octets[i]) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -495,7 +509,7 @@ implement Display : IpAddr {
     if (self._v6) {
       Ipv6Addr.new(self._octets).display(out);
       return;
-    };
+    }
 
     Ipv4Addr.new(self._octets[0], self._octets[1], self._octets[2], self._octets[3]).display(out);
   }
@@ -555,21 +569,21 @@ implement SocketAddr {
       if (s.ptr[i] == ':') {
         cut = i;
         break;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     if (cut == 0 || cut + 1 >= s.len) {
       return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad socket address"));
-    };
+    }
 
     const c = CString.new(s[0..cut]);
     let raw: u32 = 0;
 
     if (inet_pton_ip(@as([*]const char, c.as_ptr()), &raw) != 1) {
       return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad ip address"));
-    };
+    }
 
     let port: u32 = 0;
     let any_digit = false;
@@ -580,16 +594,16 @@ implement SocketAddr {
 
       if (d < @as(u32, '0') || d > @as(u32, '9')) {
         return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad port"));
-      };
+      }
 
       any_digit = true;
       port = port * 10 + (d - @as(u32, '0'));
       j += 1;
-    };
+    }
 
     if (!any_digit || port > 65535) {
       return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad port"));
-    };
+    }
 
     return Result.Ok(Self { ._ip = ntohl(raw), ._port = @as(u16, port) });
   }
@@ -600,7 +614,7 @@ implement SocketAddr {
     if (literal.is_some()) {
       const addr = literal.unwrap();
       return Result.Ok(Self.from_ipv4(&addr, port));
-    };
+    }
 
     return resolve_v4(host, port);
   }
@@ -610,11 +624,11 @@ implement Copy : SocketAddr {}
 
 implement Display : SocketAddr {
   fn display[W: StrWriter](*const self, out: *W) void {
-    Fmt.write_uint(out, @as(u64, (self._ip >> 24) & 255));
+    Fmt.write_uint(out, @as(u64, self._ip >> 24 & 255));
     out.write_str_single('.');
-    Fmt.write_uint(out, @as(u64, (self._ip >> 16) & 255));
+    Fmt.write_uint(out, @as(u64, self._ip >> 16 & 255));
     out.write_str_single('.');
-    Fmt.write_uint(out, @as(u64, (self._ip >> 8) & 255));
+    Fmt.write_uint(out, @as(u64, self._ip >> 8 & 255));
     out.write_str_single('.');
     Fmt.write_uint(out, @as(u64, self._ip & 255));
     out.write_str_single(':');
@@ -677,9 +691,17 @@ implement Display : SocketAddr {
 
     let res: *c_AddrInfo = @uninit();
 
-    if (getaddrinfo(@as([*]const char, node.as_ptr()), @as([*]const char, service.as_ptr()), &hints, &res) != 0) {
+    if (
+      getaddrinfo(
+        @as([*]const char, node.as_ptr()),
+        @as([*]const char, service.as_ptr()),
+        &hints,
+        &res,
+      )
+      != 0
+    ) {
       return Result.Err(IoError.new(IoErrorKind.NotFound, "cannot resolve host"));
-    };
+    }
 
     const addr = read_v4(@as(*const c_SockAddrIn, @as(*const c_SockAddr, (*res).ai_addr)));
     freeaddrinfo(res);
@@ -706,7 +728,7 @@ implement Display : SocketAddr {
       .Err(e) => {
         return Result.Err(e);
       },
-    };
+    }
 
     const node = CString.new(host);
     const port_text = @format("{}", port);
@@ -724,14 +746,17 @@ implement Display : SocketAddr {
 
     let res: *c_AddrInfoWin = @uninit();
 
-    if (getaddrinfo(
-      @as([*]const c_char, node.as_ptr()),
-      @as([*]const c_char, service.as_ptr()),
-      &hints,
-      &res,
-    ) != 0) {
+    if (
+      getaddrinfo(
+        @as([*]const c_char, node.as_ptr()),
+        @as([*]const c_char, service.as_ptr()),
+        &hints,
+        &res,
+      )
+      != 0
+    ) {
       return Result.Err(IoError.new(IoErrorKind.NotFound, "cannot resolve host"));
-    };
+    }
 
     const addr = read_v4_win(@as(*const c_SockAddrInWin, @as(*const c_SockAddrWin, (*res).addr)));
     freeaddrinfo(res);
@@ -746,14 +771,14 @@ implement Display : SocketAddr {
   fn ensure_wsa() Result[void, IoError] {
     if (wsa_ready) {
       return Result.Ok(.{});
-    };
+    }
 
     let scratch: [512]u8 = @uninit();
     const rc = WSAStartup(514, @as(*void, &scratch[0]));
 
     if (rc != 0) {
       return Result.Err(win_error(@as(WinDWORD, rc)));
-    };
+    }
 
     wsa_ready = true;
 
@@ -765,7 +790,7 @@ implement Display : SocketAddr {
 
     if (s == INVALID_SOCKET) {
       return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-    };
+    }
 
     let one: c_int = 1;
     let _ = setsockopt(s, SOL_SOCKET_WIN, SO_REUSEADDR_WIN, @as(*const void, &one), 4);
@@ -783,7 +808,7 @@ implement Display : SocketAddr {
 
     if (getsockname(sock, @as(*c_SockAddrWin, &sa), &len) != 0) {
       return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-    };
+    }
 
     return Result.Ok(read_v4_win(&sa));
   }
@@ -794,7 +819,7 @@ implement Display : SocketAddr {
 
     if (getpeername(sock, @as(*c_SockAddrWin, &sa), &len) != 0) {
       return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-    };
+    }
 
     return Result.Ok(read_v4_win(&sa));
   }
@@ -804,7 +829,7 @@ implement Display : SocketAddr {
 
     if (fd < 0) {
       return Result.Err(IoError.last_os_error());
-    };
+    }
 
     let one: c_int = 1;
     let _ = setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, @as(*const void, &one), @as(c_socklen_t, 4));
@@ -822,7 +847,7 @@ implement Display : SocketAddr {
 
     if (getsockname(@as(c_int, sock), @as(*c_SockAddr, &sa), &len) != 0) {
       return Result.Err(IoError.last_os_error());
-    };
+    }
 
     return Result.Ok(read_v4(&sa));
   }
@@ -833,7 +858,7 @@ implement Display : SocketAddr {
 
     if (getpeername(@as(c_int, sock), @as(*c_SockAddr, &sa), &len) != 0) {
       return Result.Err(IoError.last_os_error());
-    };
+    }
 
     return Result.Ok(read_v4(&sa));
   }
@@ -842,11 +867,15 @@ implement Display : SocketAddr {
 @os[windows] {
   fn set_socket_timeout(sock: usize, option: c_int, timeout: Duration) Result[void, IoError] {
     const ms = timeout.as_millis();
-    const value: WinDWORD = if (ms > 4294967295) { 4294967295 } else { @as(WinDWORD, ms) };
+    const value: WinDWORD = if (ms > 4294967295) {
+      4294967295
+    } else {
+      @as(WinDWORD, ms)
+    };
 
     if (setsockopt(sock, SOL_SOCKET_WIN, option, @as(*const void, &value), 4) != 0) {
       return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-    };
+    }
 
     return Result.Ok(.{});
   }
@@ -857,15 +886,18 @@ implement Display : SocketAddr {
       .tv_usec = @as(c_suseconds_t, timeout.subsec_nanos() / 1000),
     };
 
-    if (setsockopt(
-      @as(c_int, sock),
-      SOL_SOCKET,
-      option,
-      @as(*const void, &tv),
-      @as(c_socklen_t, @sizeof(c_Timeval)),
-    ) != 0) {
+    if (
+      setsockopt(
+        @as(c_int, sock),
+        SOL_SOCKET,
+        option,
+        @as(*const void, &tv),
+        @as(c_socklen_t, @sizeof(c_Timeval)),
+      )
+      != 0
+    ) {
       return Result.Err(IoError.last_os_error());
-    };
+    }
 
     return Result.Ok(.{});
   }
@@ -891,7 +923,7 @@ implement TcpListener {
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
 
       switch (new_socket(SOCK_STREAM)) {
         .Ok(sock) => {
@@ -901,19 +933,19 @@ implement TcpListener {
           if (bind(sock, @as(*const c_SockAddrWin, &sa), 16) != 0) {
             let _ = closesocket(sock);
             return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-          };
+          }
 
           if (listen(sock, 128) != 0) {
             let _ = closesocket(sock);
             return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-          };
+          }
 
           return Result.Ok(Self { .sock = sock });
         },
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
     } else {
       switch (new_socket(SOCK_STREAM)) {
         .Ok(sock) => {
@@ -923,19 +955,19 @@ implement TcpListener {
           if (bind(@as(c_int, sock), @as(*const c_SockAddr, &sa), @as(c_socklen_t, 16)) != 0) {
             socket_close(sock);
             return Result.Err(IoError.last_os_error());
-          };
+          }
 
           if (listen(@as(c_int, sock), 128) != 0) {
             socket_close(sock);
             return Result.Err(IoError.last_os_error());
-          };
+          }
 
           return Result.Ok(Self { .sock = sock });
         },
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
     }
   }
 
@@ -953,7 +985,7 @@ implement TcpListener {
 
       if (peer == INVALID_SOCKET) {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-      };
+      }
 
       return Result.Ok(TcpStream { .sock = peer });
     } else {
@@ -963,7 +995,7 @@ implement TcpListener {
 
       if (peer < 0) {
         return Result.Err(IoError.last_os_error());
-      };
+      }
 
       return Result.Ok(TcpStream { .sock = @as(usize, peer) });
     }
@@ -1005,7 +1037,7 @@ implement TcpStream {
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
 
       switch (new_socket(SOCK_STREAM)) {
         .Ok(sock) => {
@@ -1015,14 +1047,14 @@ implement TcpStream {
           if (connect(sock, @as(*const c_SockAddrWin, &sa), 16) != 0) {
             let _ = closesocket(sock);
             return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-          };
+          }
 
           return Result.Ok(Self { .sock = sock });
         },
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
     } else {
       switch (new_socket(SOCK_STREAM)) {
         .Ok(sock) => {
@@ -1032,14 +1064,14 @@ implement TcpStream {
           if (connect(@as(c_int, sock), @as(*const c_SockAddr, &sa), @as(c_socklen_t, 16)) != 0) {
             socket_close(sock);
             return Result.Err(IoError.last_os_error());
-          };
+          }
 
           return Result.Ok(Self { .sock = sock });
         },
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
     }
   }
 
@@ -1052,13 +1084,13 @@ implement TcpStream {
     @os[windows] {
       if (shutdown(self.sock, SD_BOTH) != 0) {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-      };
+      }
 
       return Result.Ok(.{});
     } else {
       if (shutdown(@as(c_int, self.sock), SHUT_RDWR) != 0) {
         return Result.Err(IoError.last_os_error());
-      };
+      }
 
       return Result.Ok(.{});
     }
@@ -1103,7 +1135,7 @@ implement Read : TcpStream {
 
       if (got < 0) {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-      };
+      }
 
       return Result.Ok(@as(usize, got));
     } else {
@@ -1111,7 +1143,7 @@ implement Read : TcpStream {
 
       if (got < 0) {
         return Result.Err(IoError.last_os_error());
-      };
+      }
 
       return Result.Ok(@as(usize, got));
     }
@@ -1132,7 +1164,7 @@ implement Write : TcpStream {
 
       if (n < 0) {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-      };
+      }
 
       return Result.Ok(@as(usize, n));
     } else {
@@ -1140,7 +1172,7 @@ implement Write : TcpStream {
 
       if (n < 0) {
         return Result.Err(IoError.last_os_error());
-      };
+      }
 
       return Result.Ok(@as(usize, n));
     }
@@ -1173,7 +1205,7 @@ implement UdpSocket {
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
 
       switch (new_socket(SOCK_DGRAM)) {
         .Ok(sock) => {
@@ -1183,14 +1215,14 @@ implement UdpSocket {
           if (bind(sock, @as(*const c_SockAddrWin, &sa), 16) != 0) {
             let _ = closesocket(sock);
             return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-          };
+          }
 
           return Result.Ok(Self { .sock = sock });
         },
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
     } else {
       switch (new_socket(SOCK_DGRAM)) {
         .Ok(sock) => {
@@ -1200,14 +1232,14 @@ implement UdpSocket {
           if (bind(@as(c_int, sock), @as(*const c_SockAddr, &sa), @as(c_socklen_t, 16)) != 0) {
             socket_close(sock);
             return Result.Err(IoError.last_os_error());
-          };
+          }
 
           return Result.Ok(Self { .sock = sock });
         },
         .Err(e) => {
           return Result.Err(e);
         },
-      };
+      }
     }
   }
 
@@ -1233,7 +1265,7 @@ implement UdpSocket {
 
       if (n < 0) {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-      };
+      }
 
       return Result.Ok(@as(usize, n));
     } else {
@@ -1250,7 +1282,7 @@ implement UdpSocket {
 
       if (n < 0) {
         return Result.Err(IoError.last_os_error());
-      };
+      }
 
       return Result.Ok(@as(usize, n));
     }
@@ -1277,7 +1309,7 @@ implement UdpSocket {
 
       if (got < 0) {
         return Result.Err(win_error(@as(WinDWORD, WSAGetLastError())));
-      };
+      }
 
       buf.push_str(chunk[0..@as(usize, got)]);
 
@@ -1297,7 +1329,7 @@ implement UdpSocket {
 
       if (got < 0) {
         return Result.Err(IoError.last_os_error());
-      };
+      }
 
       buf.push_str(chunk[0..@as(usize, got)]);
 

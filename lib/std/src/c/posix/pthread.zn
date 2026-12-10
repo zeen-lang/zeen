@@ -1,5 +1,5 @@
-use std.c.types;
 use std.c.time;
+use std.c.types;
 
 // pthread_t: glibc and musl keep a pointer-sized opaque handle, bionic an
 // integral one, the BSDs an unsigned long.
@@ -278,13 +278,21 @@ use std.c.time;
 }
 
 @os[linux] {
-  pub const PTHREAD_MUTEX_INITIALIZER: c_pthread_mutex_t = c_pthread_mutex_t { .__private = {0; 6} };
+  pub const PTHREAD_MUTEX_INITIALIZER: c_pthread_mutex_t = c_pthread_mutex_t {
+    .__private = {0; 6},
+  };
   pub const PTHREAD_COND_INITIALIZER: c_pthread_cond_t = c_pthread_cond_t { .__private = {0; 6} };
-  pub const PTHREAD_RWLOCK_INITIALIZER: c_pthread_rwlock_t = c_pthread_rwlock_t { .__private = {0; 7} };
+  pub const PTHREAD_RWLOCK_INITIALIZER: c_pthread_rwlock_t = c_pthread_rwlock_t {
+    .__private = {0; 7},
+  };
 } else @os[android] {
-  pub const PTHREAD_MUTEX_INITIALIZER: c_pthread_mutex_t = c_pthread_mutex_t { .__private = {0; 5} };
+  pub const PTHREAD_MUTEX_INITIALIZER: c_pthread_mutex_t = c_pthread_mutex_t {
+    .__private = {0; 5},
+  };
   pub const PTHREAD_COND_INITIALIZER: c_pthread_cond_t = c_pthread_cond_t { .__private = {0; 6} };
-  pub const PTHREAD_RWLOCK_INITIALIZER: c_pthread_rwlock_t = c_pthread_rwlock_t { .__private = {0; 7} };
+  pub const PTHREAD_RWLOCK_INITIALIZER: c_pthread_rwlock_t = c_pthread_rwlock_t {
+    .__private = {0; 7},
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -295,7 +303,7 @@ use std.c.time;
     native: *c_pthread_t,
     attr: *const c_pthread_attr_t,
     start: fn(*void) *void,
-    arg: *void
+    arg: *void,
   ) c_int;
   pub extern fn pthread_join(native: c_pthread_t, value: **void) c_int;
   pub extern fn pthread_exit(value: *void) never;
@@ -315,7 +323,10 @@ use std.c.time;
   pub extern fn pthread_getspecific(key: c_pthread_key_t) *void;
   pub extern fn pthread_setspecific(key: c_pthread_key_t, value: *void) c_int;
 
-  pub extern fn pthread_mutex_init(lock: *c_pthread_mutex_t, attr: *const c_pthread_mutexattr_t) c_int;
+  pub extern fn pthread_mutex_init(
+    lock: *c_pthread_mutex_t,
+    attr: *const c_pthread_mutexattr_t,
+  ) c_int;
   pub extern fn pthread_mutex_destroy(lock: *c_pthread_mutex_t) c_int;
   pub extern fn pthread_mutex_lock(lock: *c_pthread_mutex_t) c_int;
   pub extern fn pthread_mutex_trylock(lock: *c_pthread_mutex_t) c_int;
@@ -331,7 +342,7 @@ use std.c.time;
   pub extern fn pthread_cond_timedwait(
     cond: *c_pthread_cond_t,
     lock: *c_pthread_mutex_t,
-    abstime: *const c_Timespec
+    abstime: *const c_Timespec,
   ) c_int;
   pub extern fn pthread_cond_signal(cond: *c_pthread_cond_t) c_int;
   pub extern fn pthread_cond_broadcast(cond: *c_pthread_cond_t) c_int;
@@ -339,7 +350,10 @@ use std.c.time;
   pub extern fn pthread_condattr_init(attr: *c_pthread_condattr_t) c_int;
   pub extern fn pthread_condattr_destroy(attr: *c_pthread_condattr_t) c_int;
 
-  pub extern fn pthread_rwlock_init(lock: *c_pthread_rwlock_t, attr: *const c_pthread_rwlockattr_t) c_int;
+  pub extern fn pthread_rwlock_init(
+    lock: *c_pthread_rwlock_t,
+    attr: *const c_pthread_rwlockattr_t,
+  ) c_int;
   pub extern fn pthread_rwlock_destroy(lock: *c_pthread_rwlock_t) c_int;
   pub extern fn pthread_rwlock_rdlock(lock: *c_pthread_rwlock_t) c_int;
   pub extern fn pthread_rwlock_tryrdlock(lock: *c_pthread_rwlock_t) c_int;
@@ -363,12 +377,12 @@ use std.c.time;
   pub extern fn pthread_getschedparam(
     native: c_pthread_t,
     policy: *c_int,
-    param: *c_sched_param
+    param: *c_sched_param,
   ) c_int;
   pub extern fn pthread_setschedparam(
     native: c_pthread_t,
     policy: c_int,
-    param: *const c_sched_param
+    param: *const c_sched_param,
   ) c_int;
 }
 
@@ -386,14 +400,24 @@ use std.c.time;
   pub extern fn pthread_attr_getstack(
     attr: *const c_pthread_attr_t,
     stackaddr: **void,
-    stacksize: *c_size_t
+    stacksize: *c_size_t,
   ) c_int;
-  pub extern fn pthread_attr_setstack(attr: *c_pthread_attr_t, stackaddr: *void, stacksize: c_size_t) c_int;
+  pub extern fn pthread_attr_setstack(
+    attr: *c_pthread_attr_t,
+    stackaddr: *void,
+    stacksize: c_size_t,
+  ) c_int;
   pub extern fn pthread_attr_getguardsize(attr: *const c_pthread_attr_t, size: *c_size_t) c_int;
   pub extern fn pthread_attr_setguardsize(attr: *c_pthread_attr_t, size: c_size_t) c_int;
   pub extern fn pthread_condattr_setclock(attr: *c_pthread_condattr_t, clock_id: c_clockid_t) c_int;
-  pub extern fn pthread_condattr_getclock(attr: *const c_pthread_condattr_t, clock_id: *c_clockid_t) c_int;
-  pub extern fn pthread_rwlockattr_getpshared(attr: *const c_pthread_rwlockattr_t, val: *c_int) c_int;
+  pub extern fn pthread_condattr_getclock(
+    attr: *const c_pthread_condattr_t,
+    clock_id: *c_clockid_t,
+  ) c_int;
+  pub extern fn pthread_rwlockattr_getpshared(
+    attr: *const c_pthread_rwlockattr_t,
+    val: *c_int,
+  ) c_int;
   pub extern fn pthread_rwlockattr_setpshared(attr: *c_pthread_rwlockattr_t, val: c_int) c_int;
 }
 
@@ -407,8 +431,14 @@ use std.c.time;
 @os[linux | darwin | freebsd] {
   pub extern fn pthread_attr_getschedpolicy(attr: *const c_pthread_attr_t, policy: *c_int) c_int;
   pub extern fn pthread_attr_setschedpolicy(attr: *c_pthread_attr_t, policy: c_int) c_int;
-  pub extern fn pthread_attr_getschedparam(attr: *const c_pthread_attr_t, param: *c_sched_param) c_int;
-  pub extern fn pthread_attr_setschedparam(attr: *c_pthread_attr_t, param: *const c_sched_param) c_int;
+  pub extern fn pthread_attr_getschedparam(
+    attr: *const c_pthread_attr_t,
+    param: *c_sched_param,
+  ) c_int;
+  pub extern fn pthread_attr_setschedparam(
+    attr: *c_pthread_attr_t,
+    param: *const c_sched_param,
+  ) c_int;
 }
 
 // macOS attr getters that return two values, plus stack-addr and scope extras.
@@ -416,7 +446,7 @@ use std.c.time;
   pub extern fn pthread_attr_getinheritsched(
     attr: *const c_pthread_attr_t,
     inheritsched: *c_int,
-    contentionscope: *c_int
+    contentionscope: *c_int,
   ) c_int;
   pub extern fn pthread_attr_setinheritsched(attr: *c_pthread_attr_t, flag: c_int) c_int;
   pub extern fn pthread_attr_getstackaddr(attr: *const c_pthread_attr_t, stackaddr: **void) c_int;
@@ -439,13 +469,16 @@ use std.c.time;
   pub extern fn pthread_barrier_init(
     barrier: *c_pthread_barrier_t,
     attr: *const c_pthread_barrierattr_t,
-    count: c_uint
+    count: c_uint,
   ) c_int;
   pub extern fn pthread_barrier_destroy(barrier: *c_pthread_barrier_t) c_int;
   pub extern fn pthread_barrier_wait(barrier: *c_pthread_barrier_t) c_int;
   pub extern fn pthread_barrierattr_init(attr: *c_pthread_barrierattr_t) c_int;
   pub extern fn pthread_barrierattr_destroy(attr: *c_pthread_barrierattr_t) c_int;
-  pub extern fn pthread_barrierattr_getpshared(attr: *const c_pthread_barrierattr_t, shared: *c_int) c_int;
+  pub extern fn pthread_barrierattr_getpshared(
+    attr: *const c_pthread_barrierattr_t,
+    shared: *c_int,
+  ) c_int;
   pub extern fn pthread_barrierattr_setpshared(attr: *c_pthread_barrierattr_t, shared: c_int) c_int;
   pub extern fn pthread_spin_init(lock: *c_pthread_spinlock_t, pshared: c_int) c_int;
   pub extern fn pthread_spin_destroy(lock: *c_pthread_spinlock_t) c_int;
@@ -462,34 +495,55 @@ use std.c.time;
 // Shared/robust mutex plumbing on glibc and FreeBSD.
 @os[linux | freebsd] {
   pub extern fn pthread_mutex_consistent(lock: *c_pthread_mutex_t) c_int;
-  pub extern fn pthread_mutexattr_getrobust(attr: *const c_pthread_mutexattr_t, robust: *c_int) c_int;
+  pub extern fn pthread_mutexattr_getrobust(
+    attr: *const c_pthread_mutexattr_t,
+    robust: *c_int,
+  ) c_int;
   pub extern fn pthread_mutexattr_setrobust(attr: *c_pthread_mutexattr_t, robust: c_int) c_int;
 }
 
 // pshared mutex and cond attributes on Linux/bionic (macOS later only cond).
 @os[linux | android] {
-  pub extern fn pthread_mutexattr_getpshared(attr: *const c_pthread_mutexattr_t, shared: *c_int) c_int;
+  pub extern fn pthread_mutexattr_getpshared(
+    attr: *const c_pthread_mutexattr_t,
+    shared: *c_int,
+  ) c_int;
   pub extern fn pthread_mutexattr_setpshared(attr: *c_pthread_mutexattr_t, shared: c_int) c_int;
-  pub extern fn pthread_condattr_getpshared(attr: *const c_pthread_condattr_t, shared: *c_int) c_int;
+  pub extern fn pthread_condattr_getpshared(
+    attr: *const c_pthread_condattr_t,
+    shared: *c_int,
+  ) c_int;
   pub extern fn pthread_condattr_setpshared(attr: *c_pthread_condattr_t, shared: c_int) c_int;
 } else @os[darwin] {
-  pub extern fn pthread_mutexattr_getpshared(attr: *const c_pthread_mutexattr_t, shared: *c_int) c_int;
+  pub extern fn pthread_mutexattr_getpshared(
+    attr: *const c_pthread_mutexattr_t,
+    shared: *c_int,
+  ) c_int;
   pub extern fn pthread_mutexattr_setpshared(attr: *c_pthread_mutexattr_t, shared: c_int) c_int;
-  pub extern fn pthread_condattr_getpshared(attr: *const c_pthread_condattr_t, shared: *c_int) c_int;
+  pub extern fn pthread_condattr_getpshared(
+    attr: *const c_pthread_condattr_t,
+    shared: *c_int,
+  ) c_int;
   pub extern fn pthread_condattr_setpshared(attr: *c_pthread_condattr_t, shared: c_int) c_int;
 }
 
 // rwlock kind selection (glibc extension).
 @os[linux] {
   @env[gnu] {
-    pub extern fn pthread_rwlockattr_getkind_np(attr: *const c_pthread_rwlockattr_t, val: *c_int) c_int;
+    pub extern fn pthread_rwlockattr_getkind_np(
+      attr: *const c_pthread_rwlockattr_t,
+      val: *c_int,
+    ) c_int;
     pub extern fn pthread_rwlockattr_setkind_np(attr: *c_pthread_rwlockattr_t, val: c_int) c_int;
   }
 }
 
 // Mutex protocol attribute (glibc/musl extension).
 @os[linux] {
-  pub extern fn pthread_mutexattr_getprotocol(attr: *const c_pthread_mutexattr_t, protocol: *c_int) c_int;
+  pub extern fn pthread_mutexattr_getprotocol(
+    attr: *const c_pthread_mutexattr_t,
+    protocol: *c_int,
+  ) c_int;
   pub extern fn pthread_mutexattr_setprotocol(attr: *c_pthread_mutexattr_t, protocol: c_int) c_int;
 }
 
@@ -533,22 +587,22 @@ use std.c.time;
     pub extern fn pthread_setaffinity_np(
       native: c_pthread_t,
       cpusetsize: c_size_t,
-      cpuset: *const c_cpu_set_t
+      cpuset: *const c_cpu_set_t,
     ) c_int;
     pub extern fn pthread_getaffinity_np(
       native: c_pthread_t,
       cpusetsize: c_size_t,
-      cpuset: *c_cpu_set_t
+      cpuset: *c_cpu_set_t,
     ) c_int;
     pub extern fn pthread_attr_setaffinity_np(
       attr: *c_pthread_attr_t,
       cpusetsize: c_size_t,
-      cpuset: *const c_cpu_set_t
+      cpuset: *const c_cpu_set_t,
     ) c_int;
     pub extern fn pthread_attr_getaffinity_np(
       attr: *const c_pthread_attr_t,
       cpusetsize: c_size_t,
-      cpuset: *c_cpu_set_t
+      cpuset: *c_cpu_set_t,
     ) c_int;
   }
 }

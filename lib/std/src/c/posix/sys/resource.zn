@@ -1,5 +1,5 @@
-use std.c.types;
 use std.c.posix.sys.time;
+use std.c.types;
 
 // rlimit: resource limits. rlim_t differs per OS.
 @os[linux | android] {

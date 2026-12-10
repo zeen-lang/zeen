@@ -2,7 +2,12 @@ use std.alloc;
 
 comptime SortInsertionThreshold = 20;
 
-fn insertion_sort_by[T](items: []T, lo: usize, hi: usize, compare: fn(*const T, *const T) Ordering) {
+fn insertion_sort_by[T](
+  items: []T,
+  lo: usize,
+  hi: usize,
+  compare: fn(*const T, *const T) Ordering,
+) {
   let i = lo + 1;
 
   while (i < hi) {
@@ -12,18 +17,27 @@ fn insertion_sort_by[T](items: []T, lo: usize, hi: usize, compare: fn(*const T, 
     while (j > lo && compare(&items[j - 1], &tmp) == Ordering.Greater) {
       items[j] = items[j - 1];
       j -= 1;
-    };
+    }
 
     items[j] = tmp;
     i += 1;
-  };
+  }
 }
 
-fn merge_by[T](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize, compare: fn(*const T, *const T) Ordering) {
+fn merge_by[T](
+  items: []T,
+  buf: [*]T,
+  lo: usize,
+  mid: usize,
+  hi: usize,
+  compare: fn(*const T, *const T) Ordering,
+) {
   const left_len = mid - lo;
   const right_len = hi - mid;
 
-  if (left_len == 0 || right_len == 0) { return; };
+  if (left_len == 0 || right_len == 0) {
+    return;
+  }
 
   if (left_len <= right_len) {
     let i: usize = 0;
@@ -31,7 +45,7 @@ fn merge_by[T](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize, compare:
     while (i < left_len) {
       buf[i] = items[lo + i];
       i += 1;
-    };
+    }
 
     let left: usize = 0;
     let right: usize = mid;
@@ -47,24 +61,24 @@ fn merge_by[T](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize, compare:
       } else {
         items[out] = *r;
         right += 1;
-      };
+      }
 
       out += 1;
-    };
+    }
 
     while (left < left_len) {
       const l = @as(*T, buf + left);
       items[out] = *l;
       left += 1;
       out += 1;
-    };
+    }
   } else {
     let i: usize = 0;
 
     while (i < right_len) {
       buf[i] = items[mid + i];
       i += 1;
-    };
+    }
 
     let left: usize = mid;
     let right: usize = right_len;
@@ -84,25 +98,31 @@ fn merge_by[T](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize, compare:
         out -= 1;
         items[out] = *r;
         left += 1;
-      };
-    };
+      }
+    }
 
     while (right > 0) {
       right -= 1;
       out -= 1;
       const r = @as(*T, buf + right);
       items[out] = *r;
-    };
-  };
+    }
+  }
 }
 
-fn merge_sort_by[T](items: []T, buf: [*]T, lo: usize, hi: usize, compare: fn(*const T, *const T) Ordering) {
+fn merge_sort_by[T](
+  items: []T,
+  buf: [*]T,
+  lo: usize,
+  hi: usize,
+  compare: fn(*const T, *const T) Ordering,
+) {
   const len = hi - lo;
 
   if (len <= SortInsertionThreshold) {
     insertion_sort_by(items, lo, hi, compare);
     return;
-  };
+  }
 
   const mid = lo + len / @as(usize, 2);
 
@@ -121,18 +141,20 @@ fn insertion_sort[T: Ord](items: []T, lo: usize, hi: usize) {
     while (j > lo && items[j - 1] > tmp) {
       items[j] = items[j - 1];
       j -= 1;
-    };
+    }
 
     items[j] = tmp;
     i += 1;
-  };
+  }
 }
 
 fn merge[T: Ord](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize) {
   const left_len = mid - lo;
   const right_len = hi - mid;
 
-  if (left_len == 0 || right_len == 0) { return; };
+  if (left_len == 0 || right_len == 0) {
+    return;
+  }
 
   if (left_len <= right_len) {
     let i: usize = 0;
@@ -140,7 +162,7 @@ fn merge[T: Ord](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize) {
     while (i < left_len) {
       buf[i] = items[lo + i];
       i += 1;
-    };
+    }
 
     let left: usize = 0;
     let right: usize = mid;
@@ -156,24 +178,24 @@ fn merge[T: Ord](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize) {
       } else {
         items[out] = *r;
         right += 1;
-      };
+      }
 
       out += 1;
-    };
+    }
 
     while (left < left_len) {
       const l = @as(*T, buf + left);
       items[out] = *l;
       left += 1;
       out += 1;
-    };
+    }
   } else {
     let i: usize = 0;
 
     while (i < right_len) {
       buf[i] = items[mid + i];
       i += 1;
-    };
+    }
 
     let left: usize = mid;
     let right: usize = right_len;
@@ -193,16 +215,16 @@ fn merge[T: Ord](items: []T, buf: [*]T, lo: usize, mid: usize, hi: usize) {
         out -= 1;
         items[out] = *r;
         left += 1;
-      };
-    };
+      }
+    }
 
     while (right > 0) {
       right -= 1;
       out -= 1;
       const r = @as(*T, buf + right);
       items[out] = *r;
-    };
-  };
+    }
+  }
 }
 
 fn merge_sort[T: Ord](items: []T, buf: [*]T, lo: usize, hi: usize) {
@@ -211,7 +233,7 @@ fn merge_sort[T: Ord](items: []T, buf: [*]T, lo: usize, hi: usize) {
   if (len <= SortInsertionThreshold) {
     insertion_sort(items, lo, hi);
     return;
-  };
+  }
 
   const mid = lo + len / @as(usize, 2);
 
@@ -237,7 +259,7 @@ implement[T] Iterator : Windows[T] {
   fn next(*self) Option[[]T] {
     if (self.size == 0 || self.at + self.size > self.items.len) {
       return Option.None;
-    };
+    }
 
     const start = self.at;
     self.at += 1;
@@ -258,14 +280,14 @@ implement[T] Iterator : Chunks[T] {
   fn next(*self) Option[[]T] {
     if (self.size == 0 || self.at >= self.items.len) {
       return Option.None;
-    };
+    }
 
     const start = self.at;
     self.at += self.size;
 
     if (self.at > self.items.len) {
       return Option.Some(self.items[start..self.items.len]);
-    };
+    }
 
     return Option.Some(self.items[start..self.at]);
   }
@@ -277,9 +299,11 @@ implement[T] builtin []T {
 
     if (a >= items.len || b >= items.len) {
       @panic("out of bounds, slice len is {} but indices are {} and {}", items.len, a, b);
-    };
+    }
 
-    if (a == b) { return; };
+    if (a == b) {
+      return;
+    }
 
     const temp = items[a];
     items[a] = items[b];
@@ -296,7 +320,7 @@ implement[T] builtin []T {
       items[i] = items[j];
       items[j] = temp;
       i += 1;
-    };
+    }
   }
 
   pub fn split_at(*self, index: usize) Split[T] {
@@ -304,7 +328,7 @@ implement[T] builtin []T {
 
     if (index > items.len) {
       @panic("out of bounds, slice len is {} but split index is {}", items.len, index);
-    };
+    }
 
     return Split#[T] { .left = (*self).ptr[0..index], .right = (*self).ptr[index..(*self).len] };
   }
@@ -320,12 +344,14 @@ implement[T] builtin []T {
   pub fn sort_by(*self, compare: fn(*const T, *const T) Ordering) {
     const items: []T = *self;
 
-    if (items.len < 2) { return; };
+    if (items.len < 2) {
+      return;
+    }
 
     if (items.len <= SortInsertionThreshold) {
       insertion_sort_by(items, 0, items.len, compare);
       return;
-    };
+    }
 
     const buf_len = items.len / @as(usize, 2) + 1;
     const buf = @as([*]T, Allocator.alloc(buf_len * @sizeof(T)));
@@ -347,7 +373,7 @@ implement[T: Copy] builtin []T {
 
     if (items.len == 0) {
       return Option.None;
-    };
+    }
 
     return Option.Some(@as(*const T, items.ptr));
   }
@@ -357,7 +383,7 @@ implement[T: Copy] builtin []T {
 
     if (items.len == 0) {
       return Option.None;
-    };
+    }
 
     return Option.Some(@as(*const T, items.ptr + items.len - 1));
   }
@@ -367,7 +393,7 @@ implement[T: Copy] builtin []T {
 
     if (index >= items.len) {
       return Option.None;
-    };
+    }
 
     return Option.Some(@as(*const T, items.ptr + index));
   }
@@ -377,7 +403,7 @@ implement[T: Copy] builtin []T {
 
     if (index >= items.len) {
       return Option.None;
-    };
+    }
 
     return Option.Some(@as(*T, items.ptr + index));
   }
@@ -389,7 +415,7 @@ implement[T: Copy] builtin []T {
     while (i < items.len) {
       items[i] = value;
       i += 1;
-    };
+    }
   }
 
   pub fn copy_from_slice(*self, src: []const T) {
@@ -397,14 +423,14 @@ implement[T: Copy] builtin []T {
 
     if (items.len != src.len) {
       @panic("source slice len {} differs from destination len {}", src.len, items.len);
-    };
+    }
 
     let i: usize = 0;
 
     while (i < items.len) {
       items[i] = src[i];
       i += 1;
-    };
+    }
   }
 }
 
@@ -414,17 +440,17 @@ implement[T: Eq] builtin []T {
 
     if (items.len != other.len) {
       return false;
-    };
+    }
 
     let i: usize = 0;
 
     while (i < items.len) {
       if (items[i] != other[i]) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -438,10 +464,10 @@ implement[T: Copy + Eq] builtin []T {
     while (i < items.len) {
       if (items[i] == value) {
         return Option.Some(i);
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return Option.None;
   }
@@ -455,17 +481,17 @@ implement[T: Copy + Eq] builtin []T {
 
     if (prefix.len > items.len) {
       return false;
-    };
+    }
 
     let i: usize = 0;
 
     while (i < prefix.len) {
       if (items[i] != prefix[i]) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -475,7 +501,7 @@ implement[T: Copy + Eq] builtin []T {
 
     if (suffix.len > items.len) {
       return false;
-    };
+    }
 
     const offset = items.len - suffix.len;
     let i: usize = 0;
@@ -483,10 +509,10 @@ implement[T: Copy + Eq] builtin []T {
     while (i < suffix.len) {
       if (items[offset + i] != suffix[i]) {
         return false;
-      };
+      }
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -496,12 +522,14 @@ implement[T] builtin []T {
   pub fn sort[T: Ord](*self) {
     let items: []T = *self;
 
-    if (items.len < 2) { return; };
+    if (items.len < 2) {
+      return;
+    }
 
     if (items.len <= SortInsertionThreshold) {
       insertion_sort(items, 0, items.len);
       return;
-    };
+    }
 
     const buf_len = items.len / @as(usize, 2) + 1;
     const buf = @as([*]T, Allocator.alloc(buf_len * @sizeof(T)));
@@ -524,8 +552,8 @@ implement[T] builtin []T {
         hi = mid;
       } else {
         return Option.Some(mid);
-      };
-    };
+      }
+    }
 
     return Option.None;
   }

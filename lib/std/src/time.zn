@@ -1,7 +1,7 @@
-use std.c.types;
 use std.c.time;
-use std.string;
+use std.c.types;
 use std.fmt;
+use std.string;
 
 @os[windows] {
   use std.c.windows.fileapi;
@@ -54,7 +54,7 @@ implement Duration {
   pub fn from_parts(secs: u64, nanos: u32) Self {
     if (nanos >= 1000000000) {
       @panic("duration nanoseconds must stay below one second");
-    };
+    }
 
     return Duration { .secs = secs, .nanos = nanos };
   }
@@ -76,7 +76,7 @@ implement Add : Duration {
 
     if (total < secs) {
       @panic("duration addition overflow");
-    };
+    }
 
     return Duration.from_parts(total, @as(u32, nanos % 1000000000));
   }
@@ -87,15 +87,15 @@ implement Sub : Duration {
     const secs = self.as_secs();
     const nanos = self.subsec_nanos();
 
-    if (secs < other.as_secs() || (secs == other.as_secs() && nanos < other.subsec_nanos())) {
+    if (secs < other.as_secs() || secs == other.as_secs() && nanos < other.subsec_nanos()) {
       @panic("duration subtraction underflow");
-    };
+    }
 
     const delta = @as(i64, nanos) - @as(i64, other.subsec_nanos());
 
     if (delta < 0) {
       return Duration.from_parts(secs - other.as_secs() - 1, @as(u32, delta + 1000000000));
-    };
+    }
 
     return Duration.from_parts(secs - other.as_secs(), @as(u32, delta));
   }
@@ -111,7 +111,7 @@ implement Mul[u32] : Duration {
 
     if (wide != 0 && scaled / wide != total) {
       @panic("duration multiplication overflow");
-    };
+    }
 
     return Duration.from_parts(scaled / 1000000000, @as(u32, scaled % 1000000000));
   }
@@ -123,7 +123,7 @@ implement Div[u32] : Duration {
   fn div(self, factor: u32) Output {
     if (factor == 0) {
       @panic("duration division by zero");
-    };
+    }
 
     const scaled = self.as_nanos() / @as(u64, factor);
 
@@ -159,7 +159,7 @@ implement Instant {
 
     if (nanos < 0) {
       return Duration { .secs = @as(u64, secs - 1), .nanos = @as(u32, nanos + 1000000000) };
-    };
+    }
 
     return Duration { .secs = @as(u64, secs), .nanos = @as(u32, nanos) };
   }
@@ -181,7 +181,7 @@ implement Instant {
       const rc = clock_gettime(CLOCK_MONOTONIC, &ts);
       if (rc != 0) {
         @panic("clock_gettime failed");
-      };
+      }
       return Instant { .secs = @as(i64, ts.tv_sec), .nanos = @as(i64, ts.tv_nsec) };
     } else {
       return Instant { .secs = @as(i64, time(nullptr)), .nanos = 0 };
@@ -201,7 +201,7 @@ implement SystemTime {
 
       GetSystemTimeAsFileTime(&ft);
 
-      const ticks = (@as(u64, ft.high) << @as(u64, 32)) | @as(u64, ft.low);
+      const ticks = @as(u64, ft.high) << @as(u64, 32) | @as(u64, ft.low);
       const secs = @as(i64, ticks / 10000000) - 11644473600;
       const nanos = @as(u32, @as(u64, ticks % 10000000) * 100);
 
@@ -212,7 +212,7 @@ implement SystemTime {
 
       if (rc != 0) {
         @panic("clock_gettime failed");
-      };
+      }
 
       return SystemTime { .secs = @as(i64, ts.tv_sec), .nanos = @as(u32, ts.tv_nsec) };
     } else {
@@ -223,7 +223,7 @@ implement SystemTime {
   pub fn from_unix(secs: i64, nanos: u32) Self {
     if (nanos >= 1000000000) {
       @panic("system time nanoseconds must stay below one second");
-    };
+    }
 
     return SystemTime { .secs = secs, .nanos = nanos };
   }
@@ -237,16 +237,16 @@ implement SystemTime {
   }
 
   pub fn duration_since(*const self, earlier: *const Self) Duration {
-    if (self.secs < earlier.secs || (self.secs == earlier.secs && self.nanos < earlier.nanos)) {
+    if (self.secs < earlier.secs || self.secs == earlier.secs && self.nanos < earlier.nanos) {
       @panic("system time predates the other timestamp");
-    };
+    }
 
     const secs = @as(u64, self.secs - earlier.secs);
     const delta = @as(i64, self.nanos) - @as(i64, earlier.nanos);
 
     if (delta < 0) {
       return Duration.from_parts(secs - 1, @as(u32, delta + 1000000000));
-    };
+    }
 
     return Duration.from_parts(secs, @as(u32, delta));
   }

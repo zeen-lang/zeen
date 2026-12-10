@@ -1,9 +1,9 @@
-use std.ffi;
 use std.c.types;
+use std.ffi;
 
 @os[windows] {
-  use std.c.windows.windef;
   use std.c.windows.libloaderapi;
+  use std.c.windows.windef;
 } else {
   use std.c.posix.dlfcn;
 }
@@ -21,7 +21,7 @@ implement DynLib {
 
       if (handle == nullptr) {
         return Option.None;
-      };
+      }
 
       return Option.Some(Self { ._handle = @as(*void, handle) });
     } else {
@@ -29,7 +29,7 @@ implement DynLib {
 
       if (handle == nullptr) {
         return Option.None;
-      };
+      }
 
       return Option.Some(Self { ._handle = handle });
     }
@@ -39,11 +39,14 @@ implement DynLib {
     const cname = CString.new(name);
 
     @os[windows] {
-      const addr = GetProcAddress(@as(WinHANDLE, self._handle), @as([*]const c_char, cname.as_ptr()));
+      const addr = GetProcAddress(
+        @as(WinHANDLE, self._handle),
+        @as([*]const c_char, cname.as_ptr()),
+      );
 
       if (addr == nullptr) {
         return Option.None;
-      };
+      }
 
       return Option.Some(addr);
     } else {
@@ -51,7 +54,7 @@ implement DynLib {
 
       if (addr == nullptr) {
         return Option.None;
-      };
+      }
 
       return Option.Some(addr);
     }

@@ -1,8 +1,8 @@
-use std.string;
 use std.crypto.hash;
+use std.string;
 
 fn rotr32(x: u32, n: u32) u32 {
-  return (x >> n) | (x << (32 - n));
+  return x >> n | x << 32 - n;
 }
 
 fn compress160(state: *[5]u32, block: []const char) {
@@ -16,7 +16,7 @@ fn compress160(state: *[5]u32, block: []const char) {
     const byte2 = @as(u32, block[offset + 2]) << 8;
     const byte3 = @as(u32, block[offset + 3]);
 
-    w[word] = (byte0 | byte1) | (byte2 | byte3);
+    w[word] = byte0 | byte1 | (byte2 | byte3);
     word += 1;
   }
 
@@ -38,20 +38,20 @@ fn compress160(state: *[5]u32, block: []const char) {
     let k: u32 = 0;
 
     if (round < 20) {
-      f = (b & c) | ((b ^ 0xFFFFFFFF) & d);
+      f = b & c | (b ^ 0xFFFFFFFF) & d;
       k = 0x5a827999;
     } else if (round < 40) {
       f = b ^ c ^ d;
       k = 0x6ed9eba1;
     } else if (round < 60) {
-      f = (b & c) | (b & d) | (c & d);
+      f = b & c | b & d | c & d;
       k = 0x8f1bbcdc;
     } else {
       f = b ^ c ^ d;
       k = 0xca62c1d6;
-    };
+    }
 
-    const temp = (rotr32(a, 27) + f + e + k) + w[round];
+    const temp = rotr32(a, 27) + f + e + k + w[round];
 
     e = d;
     d = c;
@@ -112,7 +112,7 @@ implement Digest : Sha1 {
       if (self._buffered == 64) {
         compress160(&self._state, self._buffer[..]);
         self._buffered = 0;
-      };
+      }
 
       i += 1;
     }
@@ -128,16 +128,16 @@ implement Digest : Sha1 {
       while (self._buffered < 64) {
         self._buffer[self._buffered] = '\0';
         self._buffered += 1;
-      };
+      }
 
       compress160(&self._state, self._buffer[..]);
       self._buffered = 0;
-    };
+    }
 
     while (self._buffered < 56) {
       self._buffer[self._buffered] = '\0';
       self._buffered += 1;
-    };
+    }
 
     let shift: u64 = 56;
     while (true) {
@@ -146,10 +146,10 @@ implement Digest : Sha1 {
 
       if (shift == 0) {
         break;
-      };
+      }
 
       shift -= 8;
-    };
+    }
 
     compress160(&self._state, self._buffer[..]);
 
@@ -163,7 +163,7 @@ implement Digest : Sha1 {
       out[word * 4 + 2] = @as(char, value >> 8);
       out[word * 4 + 3] = @as(char, value);
       word += 1;
-    };
+    }
 
     self.reset();
     return out;

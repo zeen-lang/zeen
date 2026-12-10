@@ -51,7 +51,7 @@ implement[T] RefCell[T] {
   pub fn borrow(*self) Ref[T] {
     if (self.borrows < 0) {
       @panic("value is mutably borrowed");
-    };
+    }
 
     self.borrows += 1;
 
@@ -61,7 +61,7 @@ implement[T] RefCell[T] {
   pub fn borrow_mut(*self) RefMut[T] {
     if (self.borrows != 0) {
       @panic("value is already borrowed");
-    };
+    }
 
     self.borrows = -1;
 
@@ -116,29 +116,41 @@ implement[T] OnceCell[T] {
 
   pub fn is_set(*const self) bool {
     switch (self.value) {
-      .Some(&_) => { return true; },
-      .None => { return false; },
+      .Some(&_) => {
+        return true;
+      },
+      .None => {
+        return false;
+      },
     }
   }
 
   pub fn get(*const self) Option[*const T] {
     switch (self.value) {
-      .Some(&v) => { return Option.Some(v); },
-      .None => { return Option.None; },
+      .Some(&v) => {
+        return Option.Some(v);
+      },
+      .None => {
+        return Option.None;
+      },
     }
   }
 
   pub fn get_mut(*self) Option[*T] {
     switch (self.value) {
-      .Some(&v) => { return Option.Some(v); },
-      .None => { return Option.None; },
+      .Some(&v) => {
+        return Option.Some(v);
+      },
+      .None => {
+        return Option.None;
+      },
     }
   }
 
   pub fn set(*self, value: T) bool {
     if (self.is_set()) {
       return false;
-    };
+    }
 
     self.value = Option.Some(value);
 
@@ -148,7 +160,7 @@ implement[T] OnceCell[T] {
   pub fn get_or_init[F: CallableOnce() T](*self, f: F) *const T {
     if (!self.is_set()) {
       self.value = Option.Some(f());
-    };
+    }
 
     return self.get().unwrap();
   }
