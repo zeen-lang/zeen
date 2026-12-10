@@ -1354,4 +1354,392 @@ impl<'a> Printer<'a> {
         }
     }
 
+    fn expression(&mut self, expression: &Expression<'a>, min_prec: u8) -> Doc {
+        let precedence = expression_precedence(expression);
+        let doc = self.expression_inner(expression);
+
+        if precedence < min_prec {
+            concat([text("("), doc, text(")")])
+        } else {
+            doc
+        }
+    }
+
+    fn expression_inner(&mut self, expression: &Expression<'a>) -> Doc {
+        match &expression.kind {
+            ExpressionKind::Literal(literal) => self.literal(literal, expression.span),
+
+            ExpressionKind::Ident { name, generic_args } => {
+                let mut docs = vec![text(self.name(*name))];
+
+                if let Some(args) = generic_args
+                    && !args.is_empty()
+                {
+                    docs.push(concat([text("#"), self.type_args(args)]));
+                }
+
+                concat(docs)
+            }
+
+            ExpressionKind::Binary { .. } => self.binary_expression(expression, 1),
+
+            ExpressionKind::Unary { expr, op } => {
+                concat([text(unary_op(*op)), self.expression(expr, PREC_UNARY)])
+            }
+
+            ExpressionKind::Call { .. }
+            | ExpressionKind::FieldAccess { .. }
+            | ExpressionKind::SliceAccess { .. }
+            | ExpressionKind::Try { .. } => self.postfix(expression),
+
+            ExpressionKind::MacroCall { name, args } => {
+                let mut docs = vec![text(format!("@{}", self.name(name.0)))];
+                let had_parens = expression.span.offset() + expression.span.len()
+                    > name.1.offset() + name.1.len();
+
+                if had_parens || !args.is_empty() {
+                    let items = args
+                        .iter()
+                        .map(|arg| (arg.span, self.expression(arg, PREC_LOWEST)))
+                        .collect::<Vec<_>>();
+                    let force = items.last().is_some_and(|(span, _)| {
+                        self.trailing_comma_after(span.offset() + span.len())
+                    });
+                    docs.push(self.delimited("(", ")", Pad::None, items, force));
+                }
+
+                concat(docs)
+            }
+
+            ExpressionKind::If {
+                condition,
+                then_block,
+                else_block,
+            } => self.if_expression(condition, then_block, *else_block),
+
+            ExpressionKind::Switch { object, arms } => {
+                if arms.is_empty() {
+                    return concat([text("switch "), self.condition(object), text(" {}")]);
+                }
+
+                let mut items = Vec::new();
+
+                for arm in arms.iter() {
+                    items.push(self.arm(arm));
+                }
+
+                let leftover = self
+                    .comments
+                    .take_before(expression.span.offset() + expression.span.len());
+
+                if !leftover.is_empty() {
+                    items.push(self.comments_joined(leftover));
+                }
+
+                concat([
+                    text("switch "),
+                    self.condition(object),
+                    text(" {"),
+                    nest(concat([hardline(), join(items, hardline())])),
+                    hardline(),
+                    text("}"),
+                ])
+            }
+
+            ExpressionKind::StructInit { ty, fields } => {
+                let fields = match fields {
+                    Some(fields) => {
+                        let items = fields
+                            .iter()
+                            .map(|field| (field.span, self.field_init(field)))
+                            .collect::<Vec<_>>();
+                        let force = items.last().is_some_and(|(span, _)| {
+                            self.trailing_comma_after(span.offset() + span.len())
+                        });
+                        self.delimited("{", "}", Pad::Space, items, force)
+                    }
+
+                    None => text("{}"),
+                };
+
+                concat([self.expression(ty, PREC_POSTFIX), text(" "), fields])
+            }
+
+            ExpressionKind::AnonymousStructInit { fields } => {
+                let items = fields
+                    .iter()
+                    .map(|field| (field.span, self.field_init(field)))
+                    .collect::<Vec<_>>();
+                let force = items
+                    .last()
+                    .is_some_and(|(span, _)| self.trailing_comma_after(span.offset() + span.len()));
+
+                concat([
+                    text("."),
+                    self.delimited("{", "}", Pad::Space, items, force),
+                ])
+            }
+
+            ExpressionKind::ArrayInit { elements } => {
+                let items = elements
+                    .iter()
+                    .map(|element| (element.span, self.expression(element, PREC_LOWEST)))
+                    .collect::<Vec<_>>();
+                let force = items
+                    .last()
+                    .is_some_and(|(span, _)| self.trailing_comma_after(span.offset() + span.len()));
+
+                self.delimited("{", "}", Pad::None, items, force)
+            }
+
+            ExpressionKind::ArrayRepeatInit { element, len } => group(concat([
+                text("{"),
+                nest(concat([
+                    softline(),
+                    self.expression(element, PREC_LOWEST),
+                    text("; "),
+                    self.expression(len, PREC_LOWEST),
+                ])),
+                softline(),
+                text("}"),
+            ])),
+
+            ExpressionKind::Block { stmts, trailing } => {
+                self.statement_body(stmts, *trailing, expression.span)
+            }
+
+            ExpressionKind::Closure {
+                params,
+                return_type,
+                body,
+            } => {
+                let items = params
+                    .iter()
+                    .map(|param| (param.span, self.closure_param(param)))
+                    .collect::<Vec<_>>();
+
+                let mut docs = vec![self.delimited("|", "|", Pad::None, items, false)];
+
+                if let Some(return_type) = return_type {
+                    docs.push(text(" -> "));
+                    docs.push(self.type_expr(return_type));
+                }
+
+                let body_is_block = is_block(body);
+
+                if body_is_block {
+                    docs.push(text(" "));
+                    docs.push(self.block_statement(body));
+                } else if let Some(expression) = statement_expression(body)
+                    && stmts_empty(expression)
+                {
+                    docs.push(text(" "));
+                    docs.push(self.expression(expression, PREC_LOWEST));
+                } else {
+                    docs.push(text(" "));
+                    docs.push(self.statement(body));
+                }
+
+                concat(docs)
+            }
+
+            ExpressionKind::Type(ty) => self.type_expr(ty),
+
+            ExpressionKind::Decl(declaration) => self.declaration(declaration),
+
+            ExpressionKind::TargetVar(kind) => {
+                let name = match kind {
+                    TargetVarKind::Os => "os",
+                    TargetVarKind::Arch => "arch",
+                    TargetVarKind::Env => "env",
+                    TargetVarKind::Target => "target",
+                    TargetVarKind::Family => "family",
+                    TargetVarKind::Debug => "debug",
+                    TargetVarKind::Release => "release",
+                };
+
+                text(format!("@var[{name}]"))
+            }
+
+            ExpressionKind::ConditionalBlock(block) => self.expression_conditional_block(block),
+
+            ExpressionKind::Range {
+                start,
+                end,
+                inclusive,
+            } => {
+                let operator = if *inclusive { "..=" } else { ".." };
+                let mut docs = Vec::new();
+
+                if let Some(start) = start {
+                    docs.push(self.expression(start, PREC_RANGE));
+                }
+
+                docs.push(text(operator));
+
+                if let Some(end) = end {
+                    docs.push(self.expression(end, PREC_RANGE + 1));
+                }
+
+                concat(docs)
+            }
+
+            ExpressionKind::Splice { expr } => {
+                concat([text("$("), self.expression(expr, PREC_LOWEST), text(")")])
+            }
+
+            ExpressionKind::ComptimeBlock { stmts, trailing } => concat([
+                text("comptime "),
+                self.statement_body(stmts, *trailing, expression.span),
+            ]),
+        }
+    }
+
+    fn expression_conditional_block(&mut self, block: &ExprConditionalBlock<'a>) -> Doc {
+        let mut docs = vec![
+            self.directive(block.directive, block.values),
+            text(" "),
+            self.expression(block.body, PREC_LOWEST),
+        ];
+
+        if let Some(else_block) = block.else_block {
+            docs.push(text(" else "));
+
+            if block.bare_else {
+                docs.push(self.expression(else_block, PREC_LOWEST));
+            } else if let ExpressionKind::ConditionalBlock(inner) = &else_block.kind {
+                docs.push(self.expression_conditional_block(inner));
+            } else {
+                docs.push(self.expression(else_block, PREC_LOWEST));
+            }
+        }
+
+        concat(docs)
+    }
+
+    fn arm(&mut self, arm: &Arm<'a>) -> Doc {
+        let mut docs = vec![self.pattern(&arm.pattern)];
+
+        if let Some(guard) = arm.guard {
+            docs.push(text(" if "));
+            docs.push(self.condition(guard));
+        }
+
+        docs.push(text(" => "));
+
+        match &arm.body.kind {
+            ExpressionKind::Block { stmts, trailing } => {
+                if stmts.is_empty()
+                    && let Some(trailing) = trailing
+                {
+                    docs.push(self.expression(trailing, PREC_LOWEST));
+                } else {
+                    docs.push(self.statement_body(stmts, *trailing, arm.body.span));
+                }
+            }
+
+            _ => docs.push(self.expression(arm.body, PREC_LOWEST)),
+        }
+
+        docs.push(text(","));
+        concat(docs)
+    }
+
+    fn pattern(&mut self, pattern: &Pattern<'a>) -> Doc {
+        match pattern {
+            Pattern::Literal(literal) => text(self.literal_text(literal)),
+            Pattern::Named { name, .. } => text(self.name(*name)),
+            Pattern::EnumVariant {
+                variant,
+                binding,
+                is_ref,
+                ..
+            } => {
+                let mut docs = vec![text("."), text(self.name(*variant))];
+
+                if let Some((binding, _)) = binding {
+                    docs.push(text("("));
+
+                    if *is_ref {
+                        docs.push(text("&"));
+                    }
+
+                    docs.push(text(self.name(*binding)));
+                    docs.push(text(")"));
+                }
+
+                concat(docs)
+            }
+            Pattern::Range {
+                start,
+                end,
+                inclusive,
+            } => {
+                let operator = if *inclusive { "..=" } else { ".." };
+                let mut docs = Vec::new();
+
+                if let Some(start) = start {
+                    docs.push(text(self.literal_text(start)));
+                }
+
+                docs.push(text(operator));
+
+                if let Some(end) = end {
+                    docs.push(text(self.literal_text(end)));
+                }
+
+                concat(docs)
+            }
+            Pattern::Or(patterns) => join(
+                patterns
+                    .iter()
+                    .map(|pattern| self.pattern(pattern))
+                    .collect(),
+                text(" | "),
+            ),
+            Pattern::Wildcard => text("_"),
+        }
+    }
+
+    fn binary_expression(&mut self, expression: &Expression<'a>, indent: usize) -> Doc {
+        let level = expression_precedence(expression);
+        let mut operands = Vec::new();
+        let mut operators: Vec<BinaryOp> = Vec::new();
+
+        self.collect_binary(expression, level, &mut operands, &mut operators);
+
+        let mut tail = Vec::new();
+        let first = operands.first().cloned().unwrap_or(Doc::Nil);
+        let rest = operands.split_off(1);
+
+        for (operator, operand) in operators.into_iter().zip(rest) {
+            tail.push(line());
+            tail.push(text(format!("{operator} ")));
+            tail.push(operand);
+        }
+
+        let tail = concat(tail);
+
+        group(concat([first, if indent == 0 { tail } else { nest(tail) }]))
+    }
+
+    fn collect_binary(
+        &mut self,
+        expression: &Expression<'a>,
+        level: u8,
+        operands: &mut Vec<Doc>,
+        operators: &mut Vec<BinaryOp>,
+    ) {
+        if let ExpressionKind::Binary { lhs, rhs, op } = &expression.kind
+            && expression_precedence(expression) == level
+        {
+            self.collect_binary(lhs, level, operands, operators);
+            operators.push(*op);
+            operands.push(self.expression(rhs, level + 1));
+            return;
+        }
+
+        operands.push(self.expression(expression, level));
+    }
+
 }
