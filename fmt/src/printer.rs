@@ -2023,4 +2023,292 @@ impl<'a> Printer<'a> {
         ]))
     }
 
+    fn comments_after(&self, comments: Vec<Comment>) -> Doc {
+        let mut docs = Vec::new();
+
+        for comment in comments {
+            docs.push(text(comment.text));
+            docs.push(hardline());
+        }
+
+        concat(docs)
+    }
+
+    fn comments_joined(&self, comments: Vec<Comment>) -> Doc {
+        join(
+            comments
+                .into_iter()
+                .map(|comment| text(comment.text))
+                .collect(),
+            hardline(),
+        )
+    }
+
+    fn with_trailing(&mut self, span: SourceSpan, doc: Doc) -> Doc {
+        match self.comments.take_trailing(self.span_end_line(span)) {
+            Some(comment) => concat([doc, text(format!("  {comment}")), break_parent()]),
+            None => doc,
+        }
+    }
+
+    fn span_end_line(&self, span: SourceSpan) -> usize {
+        let end = (span.offset() + span.len()).max(span.offset() + 1);
+        self.comments.line_of(end - 1)
+    }
+
+    fn trailing_comma_after(&self, offset: usize) -> bool {
+        let mut rest = self.source.get(offset..).unwrap_or_default();
+        rest = rest.trim_start();
+
+        if let Some(stripped) = rest.strip_prefix("//") {
+            rest = stripped.split_once('\n').map_or("", |(_, tail)| tail);
+            rest = rest.trim_start();
+        } else if let Some(stripped) = rest.strip_prefix("/*")
+            && let Some((_, tail)) = stripped.split_once("*/")
+        {
+            rest = tail.trim_start();
+        }
+
+        rest.starts_with(',')
+    }
+
+    fn slice(&self, span: SourceSpan) -> &str {
+        self.source
+            .get(span.offset()..span.offset() + span.len())
+            .unwrap_or_default()
+    }
+
+    fn literal_text(&self, literal: &Literal) -> String {
+        match literal {
+            Literal::Int(value) => value.to_string(),
+            Literal::Float(value) => {
+                let mut text = value.to_string();
+
+                if !text.contains('.') && !text.contains('e') && !text.contains('E') {
+                    text.push_str(".0");
+                }
+
+                text
+            }
+            Literal::Char(value) => format!("'{value}'"),
+            Literal::ByteChar(value) => format!("'{value}'"),
+            Literal::Bool(value) => (if *value { "true" } else { "false" }).to_string(),
+            Literal::String(value) => self.name(*value),
+            Literal::Null => "nullptr".to_string(),
+        }
+    }
+
+    fn type_span(&self, variant: &zeen_ast::declarations::EnumVariant<'a>) -> SourceSpan {
+        match &variant.payload {
+            Some(EnumVariantPayload::Single(ty)) => merge_span(variant.span, ty.span),
+            Some(EnumVariantPayload::Anonymous(fields)) => {
+                fields.last().map_or(variant.span, |field| {
+                    merge_span(variant.span, field.ty.span)
+                })
+            }
+            None => variant.span,
+        }
+    }
+}
+
+fn merge_span(left: SourceSpan, right: SourceSpan) -> SourceSpan {
+    let start = left.offset().min(right.offset());
+    let end = (left.offset() + left.len()).max(right.offset() + right.len());
+    SourceSpan::new(start.into(), end - start)
+}
+
+enum PostfixOp<'a> {
+    Call(&'a [&'a Expression<'a>]),
+    Field(&'a Expression<'a>),
+    Index(&'a Expression<'a>),
+    Try,
+}
+
+fn params_force(body: &Option<&Statement>, return_type: Option<&TypeExpr>) -> bool {
+    let _ = (body, return_type);
+    false
+}
+
+fn block_span(stmts: &[&Statement]) -> SourceSpan {
+    stmts
+        .first()
+        .map_or_else(|| SourceSpan::new(0.into(), 0), |stmt| stmt.span)
+}
+
+fn statement_expression<'a>(statement: &'a Statement<'a>) -> Option<&'a Expression<'a>> {
+    match &statement.kind {
+        StatementKind::Expr(expression) | StatementKind::TrailingExpr(expression) => {
+            Some(expression)
+        }
+        _ => None,
+    }
+}
+
+fn statement_if<'a>(
+    statement: &'a Statement<'a>,
+) -> Option<(
+    &'a Expression<'a>,
+    &'a Statement<'a>,
+    Option<&'a Statement<'a>>,
+)> {
+    match &statement.kind {
+        StatementKind::Expr(Expression {
+            kind:
+                ExpressionKind::If {
+                    condition,
+                    then_block,
+                    else_block,
+                },
+            ..
+        })
+        | StatementKind::TrailingExpr(Expression {
+            kind:
+                ExpressionKind::If {
+                    condition,
+                    then_block,
+                    else_block,
+                },
+            ..
+        }) => Some((condition, then_block, *else_block)),
+        _ => None,
+    }
+}
+
+fn statement_start_span(statement: &Statement) -> SourceSpan {
+    match &statement.kind {
+        StatementKind::Assign { object, .. } | StatementKind::CompoundAssign { object, .. } => {
+            object.span
+        }
+
+        _ => statement.span,
+    }
+}
+
+fn is_block(statement: &Statement) -> bool {
+    matches!(
+        statement_expression(statement).map(|expression| &expression.kind),
+        Some(ExpressionKind::Block { .. })
+    )
+}
+
+fn is_block_expr_statement(statement: &Statement) -> bool {
+    matches!(
+        statement_expression(statement).map(|expression| &expression.kind),
+        Some(
+            ExpressionKind::If { .. }
+                | ExpressionKind::Switch { .. }
+                | ExpressionKind::Block { .. }
+                | ExpressionKind::ComptimeBlock { .. }
+        )
+    )
+}
+
+fn stmts_empty(expression: &Expression) -> bool {
+    matches!(&expression.kind, ExpressionKind::Block { stmts, .. } if stmts.is_empty())
+}
+
+fn expression_precedence(expression: &Expression) -> u8 {
+    match &expression.kind {
+        ExpressionKind::Binary { op, .. } => binary_level(*op),
+        ExpressionKind::Unary { .. } => PREC_UNARY,
+        ExpressionKind::Call { .. }
+        | ExpressionKind::FieldAccess { .. }
+        | ExpressionKind::SliceAccess { .. }
+        | ExpressionKind::Try { .. }
+        | ExpressionKind::StructInit { .. }
+        | ExpressionKind::AnonymousStructInit { .. }
+        | ExpressionKind::ArrayInit { .. }
+        | ExpressionKind::ArrayRepeatInit { .. } => PREC_POSTFIX,
+        ExpressionKind::Range { .. } => PREC_RANGE,
+        ExpressionKind::Literal(_)
+        | ExpressionKind::Ident { .. }
+        | ExpressionKind::MacroCall { .. }
+        | ExpressionKind::Type(_)
+        | ExpressionKind::TargetVar(_)
+        | ExpressionKind::Splice { .. } => 14,
+        _ => PREC_LOWEST,
+    }
+}
+
+fn binary_level(op: BinaryOp) -> u8 {
+    match op {
+        BinaryOp::LogicalOr => 2,
+        BinaryOp::LogicalAnd => 3,
+        BinaryOp::BitOr => 4,
+        BinaryOp::BitXor => 5,
+        BinaryOp::BitAnd => 6,
+        BinaryOp::Eq | BinaryOp::Ne => 7,
+        BinaryOp::Lt | BinaryOp::Gt | BinaryOp::Le | BinaryOp::Ge => 8,
+        BinaryOp::Shl | BinaryOp::Shr => 9,
+        BinaryOp::Add | BinaryOp::Sub => 10,
+        BinaryOp::Mul | BinaryOp::Div | BinaryOp::Mod => 11,
+    }
+}
+
+fn unary_op(op: UnaryOp) -> &'static str {
+    match op {
+        UnaryOp::Neg => "-",
+        UnaryOp::Not => "!",
+        UnaryOp::BitNot => "~",
+        UnaryOp::Deref => "*",
+        UnaryOp::AddrOf => "&",
+    }
+}
+
+fn const_type_name(const_type: ConstParamType) -> &'static str {
+    match const_type {
+        ConstParamType::UInt => "comptime_uint",
+        ConstParamType::Int => "comptime_int",
+        ConstParamType::Bool => "comptime_bool",
+        ConstParamType::Char => "comptime_char",
+    }
+}
+
+fn compare_paths(left: &str, right: &str) -> std::cmp::Ordering {
+    let mut left = left.chars().peekable();
+    let mut right = right.chars().peekable();
+
+    loop {
+        match (left.peek().copied(), right.peek().copied()) {
+            (None, None) => return std::cmp::Ordering::Equal,
+            (None, Some(_)) => return std::cmp::Ordering::Less,
+            (Some(_), None) => return std::cmp::Ordering::Greater,
+            (Some(a), Some(b)) => {
+                if a.is_ascii_digit() && b.is_ascii_digit() {
+                    let a_number = take_number(&mut left);
+                    let b_number = take_number(&mut right);
+
+                    match a_number.cmp(&b_number) {
+                        std::cmp::Ordering::Equal => continue,
+                        ordering => return ordering,
+                    }
+                }
+
+                left.next();
+                right.next();
+
+                match a.cmp(&b) {
+                    std::cmp::Ordering::Equal => continue,
+                    ordering => return ordering,
+                }
+            }
+        }
+    }
+}
+
+fn take_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> u64 {
+    let mut value = 0u64;
+
+    while let Some(digit) = chars.peek().copied() {
+        if !digit.is_ascii_digit() {
+            break;
+        }
+
+        value = value
+            .saturating_mul(10)
+            .saturating_add(digit as u64 - '0' as u64);
+        chars.next();
+    }
+
+    value
 }
