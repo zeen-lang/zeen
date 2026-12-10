@@ -1138,6 +1138,7 @@ impl LanguageServer for Backend {
                     first_trigger_character: "\n".to_string(),
                     more_trigger_character: None,
                 }),
+                document_formatting_provider: Some(OneOf::Left(true)),
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 rename_provider: Some(OneOf::Right(RenameOptions {
                     prepare_provider: Some(true),
@@ -1913,6 +1914,22 @@ impl LanguageServer for Backend {
             params.options.insert_spaces,
         )
         .map(|edit| vec![edit]))
+    }
+
+    async fn formatting(&self, params: DocumentFormattingParams) -> Result<Option<Vec<TextEdit>>> {
+        let document = self
+            .documents
+            .read()
+            .await
+            .get(&params.text_document.uri)
+            .cloned();
+
+        let Some(document) = document else {
+            return Ok(None);
+        };
+
+        Ok(crate::formatting::format_document(&document.text)
+            .map(|formatted| vec![crate::formatting::replace_all(&document.text, formatted)]))
     }
 
     async fn signature_help(&self, params: SignatureHelpParams) -> Result<Option<SignatureHelp>> {

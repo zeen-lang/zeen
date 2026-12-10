@@ -8,6 +8,7 @@ mod codelens;
 mod completion;
 mod diagnostics;
 mod folding;
+mod formatting;
 mod hierarchy;
 mod hover;
 mod indent;

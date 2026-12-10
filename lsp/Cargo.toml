@@ -15,6 +15,7 @@ lasso = "0.7.3"
 zeen-lexer = { path = "../compiler/zeen-lexer" }
 zeen-ast = { path = "../compiler/zeen-ast" }
 zeen-parser = { path = "../compiler/zeen-parser" }
+zeen-fmt = { path = "../fmt" }
 zeen-driver = { path = "../compiler/zeen-driver" }
 zeen-preprocessor = { path = "../compiler/zeen-preprocessor" }
 zeen-resolve = { path = "../compiler/zeen-resolve" }
