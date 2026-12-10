@@ -468,11 +468,8 @@ impl<'a> Printer<'a> {
         }
 
         for method in methods.iter() {
-            items.push(self.member_item(
-                method,
-                previous_end,
-                !fields.is_empty() || previous_end.is_some(),
-            ));
+            items.push(self.member_item(method, previous_end, true));
+            previous_end = Some(self.span_end_line(method.source.span));
         }
 
         let mut docs = vec![self.visibility(is_pub)];
@@ -1777,13 +1774,18 @@ impl<'a> Printer<'a> {
         ops.reverse();
 
         let base = self.expression(base, PREC_POSTFIX);
+        let chain = ops
+            .iter()
+            .filter(|op| !matches!(op, PostfixOp::Field(_)))
+            .count()
+            > 1;
         let mut docs = Vec::new();
 
         for op in ops {
             docs.push(self.postfix_op(op));
         }
 
-        if docs.len() <= 1 {
+        if !chain {
             return concat(std::iter::once(base).chain(docs));
         }
 
