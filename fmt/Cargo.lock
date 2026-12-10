@@ -870,6 +870,7 @@ dependencies = [
  "bumpalo",
  "clap",
  "lasso",
+ "miette",
  "zeen-ast",
  "zeen-lexer",
  "zeen-parser",

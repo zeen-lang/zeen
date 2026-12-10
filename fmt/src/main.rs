@@ -1,1 +1,105 @@
-fn main() {}
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+use clap::Parser;
+
+#[derive(Parser)]
+#[command(name = "zeen-fmt", version, about = "Format Zeen source files")]
+struct Args {
+    #[arg(
+        long,
+        help = "Report files that need formatting instead of writing them"
+    )]
+    check: bool,
+
+    #[arg(value_name = "PATH", required = true)]
+    paths: Vec<PathBuf>,
+}
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+
+    let mut files = Vec::new();
+
+    for path in &args.paths {
+        collect(path, &mut files);
+    }
+
+    files.sort();
+
+    let mut needs_format = false;
+    let mut failed = false;
+
+    for file in files {
+        let source = match fs::read_to_string(&file) {
+            Ok(source) => source,
+            Err(error) => {
+                eprintln!("zeen-fmt: {}: {}", file.display(), error);
+                failed = true;
+                continue;
+            }
+        };
+
+        let formatted = match zeen_fmt::format_source(&source) {
+            Ok(formatted) => formatted,
+            Err(error) => {
+                eprintln!("zeen-fmt: {}: {}", file.display(), error);
+
+                for message in error.errors() {
+                    eprintln!("  {message}");
+                }
+
+                failed = true;
+                continue;
+            }
+        };
+
+        if formatted == source {
+            continue;
+        }
+
+        if args.check {
+            println!("{}", file.display());
+            needs_format = true;
+            continue;
+        }
+
+        if let Err(error) = fs::write(&file, formatted) {
+            eprintln!("zeen-fmt: {}: {}", file.display(), error);
+            failed = true;
+        }
+    }
+
+    if failed {
+        ExitCode::from(2)
+    } else if needs_format {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+fn collect(path: &Path, files: &mut Vec<PathBuf>) {
+    if path.is_dir() {
+        let entries = match fs::read_dir(path) {
+            Ok(entries) => entries,
+            Err(error) => {
+                eprintln!("zeen-fmt: {}: {}", path.display(), error);
+                return;
+            }
+        };
+
+        for entry in entries.flatten() {
+            collect(&entry.path(), files);
+        }
+
+        return;
+    }
+
+    if path.extension().is_some_and(|extension| extension == "zn") || path.is_file() {
+        files.push(path.to_path_buf());
+    }
+}

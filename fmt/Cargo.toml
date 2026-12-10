@@ -7,6 +7,7 @@ edition = "2024"
 bumpalo = "3.20.2"
 clap = { version = "4.6.2", features = ["derive"] }
 lasso = "0.7.3"
+miette = "7.6.0"
 
 zeen-ast = { path = "../compiler/zeen-ast" }
 zeen-lexer = { path = "../compiler/zeen-lexer" }
