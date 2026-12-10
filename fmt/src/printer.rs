@@ -487,4 +487,461 @@ impl<'a> Printer<'a> {
         concat(docs)
     }
 
+    fn member_item(
+        &mut self,
+        declaration: &Declaration<'a>,
+        previous_end: Option<usize>,
+        force_blank: bool,
+    ) -> Item {
+        let leading = self.comments.take_before(declaration.source.span.offset());
+        let line = leading.first().map_or_else(
+            || self.comments.line_of(declaration.source.span.offset()),
+            |comment| comment.line,
+        );
+        let blank = previous_end.is_some_and(|end| line >= end + 2);
+
+        let doc = self.declaration(declaration);
+        let doc = self.with_trailing(declaration.source.span, doc);
+
+        Item {
+            blank: blank || (force_blank && previous_end.is_some()),
+            doc: concat([self.comments_after(leading), doc]),
+        }
+    }
+
+    fn members(&mut self, aliases: &[&Declaration<'a>], methods: &[&Declaration<'a>]) -> Vec<Item> {
+        let mut items = Vec::new();
+        let mut previous_end: Option<usize> = None;
+
+        for alias in aliases.iter() {
+            items.push(self.member_item(alias, previous_end, false));
+            previous_end = Some(self.span_end_line(alias.source.span));
+        }
+
+        for method in methods.iter() {
+            items.push(self.member_item(method, previous_end, true));
+            previous_end = Some(self.span_end_line(method.source.span));
+        }
+
+        items
+    }
+
+    fn alias(&mut self, alias: &AliasDecl<'a>) -> Doc {
+        concat([
+            self.visibility(alias.is_pub),
+            text("alias "),
+            text(self.name(alias.name.0)),
+            self.generics(alias.generics),
+            text(" = "),
+            self.type_expr(alias.ty),
+            text(";"),
+        ])
+    }
+
+    fn payload_fields(&mut self, fields: &[StructField<'a>]) -> Doc {
+        if fields.is_empty() {
+            return text("{}");
+        }
+
+        let mut items = Vec::new();
+
+        for field in fields {
+            let mut doc = vec![text(self.name(field.name)), text(": ")];
+            doc.push(self.type_expr(field.ty));
+            items.push(concat([concat(doc), text(",")]));
+        }
+
+        concat([
+            text("{"),
+            nest(concat([hardline(), join(items, hardline())])),
+            hardline(),
+            text("}"),
+        ])
+    }
+
+    fn body(&mut self, members: Vec<Item>) -> Doc {
+        if members.is_empty() {
+            return text("{}");
+        }
+
+        concat([
+            text("{"),
+            nest(concat([hardline(), self.stack(members, false)])),
+            hardline(),
+            text("}"),
+        ])
+    }
+
+    fn member_body(&mut self, members: Vec<Item>) -> Doc {
+        concat([text(" "), self.body(members)])
+    }
+
+    fn conditional_block(&mut self, block: &ConditionalBlock<'a>) -> Doc {
+        let mut items = Vec::new();
+        let mut previous_end: Option<usize> = None;
+
+        for declaration in block.body.iter() {
+            items.push(self.member_item(declaration, previous_end, true));
+            previous_end = Some(self.span_end_line(declaration.source.span));
+        }
+
+        let mut docs = vec![
+            self.directive(block.directive, block.values),
+            text(" "),
+            self.body(items),
+        ];
+
+        if let Some(else_block) = block.else_block {
+            if block.bare_else {
+                docs.push(text(" else "));
+                docs.push(self.conditional_body(else_block));
+            } else {
+                docs.push(text(" else "));
+                docs.push(self.conditional_block_else(else_block));
+            }
+        }
+
+        concat(docs)
+    }
+
+    fn conditional_block_else(&mut self, declaration: &Declaration<'a>) -> Doc {
+        if let DeclarationKind::ConditionalBlock(block) = &declaration.kind {
+            self.conditional_block(block)
+        } else {
+            self.declaration(declaration)
+        }
+    }
+
+    fn conditional_body(&mut self, declaration: &Declaration<'a>) -> Doc {
+        if let DeclarationKind::ConditionalBlock(block) = &declaration.kind {
+            let mut items = Vec::new();
+            let mut previous_end: Option<usize> = None;
+
+            for item in block.body.iter() {
+                items.push(self.member_item(item, previous_end, true));
+                previous_end = Some(self.span_end_line(item.source.span));
+            }
+
+            self.body(items)
+        } else {
+            self.declaration(declaration)
+        }
+    }
+
+    fn directive(
+        &mut self,
+        directive: PreprocessorDirective,
+        values: &[zeen_ast::DirectiveValue<'a>],
+    ) -> Doc {
+        let name = match directive {
+            PreprocessorDirective::Os => "os",
+            PreprocessorDirective::Arch => "arch",
+            PreprocessorDirective::Env => "env",
+            PreprocessorDirective::Target => "target",
+            PreprocessorDirective::Family => "family",
+            PreprocessorDirective::Debug => "debug",
+            PreprocessorDirective::Release => "release",
+        };
+
+        if values.is_empty() {
+            return text(format!("@{name}"));
+        }
+
+        concat([
+            text(format!("@{name}[")),
+            text(
+                values
+                    .iter()
+                    .map(|value| value.value)
+                    .collect::<Vec<_>>()
+                    .join(" | "),
+            ),
+            text("]"),
+        ])
+    }
+
+    fn visibility(&self, is_pub: bool) -> Doc {
+        if is_pub { text("pub ") } else { Doc::Nil }
+    }
+
+    fn name(&self, spur: Spur) -> String {
+        self.interner.resolve(&spur).to_string()
+    }
+
+    fn generics(&mut self, generics: Option<&[GenericType<'a>]>) -> Doc {
+        let generics = match generics {
+            Some(generics) if !generics.is_empty() => generics,
+            _ => return Doc::Nil,
+        };
+
+        let items = generics
+            .iter()
+            .map(|generic| (generic.name.1, self.generic(generic)))
+            .collect::<Vec<_>>();
+
+        let force = items
+            .last()
+            .is_some_and(|(span, _)| self.trailing_comma_after(span.offset() + span.len()));
+
+        self.delimited("[", "]", Pad::None, items, force)
+    }
+
+    fn generic(&mut self, generic: &GenericType<'a>) -> Doc {
+        let mut doc = vec![text(self.name(generic.name.0))];
+
+        if let Some(const_type) = generic.const_type {
+            doc.push(text(": "));
+            doc.push(text(const_type_name(const_type)));
+            return concat(doc);
+        }
+
+        let mut bounds = generic
+            .interfaces
+            .map(|interfaces| {
+                interfaces
+                    .iter()
+                    .map(|(name, _)| text(self.name(*name)))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+
+        if let Some(callable_bounds) = generic.callable_bounds {
+            for bound in callable_bounds {
+                bounds.push(self.callable_bound(bound));
+            }
+        }
+
+        if !bounds.is_empty() {
+            doc.push(text(": "));
+            doc.push(join(bounds, text(" + ")));
+        }
+
+        concat(doc)
+    }
+
+    fn callable_bound(&mut self, bound: &CallableBound<'a>) -> Doc {
+        let params = bound
+            .params
+            .iter()
+            .map(|param| (param.span, self.type_expr(param)))
+            .collect::<Vec<_>>();
+
+        concat([
+            text(if bound.once {
+                "CallableOnce"
+            } else {
+                "Callable"
+            }),
+            self.delimited("(", ")", Pad::None, params, false),
+            text(" "),
+            self.type_expr(bound.ret),
+        ])
+    }
+
+    fn params(&mut self, params: &[FnParam<'a>], force: bool) -> Doc {
+        let items = params
+            .iter()
+            .map(|param| (param.span, self.param(param)))
+            .collect::<Vec<_>>();
+
+        self.delimited("(", ")", Pad::None, items, force)
+    }
+
+    fn param(&mut self, param: &FnParam<'a>) -> Doc {
+        match param.name {
+            Some(name) => concat([text(self.name(name)), text(": "), self.type_expr(param.ty)]),
+            None => self.type_expr(param.ty),
+        }
+    }
+
+    fn return_type(&mut self, return_type: Option<&TypeExpr<'a>>) -> Doc {
+        match return_type {
+            Some(ty) => concat([text(" "), self.type_expr(ty)]),
+            None => Doc::Nil,
+        }
+    }
+
+    fn where_clauses(&mut self, clauses: Option<&[WhereClause<'a>]>) -> Doc {
+        let clauses = match clauses {
+            Some(clauses) if !clauses.is_empty() => clauses,
+            _ => return Doc::Nil,
+        };
+
+        if clauses.len() == 1 {
+            return nest(concat([
+                hardline(),
+                text("where "),
+                self.where_clause(&clauses[0]),
+            ]));
+        }
+
+        let items = clauses
+            .iter()
+            .map(|clause| self.where_clause(clause))
+            .collect::<Vec<_>>();
+
+        concat([
+            nest(concat([hardline(), text("where")])),
+            nest_n(
+                2,
+                concat([hardline(), join(items, concat([text(","), hardline()]))]),
+            ),
+        ])
+    }
+
+    fn where_clause(&mut self, clause: &WhereClause<'a>) -> Doc {
+        let ty = self.type_expr(clause.ty);
+
+        match &clause.kind {
+            WhereClauseKind::Equality { ty: other } => {
+                concat([ty, text(" = "), self.type_expr(other)])
+            }
+
+            WhereClauseKind::Bound {
+                bounds,
+                callable_bounds,
+            } => {
+                let mut items = bounds
+                    .iter()
+                    .map(|(name, _)| text(self.name(*name)))
+                    .collect::<Vec<_>>();
+
+                if let Some(callable_bounds) = callable_bounds {
+                    for bound in *callable_bounds {
+                        items.push(self.callable_bound(bound));
+                    }
+                }
+
+                concat([ty, text(": "), join(items, text(" + "))])
+            }
+        }
+    }
+
+    fn comptime_block(&mut self, block: &ComptimeBlock<'a>) -> Doc {
+        let stmts = block.stmts;
+        let body = self.statement_body(stmts, None, block_span(stmts));
+
+        concat([text(" "), body])
+    }
+
+    fn block_statement(&mut self, statement: &Statement<'a>) -> Doc {
+        match &statement.kind {
+            StatementKind::Expr(Expression {
+                kind: ExpressionKind::Block { stmts, trailing },
+                span,
+            })
+            | StatementKind::TrailingExpr(Expression {
+                kind: ExpressionKind::Block { stmts, trailing },
+                span,
+            }) => self.statement_body(stmts, *trailing, *span),
+
+            _ => text("{}"),
+        }
+    }
+
+    fn statement_body(
+        &mut self,
+        stmts: &[&Statement<'a>],
+        trailing: Option<&Expression<'a>>,
+        span: SourceSpan,
+    ) -> Doc {
+        let body = self.block_body(stmts, trailing, span);
+
+        match body {
+            Some(body) => concat([
+                text("{"),
+                nest(concat([hardline(), body])),
+                hardline(),
+                text("}"),
+            ]),
+            None => text("{}"),
+        }
+    }
+
+    fn block_body(
+        &mut self,
+        stmts: &[&Statement<'a>],
+        trailing: Option<&Expression<'a>>,
+        span: SourceSpan,
+    ) -> Option<Doc> {
+        let mut items = Vec::new();
+        let mut previous_end: Option<usize> = None;
+
+        for (index, statement) in stmts.iter().enumerate() {
+            let leading = self.comments.take_before(statement.span.offset());
+            let line = leading.first().map_or_else(
+                || self.comments.line_of(statement.span.offset()),
+                |comment| comment.line,
+            );
+            let blank = previous_end.is_some_and(|end| line >= end + 2);
+
+            let mut doc = self.statement(statement);
+            let next = stmts
+                .get(index + 1)
+                .map(|next| statement_start_span(next))
+                .or_else(|| trailing.map(|expression| expression.span));
+
+            if self.needs_separator(statement, next) {
+                doc = concat([doc, text(";")]);
+            }
+
+            let doc = self.with_trailing(statement.span, doc);
+            let doc = concat([self.comments_after(leading), doc]);
+
+            items.push(Item { blank, doc });
+            previous_end = Some(self.span_end_line(statement.span));
+        }
+
+        if let Some(expression) = trailing {
+            let leading = self.comments.take_before(expression.span.offset());
+            let line = leading.first().map_or_else(
+                || self.comments.line_of(expression.span.offset()),
+                |comment| comment.line,
+            );
+            let blank = previous_end.is_some_and(|end| line >= end + 2);
+
+            let doc = self.expression(expression, PREC_LOWEST);
+            let doc = self.with_trailing(expression.span, doc);
+            let doc = concat([self.comments_after(leading), doc]);
+
+            items.push(Item { blank, doc });
+            previous_end = Some(self.span_end_line(expression.span));
+        }
+
+        let leftover = self.comments.take_before(span.offset() + span.len());
+
+        if !leftover.is_empty() {
+            let line = leftover[0].line;
+            let blank = previous_end.is_some_and(|end| line >= end + 2);
+            items.push(Item {
+                blank,
+                doc: self.comments_joined(leftover),
+            });
+        }
+
+        if items.is_empty() {
+            return None;
+        }
+
+        Some(self.stack(items, false))
+    }
+
+    fn stack(&self, items: Vec<Item>, force_blank: bool) -> Doc {
+        let mut docs = Vec::new();
+
+        for (index, item) in items.into_iter().enumerate() {
+            if index > 0 {
+                docs.push(hardline());
+
+                if force_blank || item.blank {
+                    docs.push(hardline());
+                }
+            }
+
+            docs.push(item.doc);
+        }
+
+        concat(docs)
+    }
+
 }
