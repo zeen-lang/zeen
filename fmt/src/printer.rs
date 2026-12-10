@@ -1742,4 +1742,285 @@ impl<'a> Printer<'a> {
         operands.push(self.expression(expression, level));
     }
 
+    fn postfix(&mut self, expression: &Expression<'a>) -> Doc {
+        let mut ops: Vec<PostfixOp<'a>> = Vec::new();
+        let mut base = expression;
+
+        loop {
+            match &base.kind {
+                ExpressionKind::Call { callee, args } => {
+                    ops.push(PostfixOp::Call(args));
+                    base = callee;
+                }
+
+                ExpressionKind::FieldAccess { object, field } => {
+                    ops.push(PostfixOp::Field(field));
+                    base = object;
+                }
+
+                ExpressionKind::SliceAccess { object, index } => {
+                    ops.push(PostfixOp::Index(index));
+                    base = object;
+                }
+
+                ExpressionKind::Try { expr } => {
+                    ops.push(PostfixOp::Try);
+                    base = expr;
+                }
+
+                _ => break,
+            }
+        }
+
+        ops.reverse();
+
+        let base = self.expression(base, PREC_POSTFIX);
+        let mut docs = Vec::new();
+
+        for op in ops {
+            docs.push(self.postfix_op(op));
+        }
+
+        if docs.len() <= 1 {
+            return concat(std::iter::once(base).chain(docs));
+        }
+
+        let mut tail = Vec::new();
+
+        for op in docs {
+            tail.push(softline());
+            tail.push(op);
+        }
+
+        group(concat([base, nest(concat(tail))]))
+    }
+
+    fn postfix_op(&mut self, op: PostfixOp<'a>) -> Doc {
+        match op {
+            PostfixOp::Call(args) => {
+                let items = args
+                    .iter()
+                    .map(|arg| (arg.span, self.expression(arg, PREC_LOWEST)))
+                    .collect::<Vec<_>>();
+                let force = items
+                    .last()
+                    .is_some_and(|(span, _)| self.trailing_comma_after(span.offset() + span.len()));
+
+                self.delimited("(", ")", Pad::None, items, force)
+            }
+
+            PostfixOp::Field(field) => match &field.kind {
+                ExpressionKind::Ident { name, generic_args } => {
+                    let mut docs = vec![text("."), text(self.name(*name))];
+
+                    if let Some(args) = generic_args
+                        && !args.is_empty()
+                    {
+                        docs.push(concat([text("#"), self.type_args(args)]));
+                    }
+
+                    concat(docs)
+                }
+
+                _ => concat([text("."), self.expression(field, PREC_POSTFIX)]),
+            },
+
+            PostfixOp::Index(index) => {
+                concat([text("["), self.expression(index, PREC_LOWEST), text("]")])
+            }
+
+            PostfixOp::Try => text("?"),
+        }
+    }
+
+    fn closure_param(&mut self, param: &zeen_ast::declarations::ClosureParam<'a>) -> Doc {
+        let mut docs = vec![match param.name {
+            Some(name) => text(self.name(name)),
+            None => text("_"),
+        }];
+
+        if let Some(ty) = param.ty {
+            docs.push(text(": "));
+            docs.push(self.type_expr(ty));
+        }
+
+        concat(docs)
+    }
+
+    fn field_init(&mut self, field: &FieldInit<'a>) -> Doc {
+        concat([
+            text(format!(".{} = ", self.name(field.name))),
+            self.expression(field.value, PREC_LOWEST),
+        ])
+    }
+
+    fn literal(&mut self, literal: &Literal, span: SourceSpan) -> Doc {
+        match literal {
+            Literal::Bool(value) => text(if *value { "true" } else { "false" }),
+            Literal::Null => text("nullptr"),
+            _ => exempt(self.slice(span).to_string()),
+        }
+    }
+
+    fn type_expr(&mut self, ty: &TypeExpr<'a>) -> Doc {
+        match &ty.kind {
+            TypeKind::Builtin(builtin) => text(builtin.to_string()),
+            TypeKind::SelfType => text("self"),
+            TypeKind::SelfAlias => text("Self"),
+            TypeKind::VaArgs => text("..."),
+
+            TypeKind::Named { name, generic_args } => {
+                let mut docs = vec![text(self.name(*name))];
+
+                if let Some(args) = generic_args {
+                    docs.push(self.type_args(args));
+                }
+
+                concat(docs)
+            }
+
+            TypeKind::Associated { base, name } => {
+                concat([self.type_expr(base), text("."), text(self.name(name.0))])
+            }
+
+            TypeKind::Const(inner) => concat([text("const "), self.type_expr(inner)]),
+
+            TypeKind::TypeOf(expression) => {
+                concat([text("typeof "), self.expression(expression, PREC_LOWEST)])
+            }
+
+            TypeKind::Splice(expression) => concat([
+                text("$("),
+                self.expression(expression, PREC_LOWEST),
+                text(")"),
+            ]),
+
+            TypeKind::ComptimeCall(expression) => self.expression(expression, PREC_POSTFIX),
+
+            TypeKind::SinglePointer(inner) => concat([text("*"), self.type_expr(inner)]),
+
+            TypeKind::ManyPointer(inner) => concat([text("[*]"), self.type_expr(inner)]),
+
+            TypeKind::Array { element, len } => {
+                let mut docs = vec![text("[")];
+
+                if let Some(len) = len {
+                    docs.push(self.expression(len, PREC_LOWEST));
+                }
+
+                docs.push(text("]"));
+                docs.push(self.type_expr(element));
+
+                concat(docs)
+            }
+
+            TypeKind::ConstValue(expression) => self.expression(expression, PREC_LOWEST),
+
+            TypeKind::Fn {
+                params,
+                generic_args,
+                ret,
+            } => {
+                let generics = match generic_args {
+                    Some(generics) if !generics.is_empty() => self.generics(Some(generics)),
+                    _ => Doc::Nil,
+                };
+
+                let items = params
+                    .iter()
+                    .map(|param| (param.span, self.type_expr(param)))
+                    .collect::<Vec<_>>();
+
+                concat([
+                    text("fn"),
+                    generics,
+                    self.delimited("(", ")", Pad::None, items, false),
+                    text(" "),
+                    self.type_expr(ret),
+                ])
+            }
+
+            TypeKind::FatFn { params, ret, once } => {
+                let items = params
+                    .iter()
+                    .map(|param| (param.span, self.type_expr(param)))
+                    .collect::<Vec<_>>();
+
+                concat([
+                    text(if *once { "FnOnce" } else { "Fn" }),
+                    self.delimited("(", ")", Pad::None, items, false),
+                    text(" "),
+                    self.type_expr(ret),
+                ])
+            }
+        }
+    }
+
+    fn type_args(&mut self, args: &[&TypeExpr<'a>]) -> Doc {
+        if args.is_empty() {
+            return Doc::Nil;
+        }
+
+        let items = args
+            .iter()
+            .map(|arg| (arg.span, self.type_expr(arg)))
+            .collect::<Vec<_>>();
+        let force = items
+            .last()
+            .is_some_and(|(span, _)| self.trailing_comma_after(span.offset() + span.len()));
+
+        self.delimited("[", "]", Pad::None, items, force)
+    }
+
+    fn delimited(
+        &mut self,
+        open: &str,
+        close: &str,
+        pad: Pad,
+        items: Vec<(SourceSpan, Doc)>,
+        force: bool,
+    ) -> Doc {
+        if items.is_empty() {
+            return text(format!("{open}{close}"));
+        }
+
+        let mut force = force;
+        let mut docs = Vec::new();
+
+        for (span, doc) in items {
+            let leading = self.comments.take_before(span.offset());
+
+            if !leading.is_empty() {
+                force = true;
+            }
+
+            let mut item = self.with_trailing(span, doc);
+
+            if let Some(trailing) = self.comments.take_trailing(self.span_end_line(span)) {
+                item = concat([item, text(format!("  {trailing}"))]);
+                force = true;
+            }
+
+            docs.push(concat([self.comments_after(leading), item]));
+        }
+
+        let content = join(docs, concat([text(","), line()]));
+        let content = concat([
+            content,
+            if_break(text(","), Doc::Nil),
+            if force { break_parent() } else { Doc::Nil },
+        ]);
+        let (opening, closing) = match pad {
+            Pad::Space => (line(), line()),
+            Pad::None => (softline(), softline()),
+        };
+
+        group(concat([
+            text(open),
+            nest(concat([opening, content])),
+            closing,
+            text(close),
+        ]))
+    }
+
 }
