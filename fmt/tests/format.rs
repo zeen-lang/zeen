@@ -131,6 +131,21 @@ fn keeps_field_chain_attached_to_call() {
 }
 
 #[test]
+fn keeps_plain_else_without_directive() {
+    check(
+        concat!(
+            "@os[windows] {\n  use std.b;\n  use std.a;\n} else {\n  use std.d;\n  use std.c;\n}\n\n",
+            "fn f() {\n  @os[windows] { a(); } else { b(); }\n  const x = @os[windows] { 1 } else { 2 };\n}\n",
+        ),
+        concat!(
+            "@os[windows] {\n  use std.a;\n  use std.b;\n} else {\n  use std.c;\n  use std.d;\n}\n\n",
+            "fn f() {\n  @os[windows] {\n    a();\n  } else {\n    b();\n  }\n",
+            "  const x = @os[windows] {\n    1\n  } else {\n    2\n  };\n}\n",
+        ),
+    );
+}
+
+#[test]
 fn reports_parse_errors() {
     let error = format_source("fn main( {").expect_err("invalid source should fail");
     assert!(!error.errors().is_empty());
