@@ -146,6 +146,24 @@ fn keeps_plain_else_without_directive() {
 }
 
 #[test]
+fn counts_number_literals_toward_width() {
+    check(
+        concat!(
+            "fn f() {\n  if (a) {\n    if (b) {\n",
+            "      if (MoveFileA(@as([*]const c_char, cfrom.as_ptr()), @as([*]const c_char, cto.as_ptr())) == 0) {\n",
+            "        return;\n      }\n    }\n  }\n}\n",
+        ),
+        concat!(
+            "fn f() {\n  if (a) {\n    if (b) {\n",
+            "      if (\n",
+            "        MoveFileA(@as([*]const c_char, cfrom.as_ptr()), @as([*]const c_char, cto.as_ptr())) == 0\n",
+            "      ) {\n",
+            "        return;\n      }\n    }\n  }\n}\n",
+        ),
+    );
+}
+
+#[test]
 fn reports_parse_errors() {
     let error = format_source("fn main( {").expect_err("invalid source should fail");
     assert!(!error.errors().is_empty());
