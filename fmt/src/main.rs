@@ -99,7 +99,7 @@ fn collect(path: &Path, files: &mut Vec<PathBuf>) {
         return;
     }
 
-    if path.extension().is_some_and(|extension| extension == "zn") || path.is_file() {
+    if path.extension().is_some_and(|extension| extension == "zn") {
         files.push(path.to_path_buf());
     }
 }
