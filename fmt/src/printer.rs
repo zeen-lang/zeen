@@ -232,7 +232,15 @@ impl<'a> Printer<'a> {
                 let mut docs = vec![text("implement"), self.generics(*generics)];
 
                 match (builtin, interface) {
-                    (Some(_), _) => {
+                    (Some(_), Some(interface)) => {
+                        docs.push(text(" "));
+                        docs.push(text(self.name(interface.0)));
+                        docs.push(self.type_args(interface_args));
+                        docs.push(text(" : builtin "));
+                        docs.push(text(self.name(object.0)));
+                    }
+
+                    (Some(_), None) => {
                         docs.push(text(" builtin "));
                         docs.push(text(self.name(object.0)));
                     }
