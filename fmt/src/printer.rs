@@ -51,7 +51,7 @@ impl<'a> Printer<'a> {
     }
 
     pub fn format(mut self, program: &[&'a Declaration<'a>]) -> String {
-        let items = self.program(program);
+        let items = self.declaration_items(program, true);
         let leftover = self.comments.finish();
 
         let mut docs = vec![self.stack(items, false)];
@@ -65,32 +65,36 @@ impl<'a> Printer<'a> {
         render(&concat(docs))
     }
 
-    fn program(&mut self, program: &[&'a Declaration<'a>]) -> Vec<Item> {
+    fn declaration_items(
+        &mut self,
+        declarations: &[&'a Declaration<'a>],
+        force_blank: bool,
+    ) -> Vec<Item> {
         let mut items = Vec::new();
         let mut index = 0;
 
-        while index < program.len() {
-            if matches!(program[index].kind, DeclarationKind::Use { .. }) {
+        while index < declarations.len() {
+            if matches!(declarations[index].kind, DeclarationKind::Use { .. }) {
                 let start = index;
 
-                while index < program.len()
-                    && matches!(program[index].kind, DeclarationKind::Use { .. })
+                while index < declarations.len()
+                    && matches!(declarations[index].kind, DeclarationKind::Use { .. })
                 {
                     index += 1;
                 }
 
-                self.use_run(&program[start..index], &mut items);
+                self.use_run(&declarations[start..index], &mut items);
                 continue;
             }
 
-            let declaration = program[index];
+            let declaration = declarations[index];
             let leading = self.comments.take_before(declaration.source.span.offset());
 
             let doc = self.declaration(declaration);
             let doc = self.with_trailing(declaration.source.span, doc);
 
             items.push(Item {
-                blank: true,
+                blank: force_blank,
                 doc: concat([self.comments_after(leading), doc]),
             });
 
@@ -576,13 +580,7 @@ impl<'a> Printer<'a> {
     }
 
     fn conditional_block(&mut self, block: &ConditionalBlock<'a>) -> Doc {
-        let mut items = Vec::new();
-        let mut previous_end: Option<usize> = None;
-
-        for declaration in block.body.iter() {
-            items.push(self.member_item(declaration, previous_end, true));
-            previous_end = Some(self.span_end_line(declaration.source.span));
-        }
+        let items = self.declaration_items(block.body, true);
 
         let mut docs = vec![
             self.directive(block.directive, block.values),
@@ -591,40 +589,23 @@ impl<'a> Printer<'a> {
         ];
 
         if let Some(else_block) = block.else_block {
-            if block.bare_else {
-                docs.push(text(" else "));
-                docs.push(self.conditional_body(else_block));
-            } else {
-                docs.push(text(" else "));
-                docs.push(self.conditional_block_else(else_block));
+            docs.push(text(" else "));
+
+            match &else_block.kind {
+                DeclarationKind::ConditionalBlock(inner) if inner.bare_else => {
+                    let items = self.declaration_items(inner.body, true);
+                    docs.push(self.body(items));
+                }
+
+                DeclarationKind::ConditionalBlock(inner) => {
+                    docs.push(self.conditional_block(inner));
+                }
+
+                _ => docs.push(self.declaration(else_block)),
             }
         }
 
         concat(docs)
-    }
-
-    fn conditional_block_else(&mut self, declaration: &Declaration<'a>) -> Doc {
-        if let DeclarationKind::ConditionalBlock(block) = &declaration.kind {
-            self.conditional_block(block)
-        } else {
-            self.declaration(declaration)
-        }
-    }
-
-    fn conditional_body(&mut self, declaration: &Declaration<'a>) -> Doc {
-        if let DeclarationKind::ConditionalBlock(block) = &declaration.kind {
-            let mut items = Vec::new();
-            let mut previous_end: Option<usize> = None;
-
-            for item in block.body.iter() {
-                items.push(self.member_item(item, previous_end, true));
-                previous_end = Some(self.span_end_line(item.source.span));
-            }
-
-            self.body(items)
-        } else {
-            self.declaration(declaration)
-        }
     }
 
     fn directive(
@@ -1173,7 +1154,7 @@ impl<'a> Printer<'a> {
             docs.push(text(" else "));
 
             if let StatementKind::ConditionalBlock(inner) = &else_block.kind {
-                if block.bare_else {
+                if inner.bare_else {
                     let items = self.statement_items(inner.stmts);
                     docs.push(self.body(items));
                 } else {
@@ -1604,10 +1585,12 @@ impl<'a> Printer<'a> {
         if let Some(else_block) = block.else_block {
             docs.push(text(" else "));
 
-            if block.bare_else {
-                docs.push(self.expression(else_block, PREC_LOWEST));
-            } else if let ExpressionKind::ConditionalBlock(inner) = &else_block.kind {
-                docs.push(self.expression_conditional_block(inner));
+            if let ExpressionKind::ConditionalBlock(inner) = &else_block.kind {
+                if inner.bare_else {
+                    docs.push(self.expression(inner.body, PREC_LOWEST));
+                } else {
+                    docs.push(self.expression_conditional_block(inner));
+                }
             } else {
                 docs.push(self.expression(else_block, PREC_LOWEST));
             }
