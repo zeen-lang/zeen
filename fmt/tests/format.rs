@@ -107,6 +107,30 @@ fn expands_switch_arm_with_statement() {
 }
 
 #[test]
+fn separates_struct_methods() {
+    check(
+        "struct S {\n  pub fn one() void {}\n\n  pub fn two() void {}\n}\n",
+        "struct S {\n  pub fn one() void {}\n\n  pub fn two() void {}\n}\n",
+    );
+}
+
+#[test]
+fn keeps_field_chain_attached_to_call() {
+    check(
+        "fn f() {\n  let y = Result.Ok(Metadata { ._len = 1, });\n}\n",
+        concat!(
+            "fn f() {\n",
+            "  let y = Result.Ok(\n",
+            "    Metadata {\n",
+            "      ._len = 1,\n",
+            "    },\n",
+            "  );\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
 fn reports_parse_errors() {
     let error = format_source("fn main( {").expect_err("invalid source should fail");
     assert!(!error.errors().is_empty());
