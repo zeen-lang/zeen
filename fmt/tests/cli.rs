@@ -22,8 +22,13 @@ fn check_reports_and_write_formats() {
 
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf-8");
 
-    assert!(stdout.contains(&format!("needs formatting: {}", file.display())));
-    assert!(stdout.contains("1 file needs formatting"));
+    assert_eq!(
+        stdout,
+        format!(
+            "Diff in {}:1:\n fn main() {{\n-    let x = 1;\n+  let x = 1;\n }}\n \n",
+            file.display()
+        )
+    );
     assert_eq!(
         fs::read_to_string(&file).expect("sample should be readable"),
         "fn main() {\n    let x = 1;\n}\n"

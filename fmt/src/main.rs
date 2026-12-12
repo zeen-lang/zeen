@@ -5,6 +5,7 @@ use std::{
 };
 
 use clap::{Parser, ValueEnum};
+use difflib::sequencematcher::SequenceMatcher;
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
 enum Emit {
@@ -82,7 +83,7 @@ fn main() -> ExitCode {
         }
 
         if args.check {
-            println!("needs formatting: {}", file.display());
+            print_diff(&file, &source, &formatted);
             unformatted += 1;
             continue;
         }
@@ -93,20 +94,44 @@ fn main() -> ExitCode {
         }
     }
 
-    if args.check && unformatted > 0 {
-        if unformatted == 1 {
-            println!("1 file needs formatting");
-        } else {
-            println!("{unformatted} files need formatting");
-        }
-    }
-
     if failed {
         ExitCode::from(2)
     } else if unformatted > 0 {
         ExitCode::from(1)
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+fn print_diff(path: &Path, source: &str, formatted: &str) {
+    let old: Vec<&str> = source.split('\n').collect();
+    let new: Vec<&str> = formatted.split('\n').collect();
+    let mut matcher = SequenceMatcher::new(&old, &new);
+
+    for group in matcher.get_grouped_opcodes(3) {
+        let line = group.first().map_or(0, |opcode| opcode.first_start) + 1;
+        println!("Diff in {}:{}:", path.display(), line);
+
+        for opcode in group {
+            let (old_prefix, new_prefix) = match opcode.tag.as_str() {
+                "equal" => (" ", ""),
+                "delete" => ("-", ""),
+                "insert" => ("", "+"),
+                _ => ("-", "+"),
+            };
+
+            if !old_prefix.is_empty() {
+                for line in &old[opcode.first_start..opcode.first_end] {
+                    println!("{old_prefix}{line}");
+                }
+            }
+
+            if !new_prefix.is_empty() {
+                for line in &new[opcode.second_start..opcode.second_end] {
+                    println!("{new_prefix}{line}");
+                }
+            }
+        }
     }
 }
 
