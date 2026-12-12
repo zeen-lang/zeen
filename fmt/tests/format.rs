@@ -268,3 +268,21 @@ fn preserves_if_expression_line_breaks() {
         "fn f() {\n  const a = if (x) 1 else 2;\n}\n",
     );
 }
+
+#[test]
+fn keeps_semicolon_on_trailing_if_statement() {
+    check(
+        "fn f() {\n  if (a)\n    run();\n}\n",
+        "fn f() {\n  if (a)\n    run();\n}\n",
+    );
+
+    check(
+        "fn f() {\n  if (a)\n    run()\n  else\n    stop();\n}\n",
+        "fn f() {\n  if (a)\n    run()\n  else\n    stop();\n}\n",
+    );
+
+    check(
+        "fn f() {\n  if (a)\n    1\n}\n",
+        "fn f() {\n  if (a)\n    1\n}\n",
+    );
+}

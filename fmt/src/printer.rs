@@ -893,7 +893,10 @@ impl<'a> Printer<'a> {
             );
             let blank = self.blank_lines(previous_end, line);
 
-            let doc = self.expression(expression, PREC_LOWEST);
+            let mut doc = self.expression(expression, PREC_LOWEST);
+            if self.trailing_if_needs_semicolon(expression) {
+                doc = concat([doc, text(";")]);
+            }
             let doc = self.with_trailing(expression.span, doc);
             let doc = concat([self.comments_after(leading, expression.span.offset()), doc]);
 
@@ -1091,6 +1094,38 @@ impl<'a> Printer<'a> {
 
             StatementKind::ConditionalBlock(block) => self.statement_conditional_block(block),
         }
+    }
+
+    fn trailing_if_needs_semicolon(&self, expression: &Expression<'a>) -> bool {
+        let ExpressionKind::If {
+            then_block,
+            else_block,
+            ..
+        } = &expression.kind
+        else {
+            return false;
+        };
+
+        let last = else_block.unwrap_or(then_block);
+        if is_block(then_block) || statement_expression(last).is_none() {
+            return false;
+        }
+
+        let end = expression.span.offset() + expression.span.len();
+        let rest = self.source.get(end..).unwrap_or_default();
+        if !rest
+            .trim_start_matches([' ', '\t', '\r', '\n'])
+            .starts_with(';')
+        {
+            return false;
+        }
+
+        let line_start = self.source[..expression.span.offset()]
+            .rfind('\n')
+            .map_or(0, |index| index + 1);
+        self.source[line_start..expression.span.offset()]
+            .trim()
+            .is_empty()
     }
 
     fn statement_inline(&mut self, statement: &Statement<'a>) -> Doc {
