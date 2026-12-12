@@ -2464,7 +2464,7 @@ impl<'ctx, 'prog> CodeGen<'ctx, 'prog> {
                     .build_load(self.map_basic_type(expected_ty), v.into_pointer_value(), "")
                     .unwrap()
             }
-            UnaryOp::AddrOf => match operand {
+            UnaryOp::AddrOf | UnaryOp::AddrOfConst => match operand {
                 Operand::Copy(place, _) | Operand::Move(place, _) => {
                     self.place_ptr(place, func).into()
                 }

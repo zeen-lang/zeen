@@ -2381,6 +2381,7 @@ fn unary_op(op: UnaryOp) -> &'static str {
         UnaryOp::BitNot => "~",
         UnaryOp::Deref => "*",
         UnaryOp::AddrOf => "&",
+        UnaryOp::AddrOfConst => "&const ",
     }
 }
 

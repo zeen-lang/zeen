@@ -4174,7 +4174,7 @@ impl<'ctx> MirLowering<'ctx> {
 
             HirExprKind::Unary {
                 expr: inner,
-                op: UnaryOp::AddrOf,
+                op: UnaryOp::AddrOf | UnaryOp::AddrOfConst,
             } => {
                 let result_ty = self.expr_type(fb, expr);
 

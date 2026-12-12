@@ -13813,8 +13813,9 @@ impl<'res> TypeChecker<'res> {
             return self.result.interner.error();
         }
 
-        if matches!(op, UnaryOp::AddrOf) {
-            let is_const = self.find_const_violation(operand_expr);
+        if matches!(op, UnaryOp::AddrOf | UnaryOp::AddrOfConst) {
+            let is_const =
+                matches!(op, UnaryOp::AddrOfConst) || self.find_const_violation(operand_expr);
 
             return self.result.interner.intern(Type::Pointer {
                 inner: operand,
@@ -15642,6 +15643,62 @@ mod tests {
             result.is_ok(),
             "`&` on a const binding should yield `*const`: {:?}",
             result.err()
+        );
+    }
+
+    #[test]
+    fn addr_of_const_qualifier_is_const_pointer() {
+        let result = typecheck(
+            r#"
+            fn main() {
+              let value = 1;
+              let ptr: *const i32 = &const value;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_ok(),
+            "`&const` should yield a `*const` pointer: {:?}",
+            result.err()
+        );
+    }
+
+    #[test]
+    fn addr_of_const_qualifier_does_not_coerce_to_mutable() {
+        let result = typecheck(
+            r#"
+            fn main() {
+              let value = 1;
+              let ptr: *i32 = &const value;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_err(),
+            "`&const` pointer should not coerce to a mutable pointer"
+        );
+    }
+
+    #[test]
+    fn addr_of_const_qualifier_rejects_assignment() {
+        let errors = typecheck(
+            r#"
+            fn main() {
+              let value = 1;
+              let ptr: *const i32 = &const value;
+              *ptr = 2;
+            }
+            "#,
+        )
+        .expect_err("assignment through a `&const` pointer must be reported");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::AssignToConst { .. })),
+            "expected TypeError::AssignToConst, got: {errors:?}"
         );
     }
 

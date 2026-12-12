@@ -236,6 +236,7 @@ pub enum UnaryOp {
     BitNot, // ~
     Deref,  // *a
     AddrOf, // &a
+    AddrOfConst,
 }
 
 impl std::fmt::Display for UnaryOp {
@@ -249,6 +250,7 @@ impl std::fmt::Display for UnaryOp {
                 Self::BitNot => "~",
                 Self::Deref => "*",
                 Self::AddrOf => "&",
+                Self::AddrOfConst => "&const",
             }
         )
     }

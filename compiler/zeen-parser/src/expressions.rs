@@ -503,6 +503,17 @@ impl<'tok, 'ctx, 'pr> ExprParser<'tok, 'ctx, 'pr> {
 
         let _ = self.p.advance_not_eof()?;
 
+        let op = if matches!(token.kind, TokenKind::Ref)
+            && matches!(
+                self.p.current().kind,
+                TokenKind::Keyword(CompilerKeyword::Const)
+            ) {
+            let _ = self.p.advance_not_eof()?;
+            UnaryOp::AddrOfConst
+        } else {
+            op
+        };
+
         let expr = self.parse_unary()?;
 
         let result = self.p.arena.alloc(Expression {
@@ -3070,6 +3081,30 @@ mod tests {
                     op: expressions::UnaryOp::AddrOf,
                 },
                 span: (0, 2).into()
+            }
+        );
+    }
+
+    #[test]
+    fn addr_of_const_lit() {
+        const SRC: &str = "&const a";
+
+        make_expr_parser!(SRC, tokens, bump, rodeo, parser, expr_parser);
+
+        assert_eq!(
+            expr_parser.parse().unwrap(),
+            &Expression {
+                kind: ExpressionKind::Unary {
+                    expr: &Expression {
+                        kind: ExpressionKind::Ident {
+                            name: rodeo.borrow_mut().get_or_intern("a"),
+                            generic_args: None,
+                        },
+                        span: (7, 1).into(),
+                    },
+                    op: expressions::UnaryOp::AddrOfConst,
+                },
+                span: (0, 8).into()
             }
         );
     }
