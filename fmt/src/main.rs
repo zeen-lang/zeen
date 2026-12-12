@@ -4,7 +4,13 @@ use std::{
     process::ExitCode,
 };
 
-use clap::Parser;
+use clap::{Parser, ValueEnum};
+
+#[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum Emit {
+    Files,
+    Stdout,
+}
 
 #[derive(Parser)]
 #[command(name = "zeen-fmt", version, about = "Format Zeen source files")]
@@ -15,6 +21,9 @@ struct Args {
     )]
     check: bool,
 
+    #[arg(long, value_enum, help = "Emit formatted files or stdout")]
+    emit: Option<Emit>,
+
     #[arg(value_name = "PATH", required = true)]
     paths: Vec<PathBuf>,
 }
@@ -22,6 +31,12 @@ struct Args {
 fn main() -> ExitCode {
     let args = Args::parse();
 
+    if args.check && args.emit.is_some() {
+        eprintln!("zeen-fmt: invalid to use `--emit` with `--check`");
+        return ExitCode::FAILURE;
+    }
+
+    let emit = args.emit.unwrap_or(Emit::Files);
     let mut files = Vec::new();
 
     for path in &args.paths {
@@ -56,6 +71,11 @@ fn main() -> ExitCode {
                 continue;
             }
         };
+
+        if emit == Emit::Stdout {
+            print!("{}:\n\n{formatted}", file.display());
+            continue;
+        }
 
         if formatted == source {
             continue;
