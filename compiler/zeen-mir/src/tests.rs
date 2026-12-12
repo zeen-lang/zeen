@@ -178,7 +178,7 @@ fn address_of_non_lvalue_expression_materializes_temp() {
 fn address_of_function_materializes_temp() {
     compile_mir_ok(
         "fn foo[T](arg: T) {} \
-         fn main() { const a = &foo; }",
+         fn main() { const a = &foo#[i32]; }",
     );
 }
 

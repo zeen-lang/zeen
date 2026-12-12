@@ -1,0 +1,11 @@
+fn show[T](_value: T) {}
+
+fn main() {
+  const explicit = show#[i32];
+  explicit(123);
+
+  const annotated: fn(i32) void = show;
+  annotated(456);
+
+  @println("ok");
+}
