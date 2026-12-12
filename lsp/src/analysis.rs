@@ -2232,7 +2232,12 @@ impl<'ctx> Walker<'ctx> {
                 }
             }
 
-            HirExprKind::AnonymousEnumVariant { .. } => {}
+            HirExprKind::AnonymousEnumVariant { name } => {
+                let len = self.interner.resolve(name).len();
+                let offset = expr.source.span.offset().saturating_add(1);
+
+                self.emit_def(offset, len, Role::EnumMember, None);
+            }
 
             HirExprKind::ArrayInit { elements } => {
                 for element in elements {
