@@ -175,6 +175,14 @@ fn address_of_non_lvalue_expression_materializes_temp() {
 }
 
 #[test]
+fn address_of_function_materializes_temp() {
+    compile_mir_ok(
+        "fn foo[T](arg: T) {} \
+         fn main() { const a = &foo#[i32]; }",
+    );
+}
+
+#[test]
 fn slice_of_array_literal() {
     compile_mir_ok("fn main() { let s: []i32 = {1, 2, 3}[..]; }");
 }

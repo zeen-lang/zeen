@@ -4191,6 +4191,16 @@ impl<'res> TypeChecker<'res> {
                 def: def_id,
                 generic_args,
             } => {
+                if matches!(self.def_kind(*def_id), Some(DefKind::Function)) {
+                    return self.fn_item_value_type(
+                        expr.id,
+                        *def_id,
+                        generic_args,
+                        &expr.source,
+                        None,
+                    );
+                }
+
                 if !generic_args.is_empty() {
                     let monos: Vec<TypeId> = generic_args
                         .iter()
@@ -6233,6 +6243,12 @@ impl<'res> TypeChecker<'res> {
                 ty
             }
 
+            HirExprKind::VarRef { def, generic_args }
+                if matches!(self.def_kind(*def), Some(DefKind::Function)) =>
+            {
+                self.fn_item_value_type(expr.id, *def, generic_args, &expr.source, Some(expected))
+            }
+
             _ => self.synth_expr(expr),
         };
 
@@ -7323,6 +7339,131 @@ impl<'res> TypeChecker<'res> {
         );
 
         self.substitute_generics(sig_ret, &bindings)
+    }
+
+    fn fn_item_value_type(
+        &mut self,
+        expr_id: HirId,
+        def_id: DefId,
+        generic_args: &[Rc<HirTypeExpr>],
+        source: &Source,
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let raw = self.lookup_def_type(def_id, source.clone());
+        let raw = self.resolve_open(raw);
+        let generics = self
+            .fn_sigs
+            .get(&def_id)
+            .map(|sig| sig.generics.clone())
+            .unwrap_or_default();
+
+        if generics.is_empty() {
+            self.result.record_expr_type(expr_id, raw);
+            return raw;
+        }
+
+        if !generic_args.is_empty() && generic_args.len() != generics.len() {
+            let name = self.def_name(def_id).unwrap_or_default().into();
+
+            self.report(TypeError::GenericArgCountMismatch {
+                name,
+                expected: generics.len(),
+                found: generic_args.len(),
+                src: source.src(),
+                span: source.span,
+            });
+
+            let error = self.result.interner.error();
+            self.result.record_expr_type(expr_id, error);
+
+            return error;
+        }
+
+        let mut bindings: HashMap<DefId, TypeId> = HashMap::default();
+
+        if generic_args.is_empty() {
+            if let Some(expected) = expected {
+                let expected = self.resolve_open(expected);
+                let expected = match self.result.interner.get(expected).clone() {
+                    Type::FatFn { params, ret, .. } => {
+                        self.result.interner.intern(Type::Fn { params, ret })
+                    }
+                    _ => expected,
+                };
+
+                self.seed_inference_bindings(raw, expected, &mut bindings);
+            }
+        } else {
+            for (generic, arg) in generics.iter().zip(generic_args.iter()) {
+                let ty = self.lower_generic_arg(*generic, arg);
+                bindings.insert(*generic, ty);
+            }
+        }
+
+        for generic in &generics {
+            if bindings.contains_key(generic) {
+                continue;
+            }
+
+            let generic_name = {
+                let interner = self.interner.borrow();
+                interner.resolve(&self.resolution.defs[generic].name).into()
+            };
+
+            self.report(TypeError::CannotInferGeneric {
+                generic_name,
+                src: source.src(),
+                span: source.span,
+            });
+
+            bindings.insert(*generic, self.fresh_placeholder());
+        }
+
+        for generic in &generics {
+            let concrete = bindings[generic];
+            let bounds = self
+                .fn_sigs
+                .get(&def_id)
+                .and_then(|sig| sig.generic_bounds.get(generic))
+                .cloned()
+                .unwrap_or_default();
+
+            for iface_def in bounds {
+                if self.type_satisfies_interface(concrete, iface_def) {
+                    continue;
+                }
+
+                let (generic_name, bound) = {
+                    let interner = self.interner.borrow();
+
+                    (
+                        interner.resolve(&self.resolution.defs[generic].name).into(),
+                        interner
+                            .resolve(&self.resolution.defs[&iface_def].name)
+                            .into(),
+                    )
+                };
+                let ty = self.display_type(concrete).into();
+
+                self.report(TypeError::GenericBoundNotSatisfied {
+                    generic: generic_name,
+                    bound,
+                    ty,
+                    src: source.src(),
+                    span: source.span,
+                });
+            }
+
+            self.check_callable_bounds(*generic, concrete, source, None, &bindings);
+        }
+
+        let mono_args: Vec<TypeId> = generics.iter().map(|generic| bindings[generic]).collect();
+        self.result.fn_item_monos.insert(expr_id, mono_args);
+
+        let fn_ty = self.substitute_generics(raw, &bindings);
+        self.result.record_expr_type(expr_id, fn_ty);
+
+        fn_ty
     }
 
     fn check_method_visibility(
@@ -13813,8 +13954,9 @@ impl<'res> TypeChecker<'res> {
             return self.result.interner.error();
         }
 
-        if matches!(op, UnaryOp::AddrOf) {
-            let is_const = self.find_const_violation(operand_expr);
+        if matches!(op, UnaryOp::AddrOf | UnaryOp::AddrOfConst) {
+            let is_const =
+                matches!(op, UnaryOp::AddrOfConst) || self.find_const_violation(operand_expr);
 
             return self.result.interner.intern(Type::Pointer {
                 inner: operand,
@@ -15642,6 +15784,62 @@ mod tests {
             result.is_ok(),
             "`&` on a const binding should yield `*const`: {:?}",
             result.err()
+        );
+    }
+
+    #[test]
+    fn addr_of_const_qualifier_is_const_pointer() {
+        let result = typecheck(
+            r#"
+            fn main() {
+              let value = 1;
+              let ptr: *const i32 = &const value;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_ok(),
+            "`&const` should yield a `*const` pointer: {:?}",
+            result.err()
+        );
+    }
+
+    #[test]
+    fn addr_of_const_qualifier_does_not_coerce_to_mutable() {
+        let result = typecheck(
+            r#"
+            fn main() {
+              let value = 1;
+              let ptr: *i32 = &const value;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_err(),
+            "`&const` pointer should not coerce to a mutable pointer"
+        );
+    }
+
+    #[test]
+    fn addr_of_const_qualifier_rejects_assignment() {
+        let errors = typecheck(
+            r#"
+            fn main() {
+              let value = 1;
+              let ptr: *const i32 = &const value;
+              *ptr = 2;
+            }
+            "#,
+        )
+        .expect_err("assignment through a `&const` pointer must be reported");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::AssignToConst { .. })),
+            "expected TypeError::AssignToConst, got: {errors:?}"
         );
     }
 
@@ -19524,6 +19722,74 @@ mod tests {
         assert_eq!(result.fn_item_monos.len(), 1);
         let args = result.fn_item_monos.values().next().expect("one entry");
         assert_eq!(args.len(), 1);
+    }
+
+    #[test]
+    fn explicit_fn_item_args_instantiate_fn_type() {
+        typecheck(
+            r#"
+            fn id[T](x: T) T { return x; }
+            fn main() {
+              const f = id#[i32];
+              const value: i32 = f(1);
+            }
+            "#,
+        )
+        .expect("explicit fn item args must instantiate the function type");
+    }
+
+    #[test]
+    fn annotated_fn_item_infers_generic_args() {
+        typecheck(
+            r#"
+            fn id[T](x: T) T { return x; }
+            fn main() {
+              const f: fn(i32) i32 = id;
+              const value: i32 = f(1);
+            }
+            "#,
+        )
+        .expect("the annotated fn type must bind the item's generic args");
+    }
+
+    #[test]
+    fn generic_fn_item_without_context_is_rejected() {
+        let errors = typecheck(
+            r#"
+            fn id[T](x: T) T { return x; }
+            fn main() {
+              const f = id;
+            }
+            "#,
+        )
+        .expect_err("a generic fn item without args or annotation must not typecheck");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::CannotInferGeneric { .. })),
+            "expected CannotInferGeneric, got: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn generic_fn_item_wrong_arg_count_is_rejected() {
+        let errors = typecheck(
+            r#"
+            fn pair[T, U](first: T, second: U) {}
+            fn main() {
+              const f = pair#[i32];
+            }
+            "#,
+        )
+        .expect_err("wrong explicit generic count must not typecheck");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::GenericArgCountMismatch { .. })),
+            "expected GenericArgCountMismatch, got: {errors:?}"
+        );
     }
 
     #[test]

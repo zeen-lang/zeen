@@ -594,6 +594,7 @@ pub fn unary_op_interface(
         BitNot => Some(("BitNot", "bit_not")),
         Deref => Some(("Deref", "deref")),
         AddrOf => None,
+        AddrOfConst => None,
     }
 }
 

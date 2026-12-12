@@ -22,6 +22,14 @@ fn sorts_use_runs_and_keeps_their_groups() {
 }
 
 #[test]
+fn keeps_const_address_of() {
+    check(
+        "fn main() {\n  let p: *const i32 = &const value;\n}\n",
+        "fn main() {\n  let p: *const i32 = &const value;\n}\n",
+    );
+}
+
+#[test]
 fn keeps_user_blank_lines() {
     check(
         "fn a() {}\n\n\n\nfn b() {}\n",

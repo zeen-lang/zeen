@@ -4174,7 +4174,7 @@ impl<'ctx> MirLowering<'ctx> {
 
             HirExprKind::Unary {
                 expr: inner,
-                op: UnaryOp::AddrOf,
+                op: UnaryOp::AddrOf | UnaryOp::AddrOfConst,
             } => {
                 let result_ty = self.expr_type(fb, expr);
 
@@ -6469,7 +6469,11 @@ impl<'ctx> MirLowering<'ctx> {
 
     fn expr_is_place(&self, expr: &HirExpr) -> bool {
         match &expr.kind {
-            HirExprKind::VarRef { .. } | HirExprKind::SelfValue(_) => true,
+            HirExprKind::VarRef { def, .. } => !matches!(
+                self.resolution.defs.get(def).map(|info| &info.kind),
+                Some(DefKind::Function)
+            ),
+            HirExprKind::SelfValue(_) => true,
             HirExprKind::FieldAccess { object, .. } => self.expr_is_place(object),
             HirExprKind::SliceAccess { object, .. } => self.expr_is_place(object),
             HirExprKind::Unary {
