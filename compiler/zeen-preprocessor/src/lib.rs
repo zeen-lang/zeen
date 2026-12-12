@@ -802,6 +802,10 @@ impl<'a, 'b> Preprocessor<'a, 'b> {
                 ExpressionKind::AnonymousStructInit { fields }
             }
 
+            ExpressionKind::AnonymousEnumVariant { name } => {
+                ExpressionKind::AnonymousEnumVariant { name }
+            }
+
             ExpressionKind::ArrayInit { elements } => ExpressionKind::ArrayInit {
                 elements: self.resolve_expr_slice(elements),
             },

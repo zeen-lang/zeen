@@ -1476,6 +1476,10 @@ impl<'a> Printer<'a> {
                 concat(docs)
             }
 
+            ExpressionKind::AnonymousEnumVariant { name } => {
+                concat([text("."), text(self.name(*name))])
+            }
+
             ExpressionKind::Binary { .. } => self.binary_expression(expression, 1),
 
             ExpressionKind::Unary { expr, op } => {
@@ -2351,6 +2355,7 @@ fn expression_precedence(expression: &Expression) -> u8 {
         ExpressionKind::Range { .. } => PREC_RANGE,
         ExpressionKind::Literal(_)
         | ExpressionKind::Ident { .. }
+        | ExpressionKind::AnonymousEnumVariant { .. }
         | ExpressionKind::MacroCall { .. }
         | ExpressionKind::Type(_)
         | ExpressionKind::TargetVar(_)

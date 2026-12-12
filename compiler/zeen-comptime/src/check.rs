@@ -248,6 +248,7 @@ impl<'arena> Checker<'_> {
         match &expr.kind {
             ExpressionKind::Literal(_)
             | ExpressionKind::Ident { .. }
+            | ExpressionKind::AnonymousEnumVariant { .. }
             | ExpressionKind::Type(_)
             | ExpressionKind::TargetVar(_) => {}
 

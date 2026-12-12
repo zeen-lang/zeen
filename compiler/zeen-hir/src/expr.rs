@@ -80,6 +80,10 @@ pub enum HirExprKind {
         fields: Vec<HirFieldInit>,
     },
 
+    AnonymousEnumVariant {
+        name: Spur,
+    },
+
     ArrayInit {
         elements: Vec<Rc<HirExpr>>,
     },

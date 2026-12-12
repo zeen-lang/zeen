@@ -78,6 +78,10 @@ pub enum ExpressionKind<'arena> {
         fields: &'arena [FieldInit<'arena>],
     },
 
+    AnonymousEnumVariant {
+        name: Spur,
+    },
+
     ArrayInit {
         elements: &'arena [&'arena Expression<'arena>],
     },

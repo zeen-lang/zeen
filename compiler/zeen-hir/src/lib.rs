@@ -99,6 +99,10 @@ impl<'res> HirLowering<'res> {
     }
 
     fn struct_init_path_def(&self, expr: &Expression) -> (Option<DefId>, Option<Spur>) {
+        if let ExpressionKind::AnonymousEnumVariant { name } = &expr.kind {
+            return (None, Some(*name));
+        }
+
         if let ExpressionKind::FieldAccess { object, field } = &expr.kind {
             let enum_def = match self.resolution.resolution_of_expr(object) {
                 Some(Resolution::Def(id))
@@ -1097,6 +1101,10 @@ impl<'res> HirLowering<'res> {
                     .collect();
 
                 HirExprKind::AnonymousStructInit { fields: hir_fields }
+            }
+
+            ExpressionKind::AnonymousEnumVariant { name } => {
+                HirExprKind::AnonymousEnumVariant { name }
             }
 
             ExpressionKind::ArrayInit { elements } => HirExprKind::ArrayInit {

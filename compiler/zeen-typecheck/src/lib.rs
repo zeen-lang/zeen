@@ -3776,7 +3776,7 @@ impl<'res> TypeChecker<'res> {
         }
 
         match &expr.kind {
-            HirExprKind::ConstParamRef(_) => {}
+            HirExprKind::ConstParamRef(_) | HirExprKind::AnonymousEnumVariant { .. } => {}
 
             HirExprKind::VarRef { def, .. } => {
                 if movable.contains(def) && (nested || consumed) {
@@ -4137,6 +4137,18 @@ impl<'res> TypeChecker<'res> {
                     .unwrap_or(BuiltinType::usize);
 
                 self.result.interner.builtin(builtin)
+            }
+
+            HirExprKind::AnonymousEnumVariant { name } => {
+                let variant = self.interner.borrow().resolve(name).to_string().into();
+
+                self.report(TypeError::AnonymousEnumVariantNeedsContext {
+                    variant,
+                    src: expr.source.src(),
+                    span: expr.source.span,
+                });
+
+                self.result.interner.error()
             }
 
             HirExprKind::Literal(lit) => match lit {

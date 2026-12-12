@@ -30,6 +30,7 @@ impl<'arena> Interp<'arena> {
         match expr.kind {
             ExpressionKind::Literal(_)
             | ExpressionKind::Ident { .. }
+            | ExpressionKind::AnonymousEnumVariant { .. }
             | ExpressionKind::TargetVar(_) => Ok(expr),
 
             ExpressionKind::Binary { lhs, rhs, op } => {

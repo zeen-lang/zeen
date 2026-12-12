@@ -141,6 +141,8 @@ fn collect_from_expr(expr: &zeen_hir::expr::HirExpr, map: &mut HashMap<DefId, Rc
 
         HirExprKind::Unary { expr, .. } => collect_from_expr(expr, map),
 
+        HirExprKind::AnonymousEnumVariant { .. } => {}
+
         HirExprKind::Call { callee, args, .. } => {
             collect_from_expr(callee, map);
 

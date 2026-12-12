@@ -2232,6 +2232,8 @@ impl<'ctx> Walker<'ctx> {
                 }
             }
 
+            HirExprKind::AnonymousEnumVariant { .. } => {}
+
             HirExprKind::ArrayInit { elements } => {
                 for element in elements {
                     self.walk_expr(element);
@@ -2965,6 +2967,8 @@ fn walk_syntax_expr(expr: &Expression<'_>, text: &str, occurrences: &mut Vec<Occ
                 walk_syntax_expr(field.value, text, occurrences);
             }
         }
+
+        ExpressionKind::AnonymousEnumVariant { .. } => {}
 
         ExpressionKind::ArrayInit { elements } => {
             for element in *elements {

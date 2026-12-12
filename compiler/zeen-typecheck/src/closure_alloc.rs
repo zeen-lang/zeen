@@ -199,6 +199,8 @@ impl<'a> Analyzer<'a> {
                 self.scope.pop();
             }
 
+            HirExprKind::AnonymousEnumVariant { .. } => {}
+
             HirExprKind::Call {
                 callee,
                 args,
