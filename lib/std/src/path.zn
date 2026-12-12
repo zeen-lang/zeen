@@ -360,7 +360,7 @@ implement Path {
           else
             let _ = kept.pop();
         } else if (!rooted)
-          kept.push(value);
+          kept.push(value)
       } else if (value != ".")
         kept.push(value);
 

@@ -14,7 +14,7 @@ pub struct Random {
 
     @os[windows] {
       if (SystemFunction036(@as(*void, &buf[0]), @as(c_ulong, buf.len)) == 0)
-        @panic("system random source failed");
+        @panic("system random source failed")
     } else {
       @os[linux | android] {
         let filled: usize = 0;

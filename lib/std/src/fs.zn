@@ -861,9 +861,7 @@ pub struct Fs {
       const cfrom = CString.new(from);
       const cto = CString.new(to);
 
-      if (
-        MoveFileA(@as([*]const c_char, cfrom.as_ptr()), @as([*]const c_char, cto.as_ptr())) == 0
-      )
+      if (MoveFileA(@as([*]const c_char, cfrom.as_ptr()), @as([*]const c_char, cto.as_ptr())) == 0)
         return Result.Err(IoError.last_os_error());
 
       return Result.Ok(.{});

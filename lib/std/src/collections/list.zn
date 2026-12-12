@@ -532,7 +532,7 @@ implement[T] List[T] {
       else if (self.ptr[mid] > *value)
         hi = mid;
       else
-        return Option.Some(mid);
+        return Option.Some(mid);;
     }
 
     return Option.None;

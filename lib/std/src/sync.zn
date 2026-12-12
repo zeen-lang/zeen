@@ -37,7 +37,7 @@ implement[T] Mutex[T] {
     } else {
       const rc = pthread_mutex_init(&m.os, nullptr);
       if (rc != 0)
-        @panic("mutex init failed");
+        @panic("mutex init failed")
     }
 
     return m;
@@ -50,7 +50,7 @@ implement[T] Mutex[T] {
     } else {
       const rc = pthread_mutex_lock(&self.os);
       if (rc != 0)
-        @panic("mutex lock failed");
+        @panic("mutex lock failed")
     }
 
     return MutexGuard { .lock = &self.os, .got = &self.data };
@@ -67,7 +67,7 @@ implement[T] Mutex[T] {
       if (rc == EBUSY)
         return Option.None;
       if (rc != 0)
-        @panic("mutex try_lock failed");
+        @panic("mutex try_lock failed")
     }
 
     return Option.Some(MutexGuard { .lock = &self.os, .got = &self.data });
@@ -171,7 +171,7 @@ implement[T] RwLock[T] {
       let rc = pthread_rwlock_rdlock(&self.os);
 
       if (rc != 0)
-        @panic("rwlock read failed");
+        @panic("rwlock read failed")
     }
 
     return RwReadGuard { .lock = &self.os, .got = &self.data };
@@ -191,7 +191,7 @@ implement[T] RwLock[T] {
         return Option.None;
 
       if (rc != 0)
-        @panic("rwlock try_read failed");
+        @panic("rwlock try_read failed")
     }
 
     return Option.Some(RwReadGuard { .lock = &self.os, .got = &self.data });
@@ -205,7 +205,7 @@ implement[T] RwLock[T] {
       let rc = pthread_rwlock_wrlock(&self.os);
 
       if (rc != 0)
-        @panic("rwlock write failed");
+        @panic("rwlock write failed")
     }
 
     return RwWriteGuard { .lock = &self.os, .got = &self.data };
@@ -225,7 +225,7 @@ implement[T] RwLock[T] {
         return Option.None;
 
       if (rc != 0)
-        @panic("rwlock try_write failed");
+        @panic("rwlock try_write failed")
     }
 
     return Option.Some(RwWriteGuard { .lock = &self.os, .got = &self.data });
@@ -484,7 +484,7 @@ implement Condvar {
       const rc = pthread_cond_init(&cond.os, nullptr);
 
       if (rc != 0)
-        @panic("condvar init failed");
+        @panic("condvar init failed")
     }
 
     return cond;
@@ -497,7 +497,7 @@ implement Condvar {
       const rc = pthread_cond_wait(&self.os, guard.lock);
 
       if (rc != 0)
-        @panic("condvar wait failed");
+        @panic("condvar wait failed")
     }
   }
 

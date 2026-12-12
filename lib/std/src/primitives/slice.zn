@@ -529,7 +529,7 @@ implement[T] builtin []T {
       else if (items[mid] > *value)
         hi = mid;
       else
-        return Option.Some(mid);
+        return Option.Some(mid);;
     }
 
     return Option.None;
