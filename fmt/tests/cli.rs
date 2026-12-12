@@ -14,6 +14,7 @@ fn check_reports_and_write_formats() {
 
     let output = Command::new(env!("CARGO_BIN_EXE_zeen-fmt"))
         .arg("--check")
+        .arg("--no-color")
         .arg(&dir)
         .output()
         .expect("binary should run");
