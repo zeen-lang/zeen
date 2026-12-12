@@ -69,8 +69,8 @@ implement[T] Option[T] {
   pub fn inspect[F: CallableOnce(*T) void](self, f: F) Option[T] {
     switch (self) {
       .Some(&value) => f(value),
-      .None => {}
-    };
+      .None => {},
+    }
 
     self
   }

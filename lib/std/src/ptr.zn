@@ -47,9 +47,8 @@ implement[T] Unique[T] {
 implement[T] Drop : Unique[T] {
   fn drop(self) {
     // release poison
-    if (self.ptr == nullptr) {
+    if (self.ptr == nullptr)
       return;
-    };
 
     let _owned: T = *self.ptr;
     Allocator.dealloc(@as(*void, self.ptr));
@@ -157,8 +156,8 @@ implement[T] Drop : Shared[T] {
       if (*self.weak == 0) {
         Allocator.dealloc(@as(*void, self.count));
         Allocator.dealloc(@as(*void, self.weak));
-      };
-    };
+      }
+    }
   }
 }
 
@@ -199,7 +198,7 @@ implement[T] Drop : Weak[T] {
     if (*self.weak == 0) {
       Allocator.dealloc(@as(*void, self.count));
       Allocator.dealloc(@as(*void, self.weak));
-    };
+    }
   }
 }
 

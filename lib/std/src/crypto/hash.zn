@@ -1,5 +1,5 @@
-use std.encoding.hex;
 use std.crypto.util;
+use std.encoding.hex;
 
 /// Error raised by a failed cryptographic check.
 pub enum CryptoError {

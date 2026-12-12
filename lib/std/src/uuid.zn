@@ -26,10 +26,10 @@ implement Uuid {
     while (i < 16) {
       bytes[i] = @as(u8, raw[i]);
       i += 1;
-    };
+    }
 
-    bytes[6] = (bytes[6] & 15) | 64;
-    bytes[8] = (bytes[8] & 63) | 128;
+    bytes[6] = bytes[6] & 15 | 64;
+    bytes[8] = bytes[8] & 63 | 128;
 
     return Self { ._bytes = bytes };
   }
@@ -42,12 +42,11 @@ implement Uuid {
     let i: usize = 0;
 
     while (i < 16) {
-      if (self._bytes[i] != 0) {
+      if (self._bytes[i] != 0)
         return false;
-      };
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -63,34 +62,30 @@ implement Uuid {
       if (c == '-') {
         i += 1;
         continue;
-      };
+      }
 
-      if (index >= 32) {
+      if (index >= 32)
         return Option.None;
-      };
 
       const digit = c.to_digit(16);
 
-      if (digit.is_none()) {
+      if (digit.is_none())
         return Option.None;
-      };
 
       const at = index / 2;
       const value = digit.unwrap();
 
-      if (index % 2 == 0) {
+      if (index % 2 == 0)
         bytes[at] = @as(u8, value << 4);
-      } else {
+      else
         bytes[at] = bytes[at] | @as(u8, value);
-      };
 
       index += 1;
       i += 1;
-    };
+    }
 
-    if (index != 32) {
+    if (index != 32)
       return Option.None;
-    };
 
     return Option.Some(Self { ._bytes = bytes });
   }
@@ -103,12 +98,11 @@ implement Eq : Uuid {
     let i: usize = 0;
 
     while (i < 16) {
-      if (self._bytes[i] != other._bytes[i]) {
+      if (self._bytes[i] != other._bytes[i])
         return false;
-      };
 
       i += 1;
-    };
+    }
 
     return true;
   }
@@ -120,15 +114,14 @@ implement Display : Uuid {
     let i: usize = 0;
 
     while (i < 16) {
-      if (i == 4 || i == 6 || i == 8 || i == 10) {
+      if (i == 4 || i == 6 || i == 8 || i == 10)
         out.write_str_single('-');
-      };
 
       const byte = self._bytes[i];
 
       out.write_str_single(digits[@as(usize, byte >> 4)]);
       out.write_str_single(digits[@as(usize, byte & 15)]);
       i += 1;
-    };
+    }
   }
 }

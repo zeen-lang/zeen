@@ -1,0 +1,16 @@
+[package]
+name = "zeen-fmt"
+version = "0.8.0"
+edition = "2024"
+
+[dependencies]
+bumpalo = "3.20.2"
+clap = { version = "4.6.2", features = ["derive"] }
+colored = "3.1.1"
+difflib = "0.4.0"
+lasso = "0.7.3"
+miette = "7.6.0"
+
+zeen-ast = { path = "../compiler/zeen-ast" }
+zeen-lexer = { path = "../compiler/zeen-lexer" }
+zeen-parser = { path = "../compiler/zeen-parser" }

@@ -1,5 +1,5 @@
-use std.c.types;
 use std.c.time;
+use std.c.types;
 
 // sem_t: 32-byte opaque buffer on Linux (glibc and musl), 16 bytes on bionic
 // and FreeBSD, a plain int on macOS

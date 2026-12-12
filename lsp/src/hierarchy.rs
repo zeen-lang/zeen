@@ -379,7 +379,9 @@ mod tests {
 
     #[test]
     fn type_hierarchy_links_struct_and_interface() {
-        let uri: Uri = "file:///tmp/zeen-lsp-hierarchy-shapes.zn".parse().unwrap();
+        let uri: Uri = "file:///tmp/zeen-lsp-hierarchy-shapes/shapes.zn"
+            .parse()
+            .unwrap();
         let analysis = analyze(&uri, SHAPES);
         let store = [(SHAPES, uri.clone(), analysis)];
         let docs = docs(&store);

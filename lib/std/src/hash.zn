@@ -2,7 +2,7 @@
 pub struct Fnv1a64 {
   /// Hash `data`.
   pub fn hash(data: []const char) u64 {
-    let hash = (@as(u64, 0xCBF29CE4) << 32) | 0x84222325;
+    let hash = @as(u64, 0xCBF29CE4) << 32 | 0x84222325;
     let i: usize = 0;
 
     while (i < data.len) {
@@ -44,23 +44,22 @@ pub struct Crc32 {
       let crc = @as(u32, n);
       let bit: usize = 0;
       while (bit < 4) {
-        if ((crc & 1) != 0) {
-          crc = (crc >> 1) ^ poly;
-        } else {
+        if ((crc & 1) != 0)
+          crc = crc >> 1 ^ poly;
+        else
           crc >>= 1;
-        };
         bit += 1;
-      };
+      }
       table[n] = crc;
       n += 1;
-    };
+    }
 
     let crc: u32 = 0xFFFFFFFF;
     let i: usize = 0;
     while (i < data.len) {
       const byte = @as(u32, data[i]);
-      crc = (crc >> 4) ^ table[@as(usize, (crc ^ byte) & 15)];
-      crc = (crc >> 4) ^ table[@as(usize, (crc ^ (byte >> 4)) & 15)];
+      crc = crc >> 4 ^ table[@as(usize, (crc ^ byte) & 15)];
+      crc = crc >> 4 ^ table[@as(usize, (crc ^ byte >> 4) & 15)];
       i += 1;
     }
 
@@ -72,7 +71,7 @@ pub struct Crc32 {
 pub struct Crc64 {
   /// Hash `data`.
   pub fn hash(data: []const char) u64 {
-    const poly = (@as(u64, 0xC96C5795) << 32) | 0xD7870F42;
+    const poly = @as(u64, 0xC96C5795) << 32 | 0xD7870F42;
     let table: [16]u64 = {0; 16};
     let n: usize = 0;
 
@@ -80,27 +79,26 @@ pub struct Crc64 {
       let crc = @as(u64, n);
       let bit: usize = 0;
       while (bit < 4) {
-        if ((crc & 1) != 0) {
-          crc = (crc >> 1) ^ poly;
-        } else {
+        if ((crc & 1) != 0)
+          crc = crc >> 1 ^ poly;
+        else
           crc >>= 1;
-        };
         bit += 1;
-      };
+      }
       table[n] = crc;
       n += 1;
-    };
+    }
 
     let crc: u64 = @as(u64, 0) - 1;
     let i: usize = 0;
     while (i < data.len) {
       const byte = @as(u64, @as(u32, data[i]) & 255);
-      crc = (crc >> 4) ^ table[@as(usize, (crc ^ byte) & 15)];
-      crc = (crc >> 4) ^ table[@as(usize, (crc ^ (byte >> 4)) & 15)];
+      crc = crc >> 4 ^ table[@as(usize, (crc ^ byte) & 15)];
+      crc = crc >> 4 ^ table[@as(usize, (crc ^ byte >> 4) & 15)];
       i += 1;
     }
 
-    return crc ^ (@as(u64, 0) - 1);
+    return crc ^ @as(u64, 0) - 1;
   }
 }
 
@@ -108,10 +106,10 @@ pub struct Crc64 {
 pub struct XxHash64 {
   /// Hash `data`.
   pub fn hash(data: []const char) u64 {
-    const p1 = (@as(u64, 0x9E3779B1) << 32) | 0x85EBCA87;
-    const p2 = (@as(u64, 0xC2B2AE3D) << 32) | 0x27D4EB4F;
+    const p1 = @as(u64, 0x9E3779B1) << 32 | 0x85EBCA87;
+    const p2 = @as(u64, 0xC2B2AE3D) << 32 | 0x27D4EB4F;
     const p3: u64 = 0x165667B19E3779F9;
-    const p4 = (@as(u64, 0x85EBCA77) << 32) | 0xC2B2AE63;
+    const p4 = @as(u64, 0x85EBCA77) << 32 | 0xC2B2AE63;
     const p5: u64 = 0x27D4EB2F165667C5;
 
     let i: usize = 0;
@@ -129,33 +127,33 @@ pub struct XxHash64 {
         v3 = XxHash64.round(v3, read_le_u64(data, i + 16));
         v4 = XxHash64.round(v4, read_le_u64(data, i + 24));
         i += 32;
-      };
+      }
 
-      h = (rotl64(v1, 1) + rotl64(v2, 7)) + (rotl64(v3, 12) + rotl64(v4, 18));
+      h = rotl64(v1, 1) + rotl64(v2, 7) + (rotl64(v3, 12) + rotl64(v4, 18));
       h = XxHash64.merge(h, v1);
       h = XxHash64.merge(h, v2);
       h = XxHash64.merge(h, v3);
       h = XxHash64.merge(h, v4);
     } else {
       h = p5;
-    };
+    }
 
     h += @as(u64, data.len);
     while (i + 8 <= data.len) {
       h ^= XxHash64.round(0, read_le_u64(data, i));
       h = rotl64(h, 27) * p1 + p4;
       i += 8;
-    };
+    }
     if (i + 4 <= data.len) {
       h ^= @as(u64, read_le_u32(data, i)) * p1;
       h = rotl64(h, 23) * p2 + p3;
       i += 4;
-    };
+    }
     while (i < data.len) {
       h ^= @as(u64, @as(u32, data[i]) & 255) * p5;
       h = rotl64(h, 11) * p1;
       i += 1;
-    };
+    }
 
     h ^= h >> 33;
     h *= p2;
@@ -167,15 +165,15 @@ pub struct XxHash64 {
   }
 
   fn round(acc: u64, input: u64) u64 {
-    const p1 = (@as(u64, 0x9E3779B1) << 32) | 0x85EBCA87;
-    const p2 = (@as(u64, 0xC2B2AE3D) << 32) | 0x27D4EB4F;
+    const p1 = @as(u64, 0x9E3779B1) << 32 | 0x85EBCA87;
+    const p2 = @as(u64, 0xC2B2AE3D) << 32 | 0x27D4EB4F;
 
     return rotl64(acc + input * p2, 31) * p1;
   }
 
   fn merge(acc: u64, value: u64) u64 {
-    const p1 = (@as(u64, 0x9E3779B1) << 32) | 0x85EBCA87;
-    const p4 = (@as(u64, 0x85EBCA77) << 32) | 0xC2B2AE63;
+    const p1 = @as(u64, 0x9E3779B1) << 32 | 0x85EBCA87;
+    const p4 = @as(u64, 0x85EBCA77) << 32 | 0xC2B2AE63;
 
     return (acc ^ XxHash64.round(0, value)) * p1 + p4;
   }
@@ -192,7 +190,7 @@ pub struct SipHash64 {
       .v3 = 0x7465646279746573 ^ key[1],
     };
 
-    const end = data.len - (data.len % 8);
+    const end = data.len - data.len % 8;
     let i: usize = 0;
 
     while (i < end) {
@@ -203,12 +201,12 @@ pub struct SipHash64 {
       i += 8;
     }
 
-    let last = (@as(u64, data.len & 255)) << 56;
+    let last = @as(u64, data.len & 255) << 56;
     let rest: usize = 0;
     while (rest < data.len - end) {
-      last |= @as(u64, @as(u32, data[end + rest]) & 255) << (@as(u64, rest) * 8);
+      last |= @as(u64, @as(u32, data[end + rest]) & 255) << @as(u64, rest) * 8;
       rest += 1;
-    };
+    }
 
     state.v3 ^= last;
     state.rounds(2);
@@ -216,7 +214,7 @@ pub struct SipHash64 {
     state.v2 ^= 0xFF;
     state.rounds(4);
 
-    return (state.v0 ^ state.v1) ^ (state.v2 ^ state.v3);
+    return state.v0 ^ state.v1 ^ (state.v2 ^ state.v3);
   }
 }
 
@@ -255,7 +253,7 @@ implement SipState {
 }
 
 fn rotl64(value: u64, bits: u64) u64 {
-  return (value << bits) | (value >> (64 - bits));
+  return value << bits | value >> 64 - bits;
 }
 
 fn read_le_u64(data: []const char, at: usize) u64 {
@@ -263,7 +261,7 @@ fn read_le_u64(data: []const char, at: usize) u64 {
   let i: usize = 0;
 
   while (i < 8) {
-    value |= @as(u64, @as(u32, data[at + i]) & 255) << (@as(u64, i) * 8);
+    value |= @as(u64, @as(u32, data[at + i]) & 255) << @as(u64, i) * 8;
     i += 1;
   }
 
@@ -275,7 +273,7 @@ fn read_le_u32(data: []const char, at: usize) u32 {
   let i: usize = 0;
 
   while (i < 4) {
-    value |= @as(u32, data[at + i]) << (@as(u32, i) * 8);
+    value |= @as(u32, data[at + i]) << @as(u32, i) * 8;
     i += 1;
   }
 

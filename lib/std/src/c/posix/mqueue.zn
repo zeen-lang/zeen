@@ -1,5 +1,5 @@
-use std.c.types;
 use std.c.time;
+use std.c.types;
 
 // POSIX message queues (mqueue.h). Present on Linux (glibc, musl, bionic
 // excluding HarmonyOS) and FreeBSD. macOS and Android libc do not expose
@@ -31,22 +31,32 @@ use std.c.time;
   pub extern fn mq_close(mqd: c_mqd_t) c_int;
   pub extern fn mq_unlink(name: [*]const char) c_int;
 
-  pub extern fn mq_send(mqd: c_mqd_t, msg_ptr: [*]const char, msg_len: c_size_t, msg_prio: c_uint) c_int;
-  pub extern fn mq_receive(mqd: c_mqd_t, msg_ptr: [*]char, msg_len: c_size_t, msg_prio: *c_uint) c_ssize_t;
+  pub extern fn mq_send(
+    mqd: c_mqd_t,
+    msg_ptr: [*]const char,
+    msg_len: c_size_t,
+    msg_prio: c_uint,
+  ) c_int;
+  pub extern fn mq_receive(
+    mqd: c_mqd_t,
+    msg_ptr: [*]char,
+    msg_len: c_size_t,
+    msg_prio: *c_uint,
+  ) c_ssize_t;
 
   pub extern fn mq_timedsend(
     mqd: c_mqd_t,
     msg_ptr: [*]const char,
     msg_len: c_size_t,
     msg_prio: c_uint,
-    abstime: *const c_Timespec
+    abstime: *const c_Timespec,
   ) c_int;
   pub extern fn mq_timedreceive(
     mqd: c_mqd_t,
     msg_ptr: [*]char,
     msg_len: c_size_t,
     msg_prio: *c_uint,
-    abstime: *const c_Timespec
+    abstime: *const c_Timespec,
   ) c_ssize_t;
 
   pub extern fn mq_getattr(mqd: c_mqd_t, attr: *c_mq_attr) c_int;

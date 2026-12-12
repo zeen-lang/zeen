@@ -7,7 +7,7 @@ fn next_pow2_set(n: usize) usize {
   let cap: usize = 1;
   while (cap < n) {
     cap <<= @as(usize, 1);
-  };
+  }
   cap
 }
 
@@ -15,7 +15,11 @@ fn set_bucket_index(hash: u64, cap: usize) usize {
   @as(usize, hash % @as(u64, cap))
 }
 
-fn set_find_in_bucket[T: Hash + Eq](bucket: *List[SetEntry[T]], key: *const T, hash: u64) Option[usize] {
+fn set_find_in_bucket[T: Hash + Eq](
+  bucket: *List[SetEntry[T]],
+  key: *const T,
+  hash: u64,
+) Option[usize] {
   let len = bucket.len();
   let idx: usize = 0;
 
@@ -25,10 +29,10 @@ fn set_find_in_bucket[T: Hash + Eq](bucket: *List[SetEntry[T]], key: *const T, h
         return Option.Some(idx);
       },
       .None => {},
-    };
+    }
 
     idx += 1;
-  };
+  }
 
   return Option.None;
 }
@@ -63,7 +67,7 @@ implement[T: Hash + Eq] HashSet[T] {
     while (idx < cap) {
       buckets.push(List#[SetEntry[T]].new());
       idx += 1;
-    };
+    }
 
     Self {
       .buckets = buckets,
@@ -74,14 +78,19 @@ implement[T: Hash + Eq] HashSet[T] {
 
   /// Empty set with room for `cap` values.
   pub fn with_capacity(cap: usize) Self {
-    let cap = next_pow2_set(if (cap < InitialSetCapacity) { InitialSetCapacity } else { cap });
+    let cap = next_pow2_set(
+      if (cap < InitialSetCapacity)
+        InitialSetCapacity
+      else
+        cap,
+    );
     let buckets = List#[List[SetEntry[T]]].with_capacity(cap);
 
     let idx: usize = 0;
     while (idx < cap) {
       buckets.push(List#[SetEntry[T]].new());
       idx += 1;
-    };
+    }
 
     Self {
       .buckets = buckets,
@@ -113,27 +122,24 @@ implement[T: Hash + Eq] HashSet[T] {
       switch (self.buckets.get_ptr(idx)) {
         .Some(bucket) => bucket.clear(),
         .None => {},
-      };
+      }
 
       idx += 1;
-    };
+    }
 
     self._len = 0;
   }
 
   /// Checks that the value is present.
   pub fn contains(*const self, value: *const T) bool {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return false;
-    };
     let h = value.hash();
     let idx = set_bucket_index(h, self._capacity);
     switch (self.buckets.get_ptr(idx)) {
-      .Some(b) => {
-        switch (set_find_in_bucket(b, value, h)) {
-          .Some(_) => true,
-          .None => false,
-        }
+      .Some(b) => switch (set_find_in_bucket(b, value, h)) {
+        .Some(_) => true,
+        .None => false,
       },
       .None => false,
     }
@@ -141,24 +147,19 @@ implement[T: Hash + Eq] HashSet[T] {
 
   /// Borrow of the stored copy of `value`.
   pub fn get(*const self, value: *const T) Option[*const T] {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return Option.None;
-    };
 
     let hash = value.hash();
     let idx = set_bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
-      .Some(bucket) => {
-        switch (set_find_in_bucket(bucket, value, hash)) {
-          .Some(pos) => {
-            switch (bucket.get_ptr(pos)) {
-              .Some(entry) => Option.Some(&(*entry).key),
-              .None => Option.None,
-            }
-          },
+      .Some(bucket) => switch (set_find_in_bucket(bucket, value, hash)) {
+        .Some(pos) => switch (bucket.get_ptr(pos)) {
+          .Some(entry) => Option.Some(&(*entry).key),
           .None => Option.None,
-        }
+        },
+        .None => Option.None,
       },
       .None => Option.None,
     }
@@ -173,11 +174,11 @@ implement[T: Hash + Eq] HashSet[T] {
       while (idx < InitialSetCapacity) {
         new_buckets.push(List#[SetEntry[T]].new());
         idx += 1;
-      };
+      }
 
       self.buckets = new_buckets;
       self._capacity = InitialSetCapacity;
-    };
+    }
 
     let hash = value.hash();
     let idx = set_bucket_index(hash, self._capacity);
@@ -190,14 +191,13 @@ implement[T: Hash + Eq] HashSet[T] {
             return false;
           },
           .None => {},
-        };
+        }
 
         bucket.push(SetEntry { .hash = hash, .key = value });
         self._len += 1;
 
-        if (self._len * @as(usize, 4) > self._capacity * @as(usize, 3)) {
+        if (self._len * @as(usize, 4) > self._capacity * @as(usize, 3))
           self.grow();
-        };
 
         return true;
       },
@@ -213,7 +213,7 @@ implement[T: Hash + Eq] HashSet[T] {
     while (idx < new_cap) {
       new_buckets.push(List#[SetEntry[T]].new());
       idx += 1;
-    };
+    }
 
     let outer: usize = 0;
     while (outer < self._capacity) {
@@ -227,17 +227,17 @@ implement[T: Hash + Eq] HashSet[T] {
                 switch (new_buckets.get_ptr(new_idx)) {
                   .Some(dest) => dest.push(entry),
                   .None => {},
-                };
+                }
               },
               .None => {},
-            };
-          };
+            }
+          }
         },
         .None => {},
-      };
+      }
 
       outer += 1;
-    };
+    }
 
     self.buckets = new_buckets;
     self._capacity = new_cap;
@@ -245,29 +245,24 @@ implement[T: Hash + Eq] HashSet[T] {
 
   /// Removes `value`, `false` when it was absent.
   pub fn remove(*self, value: *const T) bool {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return false;
-    };
 
     let hash = value.hash();
     let idx = set_bucket_index(hash, self._capacity);
 
     switch (self.buckets.get_ptr(idx)) {
-      .Some(bucket) => {
-        switch (set_find_in_bucket(bucket, value, hash)) {
-          .Some(pos) => {
-            switch (bucket.remove(pos)) {
-              .Some(entry) => {
-                self._len -= 1;
+      .Some(bucket) => switch (set_find_in_bucket(bucket, value, hash)) {
+        .Some(pos) => switch (bucket.remove(pos)) {
+          .Some(entry) => {
+            self._len -= 1;
 
-                let _drop = entry.key;
-                return true;
-              },
-              .None => false,
-            }
+            let _drop = entry.key;
+            return true;
           },
           .None => false,
-        }
+        },
+        .None => false,
       },
       .None => false,
     }
@@ -302,7 +297,7 @@ implement[T: Hash + Eq] Iterator : HashSetIter[T] {
         self._bucket += 1;
         self._pos = 0;
         continue;
-      };
+      }
 
       const at = self._pos;
       self._pos += 1;
@@ -312,8 +307,8 @@ implement[T: Hash + Eq] Iterator : HashSetIter[T] {
           return Option.Some(entry.key_ptr());
         },
         .None => {},
-      };
-    };
+      }
+    }
 
     return Option.None;
   }
@@ -344,7 +339,7 @@ implement[T: Hash + Eq] HashSet[T] {
         return bucket.len();
       },
       .None => {},
-    };
+    }
 
     return 0;
   }
@@ -359,7 +354,7 @@ implement[T: Hash + Eq] HashSet[T] {
         .None => {},
       },
       .None => {},
-    };
+    }
 
     return Option.None;
   }
@@ -379,15 +374,14 @@ implement[T: Hash + Eq] Iterator : OwnedHashSetIter[T] {
       switch (self._buckets.get_ptr(self._bucket)) {
         .Some(bucket) => {
           const entry = bucket.pop();
-          if (entry.is_some()) {
+          if (entry.is_some())
             return Option.Some(entry.unwrap().key);
-          };
         },
         .None => {},
-      };
+      }
 
       self._bucket += 1;
-    };
+    }
 
     return Option.None;
   }
@@ -426,16 +420,16 @@ implement[T: Hash + Eq + Clone] Clone : HashSet[T] {
                 out.insert((*entry).key.clone());
               },
               .None => {},
-            };
+            }
 
             pos += 1;
-          };
+          }
         },
         .None => {},
-      };
+      }
 
       idx += 1;
-    };
+    }
 
     out
   }

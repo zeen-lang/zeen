@@ -38,11 +38,7 @@ use std.c.windows.windef;
     attrs: *void,
     size: WinDWORD,
   ) WinBOOL;
-  pub extern fn SetHandleInformation(
-    handle: WinHANDLE,
-    mask: WinDWORD,
-    flags: WinDWORD,
-  ) WinBOOL;
+  pub extern fn SetHandleInformation(handle: WinHANDLE, mask: WinDWORD, flags: WinDWORD) WinBOOL;
 
   const INVALID_HANDLE_VALUE_RAW: isize = -1;
   pub const INVALID_HANDLE_VALUE: WinHANDLE = @as(WinHANDLE, INVALID_HANDLE_VALUE_RAW);
@@ -126,9 +122,22 @@ use std.c.windows.windef;
   pub const FILE_ATTRIBUTE_READONLY: WinDWORD = 0x00000001;
 
   pub extern fn SetFileAttributesA(path: [*]const c_char, attrs: WinDWORD) WinBOOL;
-  pub extern fn CreateHardLinkA(new_file: [*]const c_char, existing: [*]const c_char, attrs: *void) WinBOOL;
-  pub extern fn CreateSymbolicLinkA(link_name: [*]const c_char, target: [*]const c_char, flags: WinDWORD) WinBOOL;
-  pub extern fn GetFullPathNameA(path: [*]const c_char, len: WinDWORD, buf: [*]c_char, file_part: *[*]c_char) WinDWORD;
+  pub extern fn CreateHardLinkA(
+    new_file: [*]const c_char,
+    existing: [*]const c_char,
+    attrs: *void,
+  ) WinBOOL;
+  pub extern fn CreateSymbolicLinkA(
+    link_name: [*]const c_char,
+    target: [*]const c_char,
+    flags: WinDWORD,
+  ) WinBOOL;
+  pub extern fn GetFullPathNameA(
+    path: [*]const c_char,
+    len: WinDWORD,
+    buf: [*]c_char,
+    file_part: *[*]c_char,
+  ) WinDWORD;
 
   pub extern fn DeleteFileW(name: [*]const c_wchar_t) WinBOOL;
   pub extern fn DeleteFileA(name: [*]const c_char) WinBOOL;

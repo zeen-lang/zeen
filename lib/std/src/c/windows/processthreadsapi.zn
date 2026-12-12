@@ -148,7 +148,11 @@ use std.c.windows.windef;
   pub extern fn GetCurrentProcess() WinHANDLE;
   pub extern fn GetCurrentProcessId() WinDWORD;
   pub extern fn TerminateProcess(process: WinHANDLE, exit_code: c_uint) WinBOOL;
-  pub extern fn OpenProcess(desired_access: WinDWORD, inherit_handle: WinBOOL, process_id: WinDWORD) WinHANDLE;
+  pub extern fn OpenProcess(
+    desired_access: WinDWORD,
+    inherit_handle: WinBOOL,
+    process_id: WinDWORD,
+  ) WinHANDLE;
   pub extern fn GetExitCodeProcess(process: WinHANDLE, exit_code: *WinDWORD) WinBOOL;
 
   // Thread functions

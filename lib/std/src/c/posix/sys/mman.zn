@@ -65,7 +65,14 @@ pub const POSIX_MADV_DONTNEED: c_int = 4;
   pub const MADV_POPULATE_WRITE: c_int = 23;
   pub const MADV_DONTNEED_LOCKED: c_int = 24;
 
-  pub extern fn mmap(addr: *void, length: usize, prot: c_int, flags: c_int, fd: c_int, offset: c_off_t) *void;
+  pub extern fn mmap(
+    addr: *void,
+    length: usize,
+    prot: c_int,
+    flags: c_int,
+    fd: c_int,
+    offset: c_off_t,
+  ) *void;
   pub extern fn munmap(addr: *void, length: usize) c_int;
   pub extern fn mprotect(addr: *void, length: usize, prot: c_int) c_int;
   pub extern fn msync(addr: *void, length: usize, flags: c_int) c_int;
@@ -110,7 +117,14 @@ pub const POSIX_MADV_DONTNEED: c_int = 4;
   pub const MADV_CAN_REUSE: c_int = 9;
   pub const MADV_ZERO: c_int = 11;
 
-  pub extern fn mmap(addr: *void, length: usize, prot: c_int, flags: c_int, fd: c_int, offset: c_off_t) *void;
+  pub extern fn mmap(
+    addr: *void,
+    length: usize,
+    prot: c_int,
+    flags: c_int,
+    fd: c_int,
+    offset: c_off_t,
+  ) *void;
   pub extern fn munmap(addr: *void, length: usize) c_int;
   pub extern fn mprotect(addr: *void, length: usize, prot: c_int) c_int;
   pub extern fn msync(addr: *void, length: usize, flags: c_int) c_int;
@@ -155,7 +169,14 @@ pub const POSIX_MADV_DONTNEED: c_int = 4;
   pub const MADV_CORE: c_int = 9;
   pub const MADV_PROTECT: c_int = 10;
 
-  pub extern fn mmap(addr: *void, length: usize, prot: c_int, flags: c_int, fd: c_int, offset: c_off_t) *void;
+  pub extern fn mmap(
+    addr: *void,
+    length: usize,
+    prot: c_int,
+    flags: c_int,
+    fd: c_int,
+    offset: c_off_t,
+  ) *void;
   pub extern fn munmap(addr: *void, length: usize) c_int;
   pub extern fn mprotect(addr: *void, length: usize, prot: c_int) c_int;
   pub extern fn msync(addr: *void, length: usize, flags: c_int) c_int;

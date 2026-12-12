@@ -25,10 +25,10 @@ pub struct Base64 {
 
     let i: usize = 0;
     while (i + 3 <= data.len) {
-      const triplet = ((@as(u32, data[i]) << 16) | (@as(u32, data[i + 1]) << 8)) | @as(u32, data[i + 2]);
+      const triplet = @as(u32, data[i]) << 16 | @as(u32, data[i + 1]) << 8 | @as(u32, data[i + 2]);
       out.push(alphabet[@as(usize, triplet >> 18)]);
-      out.push(alphabet[@as(usize, (triplet >> 12) & 63)]);
-      out.push(alphabet[@as(usize, (triplet >> 6) & 63)]);
+      out.push(alphabet[@as(usize, triplet >> 12 & 63)]);
+      out.push(alphabet[@as(usize, triplet >> 6 & 63)]);
       out.push(alphabet[@as(usize, triplet & 63)]);
       i += 3;
     }
@@ -37,16 +37,16 @@ pub struct Base64 {
     if (tail == 1) {
       const triplet = @as(u32, data[i]) << 16;
       out.push(alphabet[@as(usize, triplet >> 18)]);
-      out.push(alphabet[@as(usize, (triplet >> 12) & 63)]);
+      out.push(alphabet[@as(usize, triplet >> 12 & 63)]);
       out.push('=');
       out.push('=');
     } else if (tail == 2) {
-      const triplet = (@as(u32, data[i]) << 16) | (@as(u32, data[i + 1]) << 8);
+      const triplet = @as(u32, data[i]) << 16 | @as(u32, data[i + 1]) << 8;
       out.push(alphabet[@as(usize, triplet >> 18)]);
-      out.push(alphabet[@as(usize, (triplet >> 12) & 63)]);
-      out.push(alphabet[@as(usize, (triplet >> 6) & 63)]);
+      out.push(alphabet[@as(usize, triplet >> 12 & 63)]);
+      out.push(alphabet[@as(usize, triplet >> 6 & 63)]);
       out.push('=');
-    };
+    }
 
     return out;
   }
@@ -57,19 +57,16 @@ pub struct Base64 {
     while (end > 0 && data[end - 1] == '=') {
       pad += 1;
       end -= 1;
-    };
+    }
 
-    if (pad > 2) {
+    if (pad > 2)
       return Option.None;
-    };
-    if (pad > 0 && (data.len % 4 != 0 || end % 4 + pad != 4)) {
+    if (pad > 0 && (data.len % 4 != 0 || end % 4 + pad != 4))
       return Option.None;
-    };
 
     const tail = end % 4;
-    if (tail == 1) {
+    if (tail == 1)
       return Option.None;
-    };
 
     let out = String.new();
     const groups = end / 4;
@@ -78,41 +75,36 @@ pub struct Base64 {
     while (group < groups) {
       const base = group * 4;
       const sextets = Base64.group(data, base, 4, alphabet);
-      if (sextets.is_none()) {
+      if (sextets.is_none())
         return Option.None;
-      };
       const s = sextets.unwrap();
-      const triplet = ((s[0] << 18) | (s[1] << 12)) | ((s[2] << 6) | s[3]);
+      const triplet = s[0] << 18 | s[1] << 12 | (s[2] << 6 | s[3]);
       out.push(@as(char, triplet >> 16));
-      out.push(@as(char, (triplet >> 8) & 255));
+      out.push(@as(char, triplet >> 8 & 255));
       out.push(@as(char, triplet & 255));
       group += 1;
     }
 
     if (tail == 2) {
       const sextets = Base64.group(data, end - 2, 2, alphabet);
-      if (sextets.is_none()) {
+      if (sextets.is_none())
         return Option.None;
-      };
       const s = sextets.unwrap();
-      if ((s[1] & 15) != 0) {
+      if ((s[1] & 15) != 0)
         return Option.None;
-      };
-      const triplet = (s[0] << 18) | (s[1] << 12);
+      const triplet = s[0] << 18 | s[1] << 12;
       out.push(@as(char, triplet >> 16));
     } else if (tail == 3) {
       const sextets = Base64.group(data, end - 3, 3, alphabet);
-      if (sextets.is_none()) {
+      if (sextets.is_none())
         return Option.None;
-      };
       const s = sextets.unwrap();
-      if ((s[2] & 3) != 0) {
+      if ((s[2] & 3) != 0)
         return Option.None;
-      };
-      const triplet = ((s[0] << 18) | (s[1] << 12)) | (s[2] << 6);
+      const triplet = s[0] << 18 | s[1] << 12 | s[2] << 6;
       out.push(@as(char, triplet >> 16));
-      out.push(@as(char, (triplet >> 8) & 255));
-    };
+      out.push(@as(char, triplet >> 8 & 255));
+    }
 
     return Option.Some(out);
   }
@@ -123,9 +115,8 @@ pub struct Base64 {
 
     while (i < count) {
       const value = Base64.sextet(data[start + i], alphabet);
-      if (value.is_none()) {
+      if (value.is_none())
         return Option.None;
-      };
       sextets[i] = value.unwrap();
       i += 1;
     }
@@ -137,9 +128,8 @@ pub struct Base64 {
     let i: usize = 0;
 
     while (i < alphabet.len) {
-      if (alphabet[i] == ch) {
+      if (alphabet[i] == ch)
         return Option.Some(@as(u32, i));
-      };
       i += 1;
     }
 

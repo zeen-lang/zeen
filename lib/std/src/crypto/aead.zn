@@ -10,7 +10,7 @@ fn write_u64(out: []char, value: usize) {
   while (i < 8) {
     out[i] = @as(char, wide >> @as(u64, i * 8));
     i += 1;
-  };
+  }
 }
 
 fn pad(mac: *Poly1305, len: usize) {
@@ -21,7 +21,7 @@ fn pad(mac: *Poly1305, len: usize) {
     const count = 16 - remainder;
 
     mac.update(zeros[0..count]);
-  };
+  }
 }
 
 fn finish_mac(mac: *Poly1305, aad: []const char, ciphertext: []const char) [16]char {
@@ -40,14 +40,19 @@ fn finish_mac(mac: *Poly1305, aad: []const char, ciphertext: []const char) [16]c
   return mac.finalize();
 }
 
-pub fn seal_chacha20poly1305(key: []const char, nonce: []const char, aad: []const char, plaintext: []const char, ciphertext: []char, tag: []char) void {
-  if (key.len != 32 || nonce.len != 12) {
+pub fn seal_chacha20poly1305(
+  key: []const char,
+  nonce: []const char,
+  aad: []const char,
+  plaintext: []const char,
+  ciphertext: []char,
+  tag: []char,
+) void {
+  if (key.len != 32 || nonce.len != 12)
     @panic("chacha20-poly1305 needs a 32-byte key and a 12-byte nonce");
-  };
 
-  if (ciphertext.len != plaintext.len || tag.len != 16) {
+  if (ciphertext.len != plaintext.len || tag.len != 16)
     @panic("chacha20-poly1305 needs matching buffers and a 16-byte tag");
-  };
 
   let one_time_key: [32]char = {'\0'; 32};
   let otk = ChaCha20.new(key, nonce, 0);
@@ -66,14 +71,18 @@ pub fn seal_chacha20poly1305(key: []const char, nonce: []const char, aad: []cons
   @memcpy(tag[0..16], computed[0..16]);
 }
 
-pub fn open_chacha20poly1305(key: []const char, nonce: []const char, aad: []const char, ciphertext: []char, tag: []const char) bool {
-  if (key.len != 32 || nonce.len != 12) {
+pub fn open_chacha20poly1305(
+  key: []const char,
+  nonce: []const char,
+  aad: []const char,
+  ciphertext: []char,
+  tag: []const char,
+) bool {
+  if (key.len != 32 || nonce.len != 12)
     @panic("chacha20-poly1305 needs a 32-byte key and a 12-byte nonce");
-  };
 
-  if (tag.len != 16) {
+  if (tag.len != 16)
     @panic("chacha20-poly1305 needs a 16-byte tag");
-  };
 
   let one_time_key: [32]char = {'\0'; 32};
   let otk = ChaCha20.new(key, nonce, 0);
@@ -83,9 +92,8 @@ pub fn open_chacha20poly1305(key: []const char, nonce: []const char, aad: []cons
   let mac = Poly1305.new(one_time_key[0..32]);
   const computed = finish_mac(&mac, aad, ciphertext);
 
-  if (!constant_time_eq(computed[0..16], tag)) {
+  if (!constant_time_eq(computed[0..16], tag))
     return false;
-  };
 
   let data = ChaCha20.new(key, nonce, 1);
 
@@ -94,10 +102,16 @@ pub fn open_chacha20poly1305(key: []const char, nonce: []const char, aad: []cons
   return true;
 }
 
-pub fn seal_xchacha20poly1305(key: []const char, nonce: []const char, aad: []const char, plaintext: []const char, ciphertext: []char, tag: []char) void {
-  if (nonce.len != 24) {
+pub fn seal_xchacha20poly1305(
+  key: []const char,
+  nonce: []const char,
+  aad: []const char,
+  plaintext: []const char,
+  ciphertext: []char,
+  tag: []char,
+) void {
+  if (nonce.len != 24)
     @panic("xchacha20-poly1305 needs a 24-byte nonce");
-  };
 
   const subkey = hchacha20(key, nonce[0..16]);
   let derived: [12]char = {'\0'; 12};
@@ -106,15 +120,20 @@ pub fn seal_xchacha20poly1305(key: []const char, nonce: []const char, aad: []con
   while (i < 8) {
     derived[4 + i] = nonce[16 + i];
     i += 1;
-  };
+  }
 
   seal_chacha20poly1305(subkey[0..32], derived[0..12], aad, plaintext, ciphertext, tag);
 }
 
-pub fn open_xchacha20poly1305(key: []const char, nonce: []const char, aad: []const char, ciphertext: []char, tag: []const char) bool {
-  if (nonce.len != 24) {
+pub fn open_xchacha20poly1305(
+  key: []const char,
+  nonce: []const char,
+  aad: []const char,
+  ciphertext: []char,
+  tag: []const char,
+) bool {
+  if (nonce.len != 24)
     @panic("xchacha20-poly1305 needs a 24-byte nonce");
-  };
 
   const subkey = hchacha20(key, nonce[0..16]);
   let derived: [12]char = {'\0'; 12};
@@ -123,7 +142,7 @@ pub fn open_xchacha20poly1305(key: []const char, nonce: []const char, aad: []con
   while (i < 8) {
     derived[4 + i] = nonce[16 + i];
     i += 1;
-  };
+  }
 
   return open_chacha20poly1305(subkey[0..32], derived[0..12], aad, ciphertext, tag);
 }
@@ -147,7 +166,7 @@ fn chars_to_bytes(src: []const char, dst: *[16]u8) {
   while (i < 16) {
     dst[i] = @as(u8, src[i]);
     i += 1;
-  };
+  }
 }
 
 fn ghash_mul(state: *[16]u8, h: *const [16]u8) {
@@ -158,12 +177,12 @@ fn ghash_mul(state: *[16]u8, h: *const [16]u8) {
   while (i < 16) {
     v[i] = h[i];
     i += 1;
-  };
+  }
 
   i = 0;
 
   while (i < 128) {
-    const bit = (@as(u32, state[i / 8]) >> @as(u32, 7 - i % 8)) & 1;
+    const bit = @as(u32, state[i / 8]) >> @as(u32, 7 - i % 8) & 1;
 
     if (bit != 0) {
       let j: usize = 0;
@@ -171,32 +190,31 @@ fn ghash_mul(state: *[16]u8, h: *const [16]u8) {
       while (j < 16) {
         z[j] = z[j] ^ v[j];
         j += 1;
-      };
-    };
+      }
+    }
 
     const lsb = v[15] & @as(u8, 1);
     let j: usize = 15;
 
     while (j > 0) {
-      v[j] = @as(u8, (@as(u16, v[j]) >> 1) | (@as(u16, v[j - 1] & @as(u8, 1)) << 7));
+      v[j] = @as(u8, @as(u16, v[j]) >> 1 | @as(u16, v[j - 1] & @as(u8, 1)) << 7);
       j -= 1;
-    };
+    }
 
     v[0] = @as(u8, @as(u16, v[0]) >> 1);
 
-    if (lsb != 0) {
+    if (lsb != 0)
       v[0] = v[0] ^ @as(u8, 0xe1);
-    };
 
     i += 1;
-  };
+  }
 
   i = 0;
 
   while (i < 16) {
     state[i] = z[i];
     i += 1;
-  };
+  }
 }
 
 fn ghash_block(state: *[16]u8, h: *const [16]u8, block: *const [16]u8) {
@@ -205,7 +223,7 @@ fn ghash_block(state: *[16]u8, h: *const [16]u8, block: *const [16]u8) {
   while (i < 16) {
     state[i] = state[i] ^ block[i];
     i += 1;
-  };
+  }
 
   ghash_mul(state, h);
 }
@@ -218,21 +236,25 @@ fn ghash_data(state: *[16]u8, h: *const [16]u8, data: []const char) {
     let take = data.len - i;
     let j: usize = 0;
 
-    if (take > 16) {
+    if (take > 16)
       take = 16;
-    };
 
     while (j < take) {
       block[j] = @as(u8, data[i + j]);
       j += 1;
-    };
+    }
 
     ghash_block(state, h, &block);
     i += 16;
-  };
+  }
 }
 
-fn gcm_tag(h: *const [16]u8, mask: []const char, aad: []const char, ciphertext: []const char) [16]char {
+fn gcm_tag(
+  h: *const [16]u8,
+  mask: []const char,
+  aad: []const char,
+  ciphertext: []const char,
+) [16]char {
   let state: [16]u8 = {0; 16};
   let lengths: [16]u8 = {0; 16};
 
@@ -249,15 +271,15 @@ fn gcm_tag(h: *const [16]u8, mask: []const char, aad: []const char, ciphertext: 
   while (i < 16) {
     out[i] = @as(char, state[i] ^ @as(u8, mask[i]));
     i += 1;
-  };
+  }
 
   return out;
 }
 
 fn inc32(counter: []char) {
-  let value = (@as(u32, @as(u8, counter[12])) << 24)
-    | (@as(u32, @as(u8, counter[13])) << 16)
-    | (@as(u32, @as(u8, counter[14])) << 8)
+  let value = @as(u32, @as(u8, counter[12])) << 24
+    | @as(u32, @as(u8, counter[13])) << 16
+    | @as(u32, @as(u8, counter[14])) << 8
     | @as(u32, @as(u8, counter[15]));
 
   value += 1;
@@ -278,31 +300,29 @@ fn ctr_xor(aes: *const Aes256, counter: []char, data: []char) {
     while (i < 16) {
       keystream[i] = counter[i];
       i += 1;
-    };
+    }
 
     aes.encrypt(keystream[0..16]);
 
     let take = data.len - offset;
     let j: usize = 0;
 
-    if (take > 16) {
+    if (take > 16)
       take = 16;
-    };
 
     while (j < take) {
       data[offset + j] = @as(char, @as(u8, data[offset + j]) ^ @as(u8, keystream[j]));
       j += 1;
-    };
+    }
 
     inc32(counter);
     offset += 16;
-  };
+  }
 }
 
 fn gcm_setup(key: []const char, nonce: []const char) Aes256 {
-  if (nonce.len != 12) {
+  if (nonce.len != 12)
     @panic("aes256-gcm needs a 32-byte key and a 12-byte nonce");
-  };
 
   return Aes256.new(key);
 }
@@ -322,7 +342,7 @@ fn gcm_mask(aes: *const Aes256, nonce: []const char, counter: *[16]char) [16]cha
     j0[i] = nonce[i];
     counter[i] = nonce[i];
     i += 1;
-  };
+  }
 
   j0[15] = @as(char, 1);
   counter[15] = @as(char, 1);
@@ -334,7 +354,7 @@ fn gcm_mask(aes: *const Aes256, nonce: []const char, counter: *[16]char) [16]cha
   while (i < 16) {
     mask[i] = j0[i];
     i += 1;
-  };
+  }
 
   aes.encrypt(mask[0..16]);
   inc32(counter[0..16]);
@@ -342,14 +362,19 @@ fn gcm_mask(aes: *const Aes256, nonce: []const char, counter: *[16]char) [16]cha
   return mask;
 }
 
-pub fn seal_aes256gcm(key: []const char, nonce: []const char, aad: []const char, plaintext: []const char, ciphertext: []char, tag: []char) void {
-  if (key.len != 32) {
+pub fn seal_aes256gcm(
+  key: []const char,
+  nonce: []const char,
+  aad: []const char,
+  plaintext: []const char,
+  ciphertext: []char,
+  tag: []char,
+) void {
+  if (key.len != 32)
     @panic("aes256-gcm needs a 32-byte key and a 12-byte nonce");
-  };
 
-  if (ciphertext.len != plaintext.len || tag.len != 16) {
+  if (ciphertext.len != plaintext.len || tag.len != 16)
     @panic("aes256-gcm needs matching buffers and a 16-byte tag");
-  };
 
   const aes = gcm_setup(key, nonce);
   let h: [16]u8 = {0; 16};
@@ -366,14 +391,18 @@ pub fn seal_aes256gcm(key: []const char, nonce: []const char, aad: []const char,
   @memcpy(tag[0..16], computed[0..16]);
 }
 
-pub fn open_aes256gcm(key: []const char, nonce: []const char, aad: []const char, ciphertext: []char, tag: []const char) bool {
-  if (key.len != 32) {
+pub fn open_aes256gcm(
+  key: []const char,
+  nonce: []const char,
+  aad: []const char,
+  ciphertext: []char,
+  tag: []const char,
+) bool {
+  if (key.len != 32)
     @panic("aes256-gcm needs a 32-byte key and a 12-byte nonce");
-  };
 
-  if (tag.len != 16) {
+  if (tag.len != 16)
     @panic("aes256-gcm needs a 16-byte tag");
-  };
 
   const aes = gcm_setup(key, nonce);
   let h: [16]u8 = {0; 16};
@@ -384,9 +413,8 @@ pub fn open_aes256gcm(key: []const char, nonce: []const char, aad: []const char,
 
   const computed = gcm_tag(&h, mask[0..16], aad, ciphertext);
 
-  if (!constant_time_eq(computed[0..16], tag)) {
+  if (!constant_time_eq(computed[0..16], tag))
     return false;
-  };
 
   ctr_xor(&aes, counter[0..16], ciphertext);
 

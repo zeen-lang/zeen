@@ -3,12 +3,13 @@ set -eu
 
 # Assembles the release archive for one asset.
 #
-# usage: ci/package.sh <asset> <binary> [lsp binary] [zora binary]
+# usage: ci/package.sh <asset> <binary> [lsp binary] [zora binary] [fmt binary]
 
-ASSET="${1:?usage: ci/package.sh <asset> <binary> [lsp binary] [zora binary]}"
-BIN="${2:?usage: ci/package.sh <asset> <binary> [lsp binary] [zora binary]}"
+ASSET="${1:?usage: ci/package.sh <asset> <binary> [lsp binary] [zora binary] [fmt binary]}"
+BIN="${2:?usage: ci/package.sh <asset> <binary> [lsp binary] [zora binary] [fmt binary]}"
 LSP_BIN="${3:-}"
 ZORA_BIN="${4:-}"
+FMT_BIN="${5:-}"
 
 cd "$(dirname "$0")/.."
 
@@ -81,6 +82,27 @@ if [ -n "$ZORA_BIN" ]; then
     if command -v ldd >/dev/null 2>&1 && ldd "$ZORA_DEST" | grep -q "not found"; then
         ldd "$ZORA_DEST" | grep "not found" >&2
         echo "the packaged zora binary has unresolved shared libraries" >&2
+        exit 1
+    fi
+fi
+
+if [ -n "$FMT_BIN" ]; then
+    if [ ! -f "$FMT_BIN" ]; then
+        echo "fmt binary not found: $FMT_BIN" >&2
+        exit 1
+    fi
+
+    FMT_DEST="$OUT/$ROOT/bin/zeen-fmt"
+    case "$FMT_BIN" in
+        (*.exe)
+            FMT_DEST="$OUT/$ROOT/bin/zeen-fmt.exe"
+            ;;
+    esac
+    cp "$FMT_BIN" "$FMT_DEST"
+
+    if command -v ldd >/dev/null 2>&1 && ldd "$FMT_DEST" | grep -q "not found"; then
+        ldd "$FMT_DEST" | grep "not found" >&2
+        echo "the packaged fmt binary has unresolved shared libraries" >&2
         exit 1
     fi
 fi

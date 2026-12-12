@@ -99,7 +99,7 @@ try {
     New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
     New-Item -ItemType Directory -Path $ShareDir -Force | Out-Null
 
-    foreach ($exe in @('zeen.exe', 'zeen-lsp.exe', 'zora.exe')) {
+    foreach ($exe in @('zeen.exe', 'zeen-lsp.exe', 'zeen-fmt.exe', 'zora.exe')) {
         Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $BinDir $exe)
     }
     foreach ($dir in @($StdDir, $LibDir)) {
@@ -107,7 +107,7 @@ try {
     }
 
     Copy-Item -Path (Join-Path $Root.FullName 'bin\zeen.exe') -Destination $BinDir -Force
-    foreach ($exe in @('zeen-lsp.exe', 'zora.exe')) {
+    foreach ($exe in @('zeen-lsp.exe', 'zeen-fmt.exe', 'zora.exe')) {
         $exePath = Join-Path $Root.FullName "bin\$exe"
         if (Test-Path $exePath) {
             Copy-Item -Path $exePath -Destination $BinDir -Force

@@ -1,25 +1,25 @@
 use std.alloc;
-use std.ffi;
-use std.string;
-use std.path;
-use std.collections.list;
-use std.io;
-use std.c.types;
-use std.c.string;
+use std.c.errno;
 use std.c.stdio;
 use std.c.stdlib;
-use std.c.errno;
+use std.c.string;
+use std.c.types;
+use std.collections.list;
+use std.ffi;
+use std.io;
+use std.path;
+use std.string;
 
 @os[windows] {
-  use std.c.windows.windef;
-  use std.c.windows.winbase;
   use std.c.windows.fileapi;
   use std.c.windows.processthreadsapi;
+  use std.c.windows.winbase;
+  use std.c.windows.windef;
 } else {
-  use std.c.posix.fcntl;
-  use std.c.posix.unistd;
-  use std.c.posix.sys.stat;
   use std.c.posix.dirent;
+  use std.c.posix.fcntl;
+  use std.c.posix.sys.stat;
+  use std.c.posix.unistd;
 }
 
 /// Null terminated copy of a path for C calls.
@@ -33,7 +33,7 @@ pub enum FileType {
 
 @os[windows] {
   fn filetime_seconds(value: c_FileTime) i64 {
-    const ticks = (@as(u64, value.high) << @as(u64, 32)) | @as(u64, value.low);
+    const ticks = @as(u64, value.high) << @as(u64, 32) | @as(u64, value.low);
 
     return @as(i64, ticks / 10000000) - 11644473600;
   }
@@ -67,18 +67,16 @@ implement File {
         nullptr,
       );
 
-      if (handle == INVALID_HANDLE_VALUE) {
+      if (handle == INVALID_HANDLE_VALUE)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = -1, .handle = @as(*void, handle) });
     } else {
       const c = CString.new(path);
       const fd = open(@as([*]const char, c.as_ptr()), O_RDONLY, 0);
 
-      if (fd < 0) {
+      if (fd < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = fd, .handle = nullptr });
     }
@@ -105,18 +103,16 @@ implement File {
         nullptr,
       );
 
-      if (handle == INVALID_HANDLE_VALUE) {
+      if (handle == INVALID_HANDLE_VALUE)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = -1, .handle = @as(*void, handle) });
     } else {
       const c = CString.new(path);
       const fd = open(@as([*]const char, c.as_ptr()), O_CREAT | O_WRONLY | O_TRUNC, 0o666);
 
-      if (fd < 0) {
+      if (fd < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = fd, .handle = nullptr });
     }
@@ -129,15 +125,13 @@ implement File {
   /// * IoErrorKind.Uncategorized
   pub fn sync_all(*const self) Result[void, IoError] {
     @os[windows] {
-      if (FlushFileBuffers(@as(WinHANDLE, self.handle)) == 0) {
+      if (FlushFileBuffers(@as(WinHANDLE, self.handle)) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
-      if (fsync(self.fd) != 0) {
+      if (fsync(self.fd) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -152,26 +146,26 @@ implement File {
       let high: WinDWORD = 0;
       const low = GetFileSize(@as(WinHANDLE, self.handle), &high);
 
-      if (low == INVALID_FILE_ATTRIBUTES && GetLastError() != 0) {
+      if (low == INVALID_FILE_ATTRIBUTES && GetLastError() != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
-      return Result.Ok(Metadata {
-        ._len = (@as(u64, high) << @as(u64, 32)) | @as(u64, low),
-        ._is_dir = false,
-        ._is_file = true,
-        ._is_symlink = false,
-        ._mode = 0,
-        ._atime = 0,
-        ._mtime = 0,
-        ._ctime = 0,
-      });
+      return Result.Ok(
+        Metadata {
+          ._len = @as(u64, high) << @as(u64, 32) | @as(u64, low),
+          ._is_dir = false,
+          ._is_file = true,
+          ._is_symlink = false,
+          ._mode = 0,
+          ._atime = 0,
+          ._mtime = 0,
+          ._ctime = 0,
+        },
+      );
     } else {
       let st: c_Stat = @uninit();
 
-      if (fstat(self.fd, &st) != 0) {
+      if (fstat(self.fd, &st) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(metadata_of(&st));
     }
@@ -192,19 +186,16 @@ implement File {
       };
       let out: c_LargeInteger = @uninit();
 
-      if (SetFilePointerEx(@as(WinHANDLE, self.handle), move, &out, FILE_BEGIN) == 0) {
+      if (SetFilePointerEx(@as(WinHANDLE, self.handle), move, &out, FILE_BEGIN) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
-      if (SetEndOfFile(@as(WinHANDLE, self.handle)) == 0) {
+      if (SetEndOfFile(@as(WinHANDLE, self.handle)) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
-      if (ftruncate(self.fd, @as(c_off_t, size)) != 0) {
+      if (ftruncate(self.fd, @as(c_off_t, size)) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -219,23 +210,30 @@ implement File {
       let out: WinHANDLE = nullptr;
       const process = GetCurrentProcess();
 
-      if (DuplicateHandle(process, @as(WinHANDLE, self.handle), process, &out, 0, 0, DUPLICATE_SAME_ACCESS) == 0) {
+      if (
+        DuplicateHandle(
+          process,
+          @as(WinHANDLE, self.handle),
+          process,
+          &out,
+          0,
+          0,
+          DUPLICATE_SAME_ACCESS,
+        )
+        == 0
+      )
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = -1, .handle = @as(*void, out) });
     } else {
       const fd = dup(self.fd);
 
-      if (fd < 0) {
+      if (fd < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = fd, .handle = nullptr });
     }
   }
-
-
 }
 
 implement Read : File {
@@ -257,17 +255,15 @@ implement Read : File {
         nullptr,
       );
 
-      if (ok == 0) {
+      if (ok == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(@as(usize, got));
     } else {
       const got = read(self.fd, @as(*void, buf.ptr), buf.len);
 
-      if (got < 0) {
+      if (got < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(@as(usize, got));
     }
@@ -291,17 +287,15 @@ implement Write : File {
         nullptr,
       );
 
-      if (ok == 0) {
+      if (ok == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(@as(usize, written));
     } else {
       const n = write(self.fd, @as([*]const void, buf.ptr), buf.len);
 
-      if (n < 0) {
+      if (n < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(@as(usize, n));
     }
@@ -331,7 +325,7 @@ implement Seek : File {
           method = FILE_CURRENT;
           distance = value;
         },
-      };
+      }
 
       const move = c_LargeInteger {
         .low = @as(WinDWORD, @as(u32, distance)),
@@ -339,11 +333,10 @@ implement Seek : File {
       };
       let out: c_LargeInteger = @uninit();
 
-      if (SetFilePointerEx(@as(WinHANDLE, self.handle), move, &out, method) == 0) {
+      if (SetFilePointerEx(@as(WinHANDLE, self.handle), move, &out, method) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
-      return Result.Ok((@as(u64, out.high) << @as(u64, 32)) | @as(u64, out.low));
+      return Result.Ok(@as(u64, out.high) << @as(u64, 32) | @as(u64, out.low));
     } else {
       let whence: c_int = SEEK_SET;
       let offset: c_off_t = 0;
@@ -360,13 +353,12 @@ implement Seek : File {
           whence = SEEK_CUR;
           offset = @as(c_off_t, value);
         },
-      };
+      }
 
       const pos = lseek(self.fd, offset, whence);
 
-      if (pos < 0) {
+      if (pos < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(@as(u64, pos));
     }
@@ -470,25 +462,22 @@ implement OpenOptions {
     @os[windows] {
       let access = GENERIC_READ;
 
-      if (self._write) {
+      if (self._write)
         access = GENERIC_WRITE;
-      };
 
-      if (self._read && self._write) {
+      if (self._read && self._write)
         access = GENERIC_READ | GENERIC_WRITE;
-      };
 
       let disposition = OPEN_EXISTING;
 
-      if (self._create_new) {
+      if (self._create_new)
         disposition = CREATE_NEW;
-      } else if (self._create && self._truncate) {
+      else if (self._create && self._truncate)
         disposition = CREATE_ALWAYS;
-      } else if (self._create) {
+      else if (self._create)
         disposition = OPEN_ALWAYS;
-      } else if (self._truncate) {
+      else if (self._truncate)
         disposition = TRUNCATE_EXISTING;
-      };
 
       const c = CString.new(path);
       const handle = CreateFileA(
@@ -501,44 +490,36 @@ implement OpenOptions {
         nullptr,
       );
 
-      if (handle == INVALID_HANDLE_VALUE) {
+      if (handle == INVALID_HANDLE_VALUE)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = -1, .handle = @as(*void, handle) });
     } else {
       let flags = O_RDONLY;
 
-      if (self._write) {
+      if (self._write)
         flags = O_WRONLY;
-      };
 
-      if (self._read && self._write) {
+      if (self._read && self._write)
         flags = O_RDWR;
-      };
 
-      if (self._append) {
+      if (self._append)
         flags = flags | O_APPEND;
-      };
 
-      if (self._truncate) {
+      if (self._truncate)
         flags = flags | O_TRUNC;
-      };
 
-      if (self._create) {
+      if (self._create)
         flags = flags | O_CREAT;
-      };
 
-      if (self._create_new) {
+      if (self._create_new)
         flags = flags | O_CREAT | O_EXCL;
-      };
 
       const c = CString.new(path);
       const fd = open(@as([*]const char, c.as_ptr()), flags, @as(c_mode_t, self._mode));
 
-      if (fd < 0) {
+      if (fd < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(File { .fd = fd, .handle = nullptr });
     }
@@ -590,17 +571,14 @@ implement Metadata {
 
   /// Kind of the entry.
   pub fn file_type(*const self) FileType {
-    if (self._is_dir) {
+    if (self._is_dir)
       return FileType.Dir;
-    };
 
-    if (self._is_symlink) {
+    if (self._is_symlink)
       return FileType.Symlink;
-    };
 
-    if (self._is_file) {
+    if (self._is_file)
       return FileType.File;
-    };
 
     return FileType.Other;
   }
@@ -732,29 +710,29 @@ pub struct Fs {
       const c = CString.new(path);
       let data: c_FileAttrData = @uninit();
 
-      if (GetFileAttributesExA(@as([*]const c_char, c.as_ptr()), 0, &data) == 0) {
+      if (GetFileAttributesExA(@as([*]const c_char, c.as_ptr()), 0, &data) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       const dir = (data.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
-      return Result.Ok(Metadata {
-        ._len = (@as(u64, data.size_high) << @as(u64, 32)) | @as(u64, data.size_low),
-        ._is_dir = dir,
-        ._is_file = !dir,
-        ._is_symlink = false,
-        ._mode = 0,
-        ._atime = filetime_seconds(data.accessed),
-        ._mtime = filetime_seconds(data.written),
-        ._ctime = filetime_seconds(data.created),
-      });
+      return Result.Ok(
+        Metadata {
+          ._len = @as(u64, data.size_high) << @as(u64, 32) | @as(u64, data.size_low),
+          ._is_dir = dir,
+          ._is_file = !dir,
+          ._is_symlink = false,
+          ._mode = 0,
+          ._atime = filetime_seconds(data.accessed),
+          ._mtime = filetime_seconds(data.written),
+          ._ctime = filetime_seconds(data.created),
+        },
+      );
     } else {
       const c = CString.new(path);
       let st: c_Stat = @uninit();
 
-      if (stat(@as([*]const char, c.as_ptr()), &st) != 0) {
+      if (stat(@as([*]const char, c.as_ptr()), &st) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(metadata_of(&st));
     }
@@ -775,9 +753,8 @@ pub struct Fs {
       const c = CString.new(path);
       let st: c_Stat = @uninit();
 
-      if (lstat(@as([*]const char, c.as_ptr()), &st) != 0) {
+      if (lstat(@as([*]const char, c.as_ptr()), &st) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(metadata_of(&st));
     }
@@ -808,17 +785,15 @@ pub struct Fs {
     @os[windows] {
       const c = CString.new(path);
 
-      if (DeleteFileA(@as([*]const c_char, c.as_ptr())) == 0) {
+      if (DeleteFileA(@as([*]const c_char, c.as_ptr())) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
       const c = CString.new(path);
 
-      if (unlink(@as([*]const char, c.as_ptr())) != 0) {
+      if (unlink(@as([*]const char, c.as_ptr())) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -835,17 +810,15 @@ pub struct Fs {
     @os[windows] {
       const c = CString.new(path);
 
-      if (RemoveDirectoryA(@as([*]const c_char, c.as_ptr())) == 0) {
+      if (RemoveDirectoryA(@as([*]const c_char, c.as_ptr())) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
       const c = CString.new(path);
 
-      if (rmdir(@as([*]const char, c.as_ptr())) != 0) {
+      if (rmdir(@as([*]const char, c.as_ptr())) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -862,17 +835,15 @@ pub struct Fs {
     @os[windows] {
       const c = CString.new(path);
 
-      if (CreateDirectoryA(@as([*]const c_char, c.as_ptr()), nullptr) == 0) {
+      if (CreateDirectoryA(@as([*]const c_char, c.as_ptr()), nullptr) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
       const c = CString.new(path);
 
-      if (mkdir(@as([*]const char, c.as_ptr()), 0o755) != 0) {
+      if (mkdir(@as([*]const char, c.as_ptr()), 0o755) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -890,18 +861,16 @@ pub struct Fs {
       const cfrom = CString.new(from);
       const cto = CString.new(to);
 
-      if (MoveFileA(@as([*]const c_char, cfrom.as_ptr()), @as([*]const c_char, cto.as_ptr())) == 0) {
+      if (MoveFileA(@as([*]const c_char, cfrom.as_ptr()), @as([*]const c_char, cto.as_ptr())) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
       const cfrom = CString.new(from);
       const cto = CString.new(to);
 
-      if (rename(@as([*]const char, cfrom.as_ptr()), @as([*]const char, cto.as_ptr())) != 0) {
+      if (rename(@as([*]const char, cfrom.as_ptr()), @as([*]const char, cto.as_ptr())) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -924,9 +893,8 @@ pub struct Fs {
       let data: c_FindData = @uninit();
       const dir = FindFirstFileA(@as([*]const c_char, cpattern.as_ptr()), &data);
 
-      if (dir == INVALID_HANDLE_VALUE) {
+      if (dir == INVALID_HANDLE_VALUE)
         return Result.Err(IoError.last_os_error());
-      };
 
       let out = List#[DirEntry].new();
 
@@ -935,19 +903,17 @@ pub struct Fs {
 
         if (raw[0] == '.') {
           if (raw[1] == '\0') {
-            if (FindNextFileA(dir, &data) == 0) {
+            if (FindNextFileA(dir, &data) == 0)
               break;
-            };
             continue;
-          };
+          }
 
           if (raw[1] == '.' && raw[2] == '\0') {
-            if (FindNextFileA(dir, &data) == 0) {
+            if (FindNextFileA(dir, &data) == 0)
               break;
-            };
             continue;
-          };
-        };
+          }
+        }
 
         const name = String.from_cstr(raw);
 
@@ -957,18 +923,19 @@ pub struct Fs {
 
         const dir_flag = (data.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
-        out.push(DirEntry {
-          ._name = name,
-          ._path = full,
-          ._is_dir = dir_flag,
-          ._is_file = !dir_flag,
-          ._is_symlink = false,
-        });
+        out.push(
+          DirEntry {
+            ._name = name,
+            ._path = full,
+            ._is_dir = dir_flag,
+            ._is_file = !dir_flag,
+            ._is_symlink = false,
+          },
+        );
 
-        if (FindNextFileA(dir, &data) == 0) {
+        if (FindNextFileA(dir, &data) == 0)
           break;
-        };
-      };
+      }
 
       let _ = FindClose(dir);
 
@@ -977,30 +944,26 @@ pub struct Fs {
       const c = CString.new(path);
       const dir = opendir(@as([*]const char, c.as_ptr()));
 
-      if (dir == nullptr) {
+      if (dir == nullptr)
         return Result.Err(IoError.last_os_error());
-      };
 
       let out = List#[DirEntry].new();
 
       while (true) {
         let e = readdir(dir);
 
-        if (e == nullptr) {
+        if (e == nullptr)
           break;
-        };
 
         const raw = @as([*]const char, &(*e).d_name[0]);
 
         if (raw[0] == '.') {
-          if (raw[1] == '\0') {
+          if (raw[1] == '\0')
             continue;
-          };
 
-          if (raw[1] == '.' && raw[2] == '\0') {
+          if (raw[1] == '.' && raw[2] == '\0')
             continue;
-          };
-        };
+        }
 
         const name = String.from_cstr(raw);
 
@@ -1010,14 +973,16 @@ pub struct Fs {
 
         const dtype = (*e).d_type;
 
-        out.push(DirEntry {
-          ._name = name,
-          ._path = full,
-          ._is_dir = dtype == DT_DIR,
-          ._is_file = dtype == DT_REG,
-          ._is_symlink = dtype == DT_LNK,
-        });
-      };
+        out.push(
+          DirEntry {
+            ._name = name,
+            ._path = full,
+            ._is_dir = dtype == DT_DIR,
+            ._is_file = dtype == DT_REG,
+            ._is_symlink = dtype == DT_LNK,
+          },
+        );
+      }
 
       let _ = closedir(dir);
 
@@ -1043,12 +1008,12 @@ pub struct Fs {
           .Ok(_bytes) => Result.Ok(buf),
           .Err(e) => {
             return Result.Err(e);
-          }
+          },
         }
       },
       .Err(e) => {
         return Result.Err(e);
-      }
+      },
     }
   }
 
@@ -1070,12 +1035,12 @@ pub struct Fs {
           .Ok(_bytes) => Result.Ok(buf),
           .Err(e) => {
             return Result.Err(e);
-          }
+          },
         }
       },
       .Err(e) => {
         return Result.Err(e);
-      }
+      },
     }
   }
 
@@ -1096,12 +1061,12 @@ pub struct Fs {
           .Ok(n) => Result.Ok(n),
           .Err(e) => {
             return Result.Err(e);
-          }
+          },
         }
       },
       .Err(e) => {
         return Result.Err(e);
-      }
+      },
     }
   }
 
@@ -1112,15 +1077,13 @@ pub struct Fs {
   /// * IoErrorKind.NotADirectory
   /// * IoErrorKind.Uncategorized
   pub fn create_dir_all(path: []const char) Result[void, IoError] {
-    if (path.len == 0) {
+    if (path.len == 0)
       return Result.Ok(.{});
-    };
 
     switch (Fs.metadata(path)) {
       .Ok(meta) => {
-        if (meta.is_dir()) {
+        if (meta.is_dir())
           return Result.Ok(.{});
-        };
 
         return Result.Err(IoError.new(IoErrorKind.NotADirectory, "path exists and is not a directory"));
       },
@@ -1139,15 +1102,14 @@ pub struct Fs {
             return Result.Err(e);
           },
         }
-      };
-    };
+      }
+    }
 
     switch (Fs.create_dir(path)) {
       .Ok(_) => Result.Ok(.{}),
       .Err(e) => {
-        if (Fs.exists(path)) {
+        if (Fs.exists(path))
           return Result.Ok(.{});
-        };
 
         return Result.Err(e);
       },
@@ -1172,10 +1134,8 @@ pub struct Fs {
     }
 
     switch (Fs.metadata(path)) {
-      .Ok(meta) => {
-        if (is_link || !meta.is_dir()) {
-          return Fs.remove_file(path);
-        };
+      .Ok(meta) => if (is_link || !meta.is_dir()) {
+        return Fs.remove_file(path);
       },
       .Err(e) => {
         return Result.Err(e);
@@ -1189,9 +1149,8 @@ pub struct Fs {
         while (true) {
           const next = rest.pop();
 
-          if (next.is_none()) {
+          if (next.is_none())
             break;
-          };
 
           const entry = next.unwrap();
           const is_dir = entry.is_dir();
@@ -1212,8 +1171,8 @@ pub struct Fs {
                 return Result.Err(e);
               },
             }
-          };
-        };
+          }
+        }
       },
       .Err(e) => {
         return Result.Err(e);
@@ -1232,11 +1191,9 @@ pub struct Fs {
   /// * IoErrorKind.Uncategorized
   pub fn copy(from: []const char, to: []const char) Result[u64, IoError] {
     switch (Fs.read_to_string(from)) {
-      .Ok(contents) => {
-        switch (Fs.write(to, contents.slice(..))) {
-          .Ok(size) => Result.Ok(@as(u64, size)),
-          .Err(e) => Result.Err(e),
-        }
+      .Ok(contents) => switch (Fs.write(to, contents.slice(..))) {
+        .Ok(size) => Result.Ok(@as(u64, size)),
+        .Err(e) => Result.Err(e),
       },
       .Err(e) => Result.Err(e),
     }
@@ -1254,18 +1211,32 @@ pub struct Fs {
       const cfrom = CString.new(from);
       const cto = CString.new(to);
 
-      if (CreateHardLinkA(@as([*]const c_char, cto.as_ptr()), @as([*]const c_char, cfrom.as_ptr()), nullptr) == 0) {
+      if (
+        CreateHardLinkA(
+          @as([*]const c_char, cto.as_ptr()),
+          @as([*]const c_char, cfrom.as_ptr()),
+          nullptr,
+        )
+        == 0
+      )
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
       const cfrom = CString.new(from);
       const cto = CString.new(to);
 
-      if (linkat(AT_FDCWD, @as([*]const char, cfrom.as_ptr()), AT_FDCWD, @as([*]const char, cto.as_ptr()), 0) != 0) {
+      if (
+        linkat(
+          AT_FDCWD,
+          @as([*]const char, cfrom.as_ptr()),
+          AT_FDCWD,
+          @as([*]const char, cto.as_ptr()),
+          0,
+        )
+        != 0
+      )
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -1282,18 +1253,23 @@ pub struct Fs {
       const ctarget = CString.new(target);
       const clink = CString.new(link_path);
 
-      if (CreateSymbolicLinkA(@as([*]const c_char, clink.as_ptr()), @as([*]const c_char, ctarget.as_ptr()), 0) == 0) {
+      if (
+        CreateSymbolicLinkA(
+          @as([*]const c_char, clink.as_ptr()),
+          @as([*]const c_char, ctarget.as_ptr()),
+          0,
+        )
+        == 0
+      )
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
       const ctarget = CString.new(target);
       const clink = CString.new(link_path);
 
-      if (symlink(@as([*]const char, ctarget.as_ptr()), @as([*]const char, clink.as_ptr())) != 0) {
+      if (symlink(@as([*]const char, ctarget.as_ptr()), @as([*]const char, clink.as_ptr())) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -1314,9 +1290,8 @@ pub struct Fs {
       let buf: [4096]char = @uninit();
       const got = readlink(@as([*]const char, c.as_ptr()), @as([*]char, &buf[0]), 4096);
 
-      if (got < 0) {
+      if (got < 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(String.from(buf[0..@as(usize, got)]));
     }
@@ -1340,18 +1315,16 @@ pub struct Fs {
         nullptr,
       );
 
-      if (got == 0 || got >= 4096) {
+      if (got == 0 || got >= 4096)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(String.from(buf[0..@as(usize, got)]));
     } else {
       const c = CString.new(path);
       const resolved = realpath(@as([*]const char, c.as_ptr()), @as([*]char, nullptr));
 
-      if (resolved == nullptr) {
+      if (resolved == nullptr)
         return Result.Err(IoError.last_os_error());
-      };
 
       const out = String.from_cstr(@as([*]const char, resolved));
       let _ = free(@as(*void, resolved));
@@ -1371,40 +1344,34 @@ pub struct Fs {
       const c = CString.new(path);
       let attrs = GetFileAttributesA(@as([*]const c_char, c.as_ptr()));
 
-      if (attrs == INVALID_FILE_ATTRIBUTES) {
+      if (attrs == INVALID_FILE_ATTRIBUTES)
         return Result.Err(IoError.last_os_error());
-      };
 
-      if (perms.readonly()) {
+      if (perms.readonly())
         attrs = attrs | FILE_ATTRIBUTE_READONLY;
-      } else {
+      else
         attrs = attrs & ~FILE_ATTRIBUTE_READONLY;
-      };
 
-      if (SetFileAttributesA(@as([*]const c_char, c.as_ptr()), attrs) == 0) {
+      if (SetFileAttributesA(@as([*]const c_char, c.as_ptr()), attrs) == 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     } else {
       const c = CString.new(path);
       let st: c_Stat = @uninit();
 
-      if (stat(@as([*]const char, c.as_ptr()), &st) != 0) {
+      if (stat(@as([*]const char, c.as_ptr()), &st) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       let mode = @as(u32, st.st_mode) & 0o777;
 
-      if (perms.readonly()) {
+      if (perms.readonly())
         mode = mode & ~@as(u32, 0o222);
-      } else {
+      else
         mode = mode | 0o200;
-      };
 
-      if (chmod(@as([*]const char, c.as_ptr()), @as(c_mode_t, mode)) != 0) {
+      if (chmod(@as([*]const char, c.as_ptr()), @as(c_mode_t, mode)) != 0)
         return Result.Err(IoError.last_os_error());
-      };
 
       return Result.Ok(.{});
     }
@@ -1434,9 +1401,8 @@ pub struct Fs {
         while (true) {
           const next = rest.pop();
 
-          if (next.is_none()) {
+          if (next.is_none())
             break;
-          };
 
           const entry = next.unwrap();
           const is_dir = entry.is_dir();
@@ -1455,8 +1421,8 @@ pub struct Fs {
             }
           } else {
             out.push(entry);
-          };
-        };
+          }
+        }
       },
       .Err(e) => {
         return Result.Err(e);

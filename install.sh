@@ -195,6 +195,7 @@ mkdir -p "$PREFIX/bin" "$PREFIX/share/zeen"
 # drop previous binaries, the std library and bundled libs so the result is fresh
 rm -f "$PREFIX/bin/zeen" "$PREFIX/bin/zeen.exe" \
       "$PREFIX/bin/zeen-lsp" "$PREFIX/bin/zeen-lsp.exe" \
+      "$PREFIX/bin/zeen-fmt" "$PREFIX/bin/zeen-fmt.exe" \
       "$PREFIX/bin/zora" "$PREFIX/bin/zora.exe"
 rm -rf "$PREFIX/share/zeen/std" "$PREFIX/lib/zeen"
 
@@ -204,7 +205,7 @@ else
     cp "$ROOT/bin/zeen" "$PREFIX/bin/"
 fi
 
-for name in zeen-lsp zora; do
+for name in zeen-lsp zeen-fmt zora; do
     if [ -e "$ROOT/bin/$name.exe" ]; then
         cp "$ROOT/bin/$name.exe" "$PREFIX/bin/"
     elif [ -e "$ROOT/bin/$name" ]; then

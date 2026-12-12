@@ -34,9 +34,8 @@ implement[T: Ord] BinaryHeap[T] {
 
   /// Removes and returns the largest item.
   pub fn pop(*self) Option[T] {
-    if (self._items.is_empty()) {
+    if (self._items.is_empty())
       return Option.None;
-    };
 
     const last = self._items.len() - 1;
     self._items.swap(0, last);
@@ -60,7 +59,7 @@ implement[T: Ord] BinaryHeap[T] {
         .None => {
           break;
         },
-      };
+      }
     }
   }
 
@@ -82,15 +81,14 @@ implement[T: Ord] BinaryHeap[T] {
           .None => {},
         },
         .None => {},
-      };
+      }
 
-      if (!greater) {
+      if (!greater)
         break;
-      };
 
       self._items.swap(parent, child);
       child = parent;
-    };
+    }
   }
 
   fn sift_down(*self, start: usize) {
@@ -112,7 +110,7 @@ implement[T: Ord] BinaryHeap[T] {
           .None => {},
         },
         .None => {},
-      };
+      }
 
       switch (self._items.get_ptr(right)) {
         .Some(r) => switch (self._items.get_ptr(best)) {
@@ -125,15 +123,14 @@ implement[T: Ord] BinaryHeap[T] {
           .None => {},
         },
         .None => {},
-      };
+      }
 
-      if (best == parent) {
+      if (best == parent)
         break;
-      };
 
       self._items.swap(parent, best);
       parent = best;
-    };
+    }
   }
 }
 

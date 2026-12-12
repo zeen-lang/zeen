@@ -2705,9 +2705,10 @@ mod tests {
     }
 
     fn plain_analysis(text: &str, offset: usize) -> crate::analysis::Analysis {
-        let uri: tower_lsp_server::ls_types::Uri = "file:///tmp/zeen-lsp-completion-plain-probe.zn"
-            .parse()
-            .unwrap();
+        let uri: tower_lsp_server::ls_types::Uri =
+            "file:///tmp/zeen-lsp-completion-plain-probe/probe.zn"
+                .parse()
+                .unwrap();
         let first = crate::diagnostics::check_completion(&uri, text, &[]);
 
         if !first.analysis.occurrences.is_empty() {
@@ -3315,8 +3316,9 @@ mod tests {
     const IMPLEMENT_BLOCK: &str = "interface Describe {\n    fn kind(*const self) i32;\n    fn label(*const self) i32;\n}\n\nstruct Point {\n    pub x: i32,\n}\n\nimplement Describe : Point {\n}\n";
 
     fn loose_analysis(text: &str) -> crate::analysis::Analysis {
-        let uri: tower_lsp_server::ls_types::Uri =
-            "file:///tmp/zeen-lsp-implement-probe.zn".parse().unwrap();
+        let uri: tower_lsp_server::ls_types::Uri = "file:///tmp/zeen-lsp-implement-probe/probe.zn"
+            .parse()
+            .unwrap();
         crate::diagnostics::check(&uri, text, &[]).analysis
     }
 
@@ -4482,7 +4484,8 @@ mod tests {
     }
 
     fn repaired_analysis(text: &str, offset: usize) -> crate::analysis::Analysis {
-        let uri: tower_lsp_server::ls_types::Uri = "file:///tmp/zeen-lsp-probe.zn".parse().unwrap();
+        let uri: tower_lsp_server::ls_types::Uri =
+            "file:///tmp/zeen-lsp-probe/probe.zn".parse().unwrap();
         let repaired =
             repair_for_plain(text, offset, false).expect("alias line must be repairable");
 

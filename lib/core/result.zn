@@ -118,7 +118,7 @@ implement[T, E] Result[T, E] {
     switch (self) {
       .Ok(&value) => f(value),
       .Err(_error) => {},
-    };
+    }
 
     self
   }
@@ -128,7 +128,7 @@ implement[T, E] Result[T, E] {
     switch (self) {
       .Ok(_value) => {},
       .Err(&error) => f(error),
-    };
+    }
 
     self
   }

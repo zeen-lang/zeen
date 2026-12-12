@@ -2,7 +2,7 @@ use std.c.types;
 
 pub struct c_div_t {
   pub quot: c_int,
-  pub rem: c_int
+  pub rem: c_int,
 }
 
 pub struct c_ldiv_t {
@@ -40,7 +40,13 @@ pub extern fn strtoul(str: [*]const char, endptr: **char, base: c_int) c_ulong;
 
 // search & sort
 pub extern fn qsort(base: *void, count: c_size_t, size: c_size_t, cmp: fn(*void, *void) c_int) void;
-pub extern fn bsearch(key: *void, base: *void, count: c_size_t, size: c_size_t, cmp: fn(*void, *void) c_int) *void;
+pub extern fn bsearch(
+  key: *void,
+  base: *void,
+  count: c_size_t,
+  size: c_size_t,
+  cmp: fn(*void, *void) c_int,
+) *void;
 
 // random
 pub extern fn rand() c_int;

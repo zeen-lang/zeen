@@ -82,8 +82,11 @@ jobs:
       - name: Build Zora
         run: ci/build-zora.sh
 
+      - name: Build Formatter
+        run: ci/build-fmt.sh
+
       - name: Package
-        run: ci/package.sh "${{ matrix.asset }}" compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora
+        run: ci/package.sh "${{ matrix.asset }}" compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora fmt/target/release/zeen-fmt
 
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -119,7 +122,8 @@ jobs:
               sh ci/build.sh
               sh ci/build-lsp.sh
               sh ci/build-zora.sh
-              sh ci/package.sh linux-x86_64-musl compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora
+              sh ci/build-fmt.sh
+              sh ci/package.sh linux-x86_64-musl compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora fmt/target/release/zeen-fmt
             '
 
       - name: Upload
@@ -165,8 +169,11 @@ jobs:
       - name: Build Zora
         run: ci/build-zora.sh
 
+      - name: Build Formatter
+        run: ci/build-fmt.sh
+
       - name: Package
-        run: ci/package.sh darwin-aarch64 compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora
+        run: ci/package.sh darwin-aarch64 compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora fmt/target/release/zeen-fmt
 
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -215,8 +222,11 @@ jobs:
       - name: Build Zora
         run: ci/build-zora.sh
 
+      - name: Build Formatter
+        run: ci/build-fmt.sh
+
       - name: Package
-        run: ci/package.sh darwin-x86_64 compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora
+        run: ci/package.sh darwin-x86_64 compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora fmt/target/release/zeen-fmt
 
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -268,9 +278,13 @@ jobs:
         shell: bash
         run: ci/build-zora.sh
 
+      - name: Build Formatter
+        shell: bash
+        run: ci/build-fmt.sh
+
       - name: Package
         shell: bash
-        run: ci/package.sh windows-x86_64 compiler/target/release/zeen.exe lsp/target/release/zeen-lsp.exe dist/zora/bin/zora.exe
+        run: ci/package.sh windows-x86_64 compiler/target/release/zeen.exe lsp/target/release/zeen-lsp.exe dist/zora/bin/zora.exe fmt/target/release/zeen-fmt.exe
 
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -302,7 +316,8 @@ jobs:
             sh ci/build.sh
             sh ci/build-lsp.sh
             sh ci/build-zora.sh
-            sh ci/package.sh freebsd-x86_64 compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora
+            sh ci/build-fmt.sh
+            sh ci/package.sh freebsd-x86_64 compiler/target/release/zeen lsp/target/release/zeen-lsp dist/zora/bin/zora fmt/target/release/zeen-fmt
 
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

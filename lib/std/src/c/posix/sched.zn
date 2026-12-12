@@ -1,6 +1,6 @@
-use std.c.types;
-use std.c.time;
 use std.c.posix.pthread;
+use std.c.time;
+use std.c.types;
 
 // POSIX scheduling: process-level queries and policy constants. The kernel
 // schedulers are exposed on Linux (glibc, musl and bionic) and FreeBSD onl.
@@ -35,7 +35,11 @@ use std.c.posix.pthread;
 @os[linux] {
   @env[gnu] {
     pub extern fn sched_getaffinity(pid: c_pid_t, cpusetsize: c_size_t, cpuset: *c_cpu_set_t) c_int;
-    pub extern fn sched_setaffinity(pid: c_pid_t, cpusetsize: c_size_t, cpuset: *const c_cpu_set_t) c_int;
+    pub extern fn sched_setaffinity(
+      pid: c_pid_t,
+      cpusetsize: c_size_t,
+      cpuset: *const c_cpu_set_t,
+    ) c_int;
     pub extern fn sched_getcpu() c_int;
   }
 }

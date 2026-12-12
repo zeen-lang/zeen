@@ -6,7 +6,7 @@ pub interface Copy {}
 /// Clone structure method (simply interface without compiler markers).
 pub interface Clone {
   /// Returns a deep copy of the value.
-  pub fn clone(*const self) Self
+  pub fn clone(*const self) Self;
 }
 
 /// Automatic function to free struct resources after it goes out of scope.
@@ -23,7 +23,7 @@ pub interface Ord {
 pub enum Ordering {
   Less,
   Equal,
-  Greater
+  Greater,
 }
 
 /// Interface for `==` operator between structures.
