@@ -63,18 +63,16 @@ pub struct Thread {
         nullptr,
       );
 
-      if (handle == nullptr) {
+      if (handle == nullptr)
         @panic("spawn failed");
-      }
 
       return JoinHandle { .native = handle, .slot = slot, .done = false };
     } else {
       let tid: NativeThread = @uninit();
       const rc = pthread_create(&tid, nullptr, spawn_trampoline#[T, F], raw);
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("spawn failed");
-      }
 
       return JoinHandle { .native = tid, .slot = slot, .done = false };
     }
@@ -123,9 +121,8 @@ implement[T] JoinHandle[T] {
 
 implement[T] Drop : JoinHandle[T] {
   fn drop(self) {
-    if (self.done) {
+    if (self.done)
       return;
-    }
 
     @os[windows] {
       let _ = CloseHandle(self.native);

@@ -22,9 +22,8 @@ pub struct Log {
 
   /// Writes `msg` with its level when it passes the minimum.
   pub fn log(l: Level, msg: []const char) {
-    if (@enumTag(l) >= @enumTag(level)) {
+    if (@enumTag(l) >= @enumTag(level))
       @println("[{}] {}", l, msg);
-    }
   }
 
   /// Writes a debug message.

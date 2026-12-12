@@ -240,9 +240,8 @@ implement Digest : Sha512 {
       self._buffer[self._buffered] = @as(char, bit_length >> length_shift);
       self._buffered += 1;
 
-      if (length_shift == 0) {
+      if (length_shift == 0)
         break;
-      }
 
       length_shift -= 8;
     }
@@ -260,9 +259,8 @@ implement Digest : Sha512 {
         out[word * 8 + byte] = @as(char, value >> shift);
         byte += 1;
 
-        if (shift == 0) {
+        if (shift == 0)
           break;
-        }
 
         shift -= 8;
       }
@@ -377,9 +375,8 @@ implement Digest : Sha384 {
       self._buffer[self._buffered] = @as(char, bit_length >> length_shift);
       self._buffered += 1;
 
-      if (length_shift == 0) {
+      if (length_shift == 0)
         break;
-      }
 
       length_shift -= 8;
     }
@@ -397,9 +394,8 @@ implement Digest : Sha384 {
         out[word * 8 + byte] = @as(char, value >> shift);
         byte += 1;
 
-        if (shift == 0) {
+        if (shift == 0)
           break;
-        }
 
         shift -= 8;
       }

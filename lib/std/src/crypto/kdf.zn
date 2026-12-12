@@ -19,18 +19,16 @@ fn le32(data: []const char, at: usize) u32 {
 }
 
 pub fn hkdf_sha256(salt: []const char, ikm: []const char, info: []const char, out: []char) void {
-  if (out.len > 255 * 32) {
+  if (out.len > 255 * 32)
     @panic("hkdf output is longer than 255 sha256 blocks");
-  }
 
   const zeros: [32]char = {'\0'; 32};
   let prk: [32]char = {'\0'; 32};
 
-  if (salt.len == 0) {
+  if (salt.len == 0)
     prk = HmacSha256.digest(zeros[0..32], ikm);
-  } else {
+  else
     prk = HmacSha256.digest(salt, ikm);
-  }
 
   let prev: [32]char = {'\0'; 32};
   const blocks = (out.len + 31) / 32;
@@ -40,9 +38,8 @@ pub fn hkdf_sha256(salt: []const char, ikm: []const char, info: []const char, ou
     const counter: [1]char = {@as(char, i)};
     let mac = HmacSha256.new(prk[0..32]);
 
-    if (i > 1) {
+    if (i > 1)
       mac.update(prev[0..32]);
-    }
 
     mac.update(info);
     mac.update(counter[0..1]);
@@ -51,9 +48,8 @@ pub fn hkdf_sha256(salt: []const char, ikm: []const char, info: []const char, ou
     const start = (i - 1) * 32;
     let take = out.len - start;
 
-    if (take > 32) {
+    if (take > 32)
       take = 32;
-    }
 
     @memcpy(out[start..start + take], prev[0..take]);
     i += 1;
@@ -66,9 +62,8 @@ pub fn pbkdf2_sha256(
   iterations: u32,
   out: []char,
 ) void {
-  if (iterations == 0) {
+  if (iterations == 0)
     @panic("pbkdf2 needs at least one iteration");
-  }
 
   const blocks = (out.len + 31) / 32;
   let i: usize = 1;
@@ -99,9 +94,8 @@ pub fn pbkdf2_sha256(
     const start = (i - 1) * 32;
     let take = out.len - start;
 
-    if (take > 32) {
+    if (take > 32)
       take = 32;
-    }
 
     @memcpy(out[start..start + take], t[0..take]);
     i += 1;
@@ -167,13 +161,11 @@ pub fn scrypt(
   p: u32,
   out: []char,
 ) void {
-  if (n < 2 || (n & n - 1) != 0) {
+  if (n < 2 || (n & n - 1) != 0)
     @panic("scrypt needs a power-of-two cost above 1");
-  }
 
-  if (r == 0 || p == 0) {
+  if (r == 0 || p == 0)
     @panic("scrypt needs nonzero block and parallelism factors");
-  }
 
   const block = 128 * @as(usize, r);
   const total = @as(usize, p) * block;

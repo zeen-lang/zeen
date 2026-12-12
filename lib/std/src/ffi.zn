@@ -42,9 +42,8 @@ implement CString {
     let i: usize = 0;
 
     while (i < s.len) {
-      if (s.ptr[i] == '\0') {
+      if (s.ptr[i] == '\0')
         return Option.None;
-      }
 
       i += 1;
     }

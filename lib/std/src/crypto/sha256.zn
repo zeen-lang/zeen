@@ -214,9 +214,8 @@ implement Digest : Sha256 {
       self._buffer[self._buffered] = @as(char, bit_length >> shift);
       self._buffered += 1;
 
-      if (shift == 0) {
+      if (shift == 0)
         break;
-      }
 
       shift -= 8;
     }
@@ -335,9 +334,8 @@ implement Digest : Sha224 {
       self._buffer[self._buffered] = @as(char, bit_length >> shift);
       self._buffered += 1;
 
-      if (shift == 0) {
+      if (shift == 0)
         break;
-      }
 
       shift -= 8;
     }

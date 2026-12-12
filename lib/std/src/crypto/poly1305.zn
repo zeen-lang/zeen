@@ -26,9 +26,8 @@ pub struct Poly1305 {
 
 implement Poly1305 {
   pub fn new(key: []const char) Self {
-    if (key.len != 32) {
+    if (key.len != 32)
       @panic("poly1305 needs a 32-byte key");
-    }
 
     let r: [16]char = {'\0'; 16};
     let i: usize = 0;

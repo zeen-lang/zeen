@@ -36,9 +36,8 @@ implement[T] Mutex[T] {
       InitializeCriticalSection(&m.os);
     } else {
       const rc = pthread_mutex_init(&m.os, nullptr);
-      if (rc != 0) {
+      if (rc != 0)
         @panic("mutex init failed");
-      }
     }
 
     return m;
@@ -50,9 +49,8 @@ implement[T] Mutex[T] {
       EnterCriticalSection(&self.os);
     } else {
       const rc = pthread_mutex_lock(&self.os);
-      if (rc != 0) {
+      if (rc != 0)
         @panic("mutex lock failed");
-      }
     }
 
     return MutexGuard { .lock = &self.os, .got = &self.data };
@@ -62,17 +60,14 @@ implement[T] Mutex[T] {
   pub fn try_lock(*self) Option[MutexGuard[T]] {
     @os[windows] {
       let ok = TryEnterCriticalSection(&self.os);
-      if (ok == 0) {
+      if (ok == 0)
         return Option.None;
-      }
     } else {
       let rc = pthread_mutex_trylock(&self.os);
-      if (rc == EBUSY) {
+      if (rc == EBUSY)
         return Option.None;
-      }
-      if (rc != 0) {
+      if (rc != 0)
         @panic("mutex try_lock failed");
-      }
     }
 
     return Option.Some(MutexGuard { .lock = &self.os, .got = &self.data });
@@ -94,9 +89,8 @@ implement[T] Mutex[T] {
 
 implement[T] Drop : Mutex[T] {
   fn drop(self) {
-    if (!self.open) {
+    if (!self.open)
       return;
-    }
 
     @os[windows] {
       DeleteCriticalSection(&self.os);
@@ -162,9 +156,8 @@ implement[T] RwLock[T] {
       let m = RwLock { .os = @uninit(), .data = value, .open = true };
       let rc = pthread_rwlock_init(&m.os, nullptr);
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("rwlock init failed");
-      }
 
       return m;
     }
@@ -177,9 +170,8 @@ implement[T] RwLock[T] {
     } else {
       let rc = pthread_rwlock_rdlock(&self.os);
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("rwlock read failed");
-      }
     }
 
     return RwReadGuard { .lock = &self.os, .got = &self.data };
@@ -190,19 +182,16 @@ implement[T] RwLock[T] {
     @os[windows] {
       let ok = TryAcquireSRWLockShared(&self.os);
 
-      if (ok == 0) {
+      if (ok == 0)
         return Option.None;
-      }
     } else {
       let rc = pthread_rwlock_tryrdlock(&self.os);
 
-      if (rc == EBUSY) {
+      if (rc == EBUSY)
         return Option.None;
-      }
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("rwlock try_read failed");
-      }
     }
 
     return Option.Some(RwReadGuard { .lock = &self.os, .got = &self.data });
@@ -215,9 +204,8 @@ implement[T] RwLock[T] {
     } else {
       let rc = pthread_rwlock_wrlock(&self.os);
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("rwlock write failed");
-      }
     }
 
     return RwWriteGuard { .lock = &self.os, .got = &self.data };
@@ -228,19 +216,16 @@ implement[T] RwLock[T] {
     @os[windows] {
       let ok = TryAcquireSRWLockExclusive(&self.os);
 
-      if (ok == 0) {
+      if (ok == 0)
         return Option.None;
-      }
     } else {
       let rc = pthread_rwlock_trywrlock(&self.os);
 
-      if (rc == EBUSY) {
+      if (rc == EBUSY)
         return Option.None;
-      }
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("rwlock try_write failed");
-      }
     }
 
     return Option.Some(RwWriteGuard { .lock = &self.os, .got = &self.data });
@@ -260,9 +245,8 @@ implement[T] RwLock[T] {
 
 implement[T] Drop : RwLock[T] {
   fn drop(self) {
-    if (!self.open) {
+    if (!self.open)
       return;
-    }
 
     @os[windows] {} else {
       let _ = pthread_rwlock_destroy(&self.os);
@@ -478,9 +462,8 @@ implement Once {
   pub fn call_once[F: CallableOnce() void](*self, f: F) {
     const guard = self.state.lock();
 
-    if (*guard) {
+    if (*guard)
       return;
-    }
 
     f();
     *guard = true;
@@ -500,9 +483,8 @@ implement Condvar {
     } else {
       const rc = pthread_cond_init(&cond.os, nullptr);
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("condvar init failed");
-      }
     }
 
     return cond;
@@ -514,9 +496,8 @@ implement Condvar {
     } else {
       const rc = pthread_cond_wait(&self.os, guard.lock);
 
-      if (rc != 0) {
+      if (rc != 0)
         @panic("condvar wait failed");
-      }
     }
   }
 
@@ -561,9 +542,8 @@ pub struct Channel[T] {
 
 implement[T] Channel[T] {
   pub fn new(capacity: usize) Self {
-    if (capacity == 0) {
+    if (capacity == 0)
       @panic("channel capacity must be positive");
-    }
 
     const state: ChannelState[
       T,
@@ -591,9 +571,8 @@ implement[T] Channel[T] {
       self.not_full.wait(&guard);
     }
 
-    if (state.closed) {
+    if (state.closed)
       return false;
-    }
 
     state.items.push_back(value);
     self.not_empty.notify_one();
@@ -609,9 +588,8 @@ implement[T] Channel[T] {
       self.not_empty.wait(&guard);
     }
 
-    if (state.items.len() == 0) {
+    if (state.items.len() == 0)
       return Option.None;
-    }
 
     const value = state.items.pop_front().unwrap();
 
@@ -624,9 +602,8 @@ implement[T] Channel[T] {
     let guard = self.state.lock();
     let state = guard.data();
 
-    if (state.closed || state.items.len() >= state.capacity) {
+    if (state.closed || state.items.len() >= state.capacity)
       return false;
-    }
 
     state.items.push_back(value);
     self.not_empty.notify_one();
@@ -638,9 +615,8 @@ implement[T] Channel[T] {
     let guard = self.state.lock();
     let state = guard.data();
 
-    if (state.items.len() == 0) {
+    if (state.items.len() == 0)
       return Option.None;
-    }
 
     const value = state.items.pop_front().unwrap();
 

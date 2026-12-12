@@ -46,9 +46,8 @@ implement JsonValue {
 
     const parsed = parser.parse_value(0)?;
     parser.skip_ws();
-    if (parser.pos != text.len) {
+    if (parser.pos != text.len)
       return Result.Err(JsonError { .kind = JsonErrorKind.TrailingData, .pos = parser.pos });
-    }
 
     return Result.Ok(parsed);
   }
@@ -78,9 +77,8 @@ implement JsonValue {
 
   fn at_index(items: *const List[JsonValue], index: usize) Option[*const JsonValue] {
     const found = items.get_ptr(index);
-    if (found.is_none()) {
+    if (found.is_none())
       return Option.None;
-    }
     const slot: *const JsonValue = found.unwrap();
     return Option.Some(slot);
   }
@@ -161,27 +159,24 @@ implement JsonValue {
   /// Integer value, `None` when the text is no integer.
   pub fn as_i64(*const self) Option[i64] {
     const text = self.as_num();
-    if (text.is_none()) {
+    if (text.is_none())
       return Option.None;
-    }
     return text.unwrap().parse_i64();
   }
 
   /// Unsigned integer value, `None` when the text is no integer.
   pub fn as_u64(*const self) Option[u64] {
     const text = self.as_num();
-    if (text.is_none()) {
+    if (text.is_none())
       return Option.None;
-    }
     return text.unwrap().parse_u64();
   }
 
   /// Floating point value, `None` when the text is no number.
   pub fn as_f64(*const self) Option[f64] {
     const text = self.as_num();
-    if (text.is_none()) {
+    if (text.is_none())
       return Option.None;
-    }
     return text.unwrap().parse_f64();
   }
 
@@ -199,11 +194,10 @@ implement JsonValue {
       .Null => {
         out.push_str("null");
       },
-      .Bool(value) => if (value) {
-        out.push_str("true");
-      } else {
-        out.push_str("false");
-      },
+      .Bool(value) => if (value)
+        out.push_str("true")
+      else
+        out.push_str("false"),
       .Num(&text) => {
         text.display(out);
       },
@@ -214,9 +208,8 @@ implement JsonValue {
         out.push('[');
         let i: usize = 0;
         while (i < items.len()) {
-          if (i != 0) {
+          if (i != 0)
             out.push(',');
-          }
           const elem = items.get_ptr(i).unwrap();
           elem.write_into(out);
           i += 1;
@@ -295,9 +288,8 @@ implement JsonObject {
 
   /// Stores the value and keeps the key order.
   pub fn insert(*self, key: String, value: JsonValue) {
-    if (!self.map.contains_key(&key)) {
+    if (!self.map.contains_key(&key))
       self.keys.push(key.clone());
-    }
     let _ = self.map.insert(key, value);
   }
 
@@ -328,9 +320,8 @@ implement JsonObject {
     out.push('{');
     let i: usize = 0;
     while (i < self.keys.len()) {
-      if (i != 0) {
+      if (i != 0)
         out.push(',');
-      }
       const key = self.key_at(i);
       JsonValue.write_string(out, key);
       out.push(':');
@@ -349,17 +340,15 @@ struct JsonParser {
 
 implement JsonParser {
   fn peek(*const self) Option[char] {
-    if (self.pos >= self.text.len) {
+    if (self.pos >= self.text.len)
       return Option.None;
-    }
     return Option.Some(self.text[self.pos]);
   }
 
   fn peek_is(*const self, want: char) bool {
     const c = self.peek();
-    if (c.is_none()) {
+    if (c.is_none())
       return false;
-    }
     return c.unwrap() == want;
   }
 
@@ -379,52 +368,42 @@ implement JsonParser {
   pub fn skip_ws(*self) {
     while (self.pos < self.text.len) {
       const ch = self.text[self.pos];
-      if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') {
-        self.bump();
-      } else {
+      if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r')
+        self.bump()
+      else
         return;
-      }
     }
   }
 
   /// Parses one value at the current position.
   pub fn parse_value(*self, depth: usize) Result[JsonValue, JsonError] {
-    if (depth > MaxJsonDepth) {
+    if (depth > MaxJsonDepth)
       return Result.Err(JsonError { .kind = JsonErrorKind.DepthExceeded, .pos = self.pos });
-    }
 
     self.skip_ws();
     const head = self.peek();
-    if (head.is_none()) {
+    if (head.is_none())
       return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedEnd, .pos = self.pos });
-    }
 
     const ch = head.unwrap();
-    if (ch == '{') {
+    if (ch == '{')
       return self.parse_object(depth);
-    }
-    if (ch == '[') {
+    if (ch == '[')
       return self.parse_array(depth);
-    }
     if (ch == '"') {
       const text = self.parse_string();
-      if (text.is_err()) {
+      if (text.is_err())
         return Result.Err(text.unwrap_err());
-      }
       return Result.Ok(JsonValue.Str(text.unwrap()));
     }
-    if (ch == 't') {
+    if (ch == 't')
       return self.parse_literal("true", JsonValue.Bool(true));
-    }
-    if (ch == 'f') {
+    if (ch == 'f')
       return self.parse_literal("false", JsonValue.Bool(false));
-    }
-    if (ch == 'n') {
+    if (ch == 'n')
       return self.parse_literal("null", JsonValue.Null);
-    }
-    if (ch == '-' || JsonParser.is_digit(ch)) {
+    if (ch == '-' || JsonParser.is_digit(ch))
       return self.parse_number();
-    }
 
     return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedChar, .pos = self.pos });
   }
@@ -433,9 +412,8 @@ implement JsonParser {
     let i: usize = 0;
     while (i < word.len) {
       const c = self.peek();
-      if (c.is_none() || c.unwrap() != word[i]) {
+      if (c.is_none() || c.unwrap() != word[i])
         return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedChar, .pos = self.pos });
-      }
       self.bump();
       i += 1;
     }
@@ -447,28 +425,24 @@ implement JsonParser {
     let out = List#[JsonValue].new();
 
     self.skip_ws();
-    if (self.bump_if(']')) {
+    if (self.bump_if(']'))
       return Result.Ok(JsonValue.Array(out));
-    }
 
     while (self.pos < self.text.len) {
       const item = self.parse_value(depth + 1);
-      if (item.is_err()) {
+      if (item.is_err())
         return Result.Err(item.unwrap_err());
-      }
       out.push(item.unwrap());
 
       self.skip_ws();
       if (self.bump_if(',')) {
         self.skip_ws();
-        if (self.bump_if(']')) {
+        if (self.bump_if(']'))
           return Result.Ok(JsonValue.Array(out));
-        }
         continue;
       }
-      if (self.bump_if(']')) {
+      if (self.bump_if(']'))
         return Result.Ok(JsonValue.Array(out));
-      }
       return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedChar, .pos = self.pos });
     }
 
@@ -480,44 +454,37 @@ implement JsonParser {
     let out = JsonObject.new();
 
     self.skip_ws();
-    if (self.bump_if('}')) {
+    if (self.bump_if('}'))
       return Result.Ok(JsonValue.Object(out));
-    }
 
     while (self.pos < self.text.len) {
       self.skip_ws();
-      if (!self.peek_is('"')) {
+      if (!self.peek_is('"'))
         return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedChar, .pos = self.pos });
-      }
       const key = self.parse_string();
-      if (key.is_err()) {
+      if (key.is_err())
         return Result.Err(key.unwrap_err());
-      }
 
       self.skip_ws();
-      if (!self.peek_is(':')) {
+      if (!self.peek_is(':'))
         return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedChar, .pos = self.pos });
-      }
       self.bump();
       self.skip_ws();
 
       const value = self.parse_value(depth + 1);
-      if (value.is_err()) {
+      if (value.is_err())
         return Result.Err(value.unwrap_err());
-      }
       out.insert(key.unwrap(), value.unwrap());
 
       self.skip_ws();
       if (self.bump_if(',')) {
         self.skip_ws();
-        if (self.bump_if('}')) {
+        if (self.bump_if('}'))
           return Result.Ok(JsonValue.Object(out));
-        }
         continue;
       }
-      if (self.bump_if('}')) {
+      if (self.bump_if('}'))
         return Result.Ok(JsonValue.Object(out));
-      }
       return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedChar, .pos = self.pos });
     }
 
@@ -538,16 +505,14 @@ implement JsonParser {
       if (@as(u32, ch) == 92) {
         self.bump();
         const esc = self.parse_escape();
-        if (esc.is_err()) {
+        if (esc.is_err())
           return Result.Err(esc.unwrap_err());
-        }
         out.push_rune(esc.unwrap());
         continue;
       }
 
-      if (@as(u32, ch) < 32) {
+      if (@as(u32, ch) < 32)
         return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedChar, .pos = self.pos });
-      }
 
       out.push(ch);
       self.bump();
@@ -558,78 +523,61 @@ implement JsonParser {
 
   fn parse_escape(*self) Result[Rune, JsonError] {
     const head = self.peek();
-    if (head.is_none()) {
+    if (head.is_none())
       return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedEnd, .pos = self.pos });
-    }
 
     const ch = head.unwrap();
     self.bump();
 
-    if (ch == '"') {
+    if (ch == '"')
       return Result.Ok(Rune.from_u32_unchecked(@as(u32, ch)));
-    }
-    if (ch == @as(char, 92)) {
+    if (ch == @as(char, 92))
       return Result.Ok(Rune.from_u32_unchecked(@as(u32, ch)));
-    }
-    if (ch == '/') {
+    if (ch == '/')
       return Result.Ok(Rune.from_u32_unchecked(@as(u32, ch)));
-    }
-    if (ch == 'b') {
+    if (ch == 'b')
       return Result.Ok(Rune.from_u32_unchecked(8));
-    }
-    if (ch == 'f') {
+    if (ch == 'f')
       return Result.Ok(Rune.from_u32_unchecked(12));
-    }
-    if (ch == 'n') {
+    if (ch == 'n')
       return Result.Ok(Rune.from_u32_unchecked(10));
-    }
-    if (ch == 'r') {
+    if (ch == 'r')
       return Result.Ok(Rune.from_u32_unchecked(13));
-    }
-    if (ch == 't') {
+    if (ch == 't')
       return Result.Ok(Rune.from_u32_unchecked(9));
-    }
-    if (ch == 'u') {
+    if (ch == 'u')
       return self.parse_unicode();
-    }
     return Result.Err(JsonError { .kind = JsonErrorKind.InvalidEscape, .pos = self.pos });
   }
 
   fn parse_unicode(*self) Result[Rune, JsonError] {
     const hi = self.parse_hex4();
-    if (hi.is_err()) {
+    if (hi.is_err())
       return Result.Err(hi.unwrap_err());
-    }
     const high = hi.unwrap();
 
-    if (high < SurrogateMin || high > SurrogateMax) {
+    if (high < SurrogateMin || high > SurrogateMax)
       return Result.Ok(Rune.from_u32_unchecked(high));
-    }
-    if (high > SurrogateHighMax) {
+    if (high > SurrogateHighMax)
       return Result.Err(JsonError { .kind = JsonErrorKind.InvalidEscape, .pos = self.pos });
-    }
 
     const slash = self.peek();
-    if (slash.is_none() || slash.unwrap() != @as(char, 92)) {
+    if (slash.is_none() || slash.unwrap() != @as(char, 92))
       return Result.Err(JsonError { .kind = JsonErrorKind.InvalidEscape, .pos = self.pos });
-    }
     self.bump();
 
     const marker = self.peek();
-    if (marker.is_none() || marker.unwrap() != 'u') {
+    if (marker.is_none() || marker.unwrap() != 'u')
       return Result.Err(JsonError { .kind = JsonErrorKind.InvalidEscape, .pos = self.pos });
-    }
     self.bump();
 
     const lo = self.parse_hex4();
-    if (lo.is_err()) {
+    if (lo.is_err())
       return Result.Err(lo.unwrap_err());
-    }
     const low = lo.unwrap();
 
-    if (low < SurrogateLowMin || low > SurrogateMax) {
+    if (low < SurrogateLowMin || low > SurrogateMax)
       return Result.Err(JsonError { .kind = JsonErrorKind.InvalidEscape, .pos = self.pos });
-    }
 
     const value = 0x10000 + (high - SurrogateMin << 10) + (low - SurrogateLowMin);
 
@@ -641,13 +589,11 @@ implement JsonParser {
     let i: i32 = 0;
     while (i < 4) {
       const head = self.peek();
-      if (head.is_none()) {
+      if (head.is_none())
         return Result.Err(JsonError { .kind = JsonErrorKind.UnexpectedEnd, .pos = self.pos });
-      }
       const digit = JsonParser.hex_value(head.unwrap());
-      if (digit.is_none()) {
+      if (digit.is_none())
         return Result.Err(JsonError { .kind = JsonErrorKind.InvalidEscape, .pos = self.pos });
-      }
       value = value * 16 + digit.unwrap();
       self.bump();
       i += 1;
@@ -657,44 +603,36 @@ implement JsonParser {
 
   fn hex_value(c: char) Option[u32] {
     const code = @as(u32, c);
-    if (code >= @as(u32, '0') && code <= @as(u32, '9')) {
+    if (code >= @as(u32, '0') && code <= @as(u32, '9'))
       return Option.Some(code - @as(u32, '0'));
-    }
-    if (code >= @as(u32, 'a') && code <= @as(u32, 'f')) {
+    if (code >= @as(u32, 'a') && code <= @as(u32, 'f'))
       return Option.Some(code - @as(u32, 'a') + 10);
-    }
-    if (code >= @as(u32, 'A') && code <= @as(u32, 'F')) {
+    if (code >= @as(u32, 'A') && code <= @as(u32, 'F'))
       return Option.Some(code - @as(u32, 'A') + 10);
-    }
     return Option.None;
   }
 
   fn parse_number(*self) Result[JsonValue, JsonError] {
     const start = self.pos;
 
-    if (self.peek_is('-')) {
+    if (self.peek_is('-'))
       self.bump();
-    }
 
-    if (!self.take_int_part()) {
+    if (!self.take_int_part())
       return Result.Err(JsonError { .kind = JsonErrorKind.InvalidNumber, .pos = start });
-    }
 
     if (self.bump_if('.')) {
-      if (!self.take_digits()) {
+      if (!self.take_digits())
         return Result.Err(JsonError { .kind = JsonErrorKind.InvalidNumber, .pos = start });
-      }
     }
 
     const mark = self.peek();
     if (mark.is_some() && (mark.unwrap() == 'e' || mark.unwrap() == 'E')) {
       self.bump();
-      if (self.peek_is('-') || self.peek_is('+')) {
+      if (self.peek_is('-') || self.peek_is('+'))
         self.bump();
-      }
-      if (!self.take_digits()) {
+      if (!self.take_digits())
         return Result.Err(JsonError { .kind = JsonErrorKind.InvalidNumber, .pos = start });
-      }
     }
 
     return Result.Ok(JsonValue.Num(String.from(self.text[start..self.pos])));
@@ -702,9 +640,8 @@ implement JsonParser {
 
   fn take_int_part(*self) bool {
     const c = self.peek();
-    if (c.is_none()) {
+    if (c.is_none())
       return false;
-    }
     if (c.unwrap() == '0') {
       self.bump();
       return true;
@@ -716,9 +653,8 @@ implement JsonParser {
     const start = self.pos;
     while (self.pos < self.text.len) {
       const c = self.text[self.pos];
-      if (!JsonParser.is_digit(c)) {
+      if (!JsonParser.is_digit(c))
         break;
-      }
       self.bump();
     }
     return self.pos > start;
@@ -769,9 +705,8 @@ implement JsonObjectWriter {
 
   /// Writes a member name.
   pub fn field(*self, name: []const char) {
-    if (!self.first) {
+    if (!self.first)
       self.out.push(',');
-    }
     self.first = false;
     JsonValue.write_text(self.out, name);
     self.out.push(':');
@@ -809,11 +744,10 @@ implement Json {
 
 implement JsonEncode : builtin bool {
   fn encode_json(*const self, out: *String) {
-    if (*self) {
-      out.push_str("true");
-    } else {
+    if (*self)
+      out.push_str("true")
+    else
       out.push_str("false");
-    }
   }
 }
 
@@ -927,9 +861,8 @@ implement[T: JsonEncode] JsonEncode : List[T] {
     out.push('[');
     let i: usize = 0;
     while (i < self.len()) {
-      if (i != 0) {
+      if (i != 0)
         out.push(',');
-      }
       const item = self.get_ptr(i).unwrap();
       item.encode_json(out);
       i += 1;
@@ -941,9 +874,8 @@ implement[T: JsonEncode] JsonEncode : List[T] {
 implement JsonDecode : builtin bool {
   fn decode_json(value: *const JsonValue) Result[bool, JsonError] {
     const found = value.as_bool();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(found.unwrap());
   }
 }
@@ -951,13 +883,11 @@ implement JsonDecode : builtin bool {
 implement JsonDecode : builtin i8 {
   fn decode_json(value: *const JsonValue) Result[i8, JsonError] {
     const found = value.as_i64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
-    if (number < -128 || number > 127) {
+    if (number < -128 || number > 127)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(i8, number));
   }
 }
@@ -965,13 +895,11 @@ implement JsonDecode : builtin i8 {
 implement JsonDecode : builtin i16 {
   fn decode_json(value: *const JsonValue) Result[i16, JsonError] {
     const found = value.as_i64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
-    if (number < -32768 || number > 32767) {
+    if (number < -32768 || number > 32767)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(i16, number));
   }
 }
@@ -979,13 +907,11 @@ implement JsonDecode : builtin i16 {
 implement JsonDecode : builtin i32 {
   fn decode_json(value: *const JsonValue) Result[i32, JsonError] {
     const found = value.as_i64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
-    if (number < -2147483648 || number > 2147483647) {
+    if (number < -2147483648 || number > 2147483647)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(i32, number));
   }
 }
@@ -993,9 +919,8 @@ implement JsonDecode : builtin i32 {
 implement JsonDecode : builtin i64 {
   fn decode_json(value: *const JsonValue) Result[i64, JsonError] {
     const found = value.as_i64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(found.unwrap());
   }
 }
@@ -1003,14 +928,12 @@ implement JsonDecode : builtin i64 {
 implement JsonDecode : builtin isize {
   fn decode_json(value: *const JsonValue) Result[isize, JsonError] {
     const found = value.as_i64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
     const limit = @as(i64, @as(isize, 0) - 1);
-    if (number < -limit - 1 || number > limit) {
+    if (number < -limit - 1 || number > limit)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(isize, number));
   }
 }
@@ -1018,13 +941,11 @@ implement JsonDecode : builtin isize {
 implement JsonDecode : builtin u8 {
   fn decode_json(value: *const JsonValue) Result[u8, JsonError] {
     const found = value.as_u64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
-    if (number > 255) {
+    if (number > 255)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(u8, number));
   }
 }
@@ -1032,13 +953,11 @@ implement JsonDecode : builtin u8 {
 implement JsonDecode : builtin u16 {
   fn decode_json(value: *const JsonValue) Result[u16, JsonError] {
     const found = value.as_u64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
-    if (number > 65535) {
+    if (number > 65535)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(u16, number));
   }
 }
@@ -1046,13 +965,11 @@ implement JsonDecode : builtin u16 {
 implement JsonDecode : builtin u32 {
   fn decode_json(value: *const JsonValue) Result[u32, JsonError] {
     const found = value.as_u64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
-    if (number > 4294967295) {
+    if (number > 4294967295)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(u32, number));
   }
 }
@@ -1060,9 +977,8 @@ implement JsonDecode : builtin u32 {
 implement JsonDecode : builtin u64 {
   fn decode_json(value: *const JsonValue) Result[u64, JsonError] {
     const found = value.as_u64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(found.unwrap());
   }
 }
@@ -1070,14 +986,12 @@ implement JsonDecode : builtin u64 {
 implement JsonDecode : builtin usize {
   fn decode_json(value: *const JsonValue) Result[usize, JsonError] {
     const found = value.as_u64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
     const limit = @as(u64, @as(usize, 0) - 1);
-    if (number > limit) {
+    if (number > limit)
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(@as(usize, number));
   }
 }
@@ -1085,13 +999,11 @@ implement JsonDecode : builtin usize {
 implement JsonDecode : builtin f32 {
   fn decode_json(value: *const JsonValue) Result[f32, JsonError] {
     const found = value.as_f64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = @as(f32, found.unwrap());
-    if (!number.is_finite()) {
+    if (!number.is_finite())
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(number);
   }
 }
@@ -1099,13 +1011,11 @@ implement JsonDecode : builtin f32 {
 implement JsonDecode : builtin f64 {
   fn decode_json(value: *const JsonValue) Result[f64, JsonError] {
     const found = value.as_f64();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     const number = found.unwrap();
-    if (!number.is_finite()) {
+    if (!number.is_finite())
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(number);
   }
 }
@@ -1113,38 +1023,33 @@ implement JsonDecode : builtin f64 {
 implement JsonDecode : String {
   fn decode_json(value: *const JsonValue) Result[String, JsonError] {
     const found = value.as_str();
-    if (found.is_none()) {
+    if (found.is_none())
       return Result.Err(JsonError.type_mismatch());
-    }
     return Result.Ok(found.unwrap());
   }
 }
 
 implement[T: JsonDecode] JsonDecode : Option[T] {
   fn decode_json(value: *const JsonValue) Result[Option[T], JsonError] {
-    if (value.is_null()) {
+    if (value.is_null())
       return Result.Ok(Option.None);
-    }
     const inner = T.decode_json(value);
-    if (inner.is_err()) {
+    if (inner.is_err())
       return Result.Err(inner.unwrap_err());
-    }
     return Result.Ok(Option.Some(inner.unwrap()));
   }
 }
 
 implement[T: JsonDecode] JsonDecode : List[T] {
   fn decode_json(value: *const JsonValue) Result[List[T], JsonError] {
-    if (!value.is_array()) {
+    if (!value.is_array())
       return Result.Err(JsonError.type_mismatch());
-    }
     let out = List#[T].new();
     let i: usize = 0;
     while (i < value.len()) {
       const item = T.decode_json(value.at(i).unwrap());
-      if (item.is_err()) {
+      if (item.is_err())
         return Result.Err(item.unwrap_err());
-      }
       out.push(item.unwrap());
       i += 1;
     }

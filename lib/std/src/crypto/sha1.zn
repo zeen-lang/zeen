@@ -144,9 +144,8 @@ implement Digest : Sha1 {
       self._buffer[self._buffered] = @as(char, bit_length >> shift);
       self._buffered += 1;
 
-      if (shift == 0) {
+      if (shift == 0)
         break;
-      }
 
       shift -= 8;
     }

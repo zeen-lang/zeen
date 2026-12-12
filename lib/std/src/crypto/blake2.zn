@@ -251,9 +251,8 @@ fn compress_b(h: *[8]u64, block: []const u8, t: u64, last: bool) {
   }
 
   v[12] = v[12] ^ t;
-  if (last) {
+  if (last)
     v[14] = v[14] ^ all;
-  }
 
   let round: usize = 0;
   while (round < 12) {
@@ -305,9 +304,8 @@ fn compress_s(h: *[8]u32, block: []const u8, t: u64, last: bool) {
 
   v[12] = v[12] ^ @as(u32, t & 0xFFFFFFFF);
   v[13] = v[13] ^ @as(u32, t >> 32);
-  if (last) {
+  if (last)
     v[14] = v[14] ^ all;
-  }
 
   let round: usize = 0;
   while (round < 10) {

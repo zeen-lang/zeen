@@ -70,24 +70,21 @@ implement Headers {
 fn lower_byte(c: char) char {
   const v = @as(u32, c);
 
-  if (v >= @as(u32, 'A') && v <= @as(u32, 'Z')) {
+  if (v >= @as(u32, 'A') && v <= @as(u32, 'Z'))
     return @as(char, v + 32);
-  }
 
   return c;
 }
 
 fn header_name_eq(a: *const String, b: []const char) bool {
-  if (a.len() != b.len) {
+  if (a.len() != b.len)
     return false;
-  }
 
   let i: usize = 0;
 
   while (i < b.len) {
-    if (lower_byte(a.get(i).unwrap()) != lower_byte(b.ptr[i])) {
+    if (lower_byte(a.get(i).unwrap()) != lower_byte(b.ptr[i]))
       return false;
-    }
 
     i += 1;
   }
@@ -771,21 +768,18 @@ implement Client {
   ) Result[ClientResponse, IoError] {
     const parsed = Url.parse(url);
 
-    if (parsed.is_none()) {
+    if (parsed.is_none())
       return Result.Err(IoError.new(IoErrorKind.InvalidInput, "bad url"));
-    }
 
     const target = parsed.unwrap();
 
-    if (!is_http_scheme(target.scheme())) {
+    if (!is_http_scheme(target.scheme()))
       return Result.Err(IoError.new(IoErrorKind.Unsupported, "only http is supported"));
-    }
 
-    const port = if (target.port().is_some()) {
+    const port = if (target.port().is_some())
       target.port().unwrap()
-    } else {
-      @as(u16, 80)
-    };
+    else
+      @as(u16, 80);
     const addr = SocketAddr.resolve(target.host(), port)?;
     let stream = TcpStream.connect(&addr)?;
 
@@ -800,9 +794,8 @@ implement Client {
 }
 
 fn is_http_scheme(scheme: []const char) bool {
-  if (scheme.len != 4) {
+  if (scheme.len != 4)
     return false;
-  }
 
   return lower_byte(scheme.ptr[0]) == 'h'
     && lower_byte(scheme.ptr[1]) == 't'
@@ -884,9 +877,8 @@ fn build_request(
 fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoError] {
   const split = raw.find_str("\r\n\r\n");
 
-  if (split.is_none()) {
+  if (split.is_none())
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad response"));
-  }
 
   const at = split.unwrap();
   const body_start = at + 4;
@@ -895,16 +887,14 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 
   const lines = head.split('\n');
 
-  if (lines.is_empty()) {
+  if (lines.is_empty())
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "empty response"));
-  }
 
   const status_line = String.from(lines.get_ptr(0).unwrap().trim_end());
   const parts = status_line.split(' ');
 
-  if (parts.len() < 2) {
+  if (parts.len() < 2)
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status line"));
-  }
 
   const status = parse_status(parts.get_ptr(1).unwrap())?;
   let headers = Headers.new();
@@ -914,9 +904,8 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
     const line = lines.get_ptr(i).unwrap();
     const text = line.trim_end();
 
-    if (text.len == 0) {
+    if (text.len == 0)
       break;
-    }
 
     switch (find_colon(text)) {
       .Some(colon) => {
@@ -934,11 +923,10 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
     i += 1;
   }
 
-  if (method == Method.Head || status == 204 || status == 304) {
+  if (method == Method.Head || status == 204 || status == 304)
     return Result.Ok(
       ClientResponse { .status = status, .headers = headers, ._body = String.new() },
     );
-  }
 
   let chunked = false;
   const encoding = headers.get("transfer-encoding");
@@ -946,9 +934,8 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
   if (encoding.is_some()) {
     const encoding_text = encoding.unwrap();
 
-    if (contains_ci(encoding_text.slice(..), "chunked")) {
+    if (contains_ci(encoding_text.slice(..), "chunked"))
       chunked = true;
-    }
   }
 
   if (chunked) {
@@ -962,15 +949,13 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
     const length_text = length.unwrap();
     const parsed = Fmt.parse_u64(length_text.slice(..));
 
-    if (parsed.is_none()) {
+    if (parsed.is_none())
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad content length"));
-    }
 
     const want = parsed.unwrap();
 
-    if (want > @as(u64, body_raw.len)) {
+    if (want > @as(u64, body_raw.len))
       return Result.Err(IoError.new(IoErrorKind.UnexpectedEof, "short response body"));
-    }
 
     const body = String.from(body_raw[0..@as(usize, want)]);
     return Result.Ok(ClientResponse { .status = status, .headers = headers, ._body = body });
@@ -982,9 +967,8 @@ fn parse_response(method: Method, raw: *const String) Result[ClientResponse, IoE
 }
 
 fn parse_status(text: *String) Result[u16, IoError] {
-  if (text.len() != 3) {
+  if (text.len() != 3)
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
-  }
 
   let value: u32 = 0;
   let i: usize = 0;
@@ -992,9 +976,8 @@ fn parse_status(text: *String) Result[u16, IoError] {
   while (i < 3) {
     const c = @as(u32, text.get(i).unwrap());
 
-    if (c < @as(u32, '0') || c > @as(u32, '9')) {
+    if (c < @as(u32, '0') || c > @as(u32, '9'))
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad status code"));
-    }
 
     value = value * 10 + (c - @as(u32, '0'));
     i += 1;
@@ -1010,28 +993,24 @@ fn decode_chunked(raw: []const char) Result[String, IoError] {
   while (true) {
     const line_end = find_crlf(raw, pos);
 
-    if (line_end.is_none()) {
+    if (line_end.is_none())
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk"));
-    }
 
     const line = raw[pos..line_end.unwrap()];
     const size = parse_chunk_size(line, raw.len)?;
     pos = line_end.unwrap() + 2;
 
-    if (size == 0) {
+    if (size == 0)
       break;
-    }
 
-    if (pos + size + 2 > raw.len) {
+    if (pos + size + 2 > raw.len)
       return Result.Err(IoError.new(IoErrorKind.UnexpectedEof, "short chunk"));
-    }
 
     out.push_str(raw[pos..pos + size]);
     pos += size;
 
-    if (raw.ptr[pos] != '\r' || raw.ptr[pos + 1] != '\n') {
+    if (raw.ptr[pos] != '\r' || raw.ptr[pos + 1] != '\n')
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk terminator"));
-    }
 
     pos += 2;
   }
@@ -1047,33 +1026,28 @@ fn parse_chunk_size(line: []const char, limit: usize) Result[usize, IoError] {
   while (i < line.len) {
     const c = line.ptr[i];
 
-    if (c == ';' || c == ' ' || c == '\t') {
+    if (c == ';' || c == ' ' || c == '\t')
       break;
-    }
 
     const digit = hex_value(c);
 
-    if (digit.is_none()) {
+    if (digit.is_none())
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk size"));
-    }
 
-    if (value > @as(u64, limit) / 16) {
+    if (value > @as(u64, limit) / 16)
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "chunk too large"));
-    }
 
     value = value * 16 + @as(u64, digit.unwrap());
 
-    if (value > @as(u64, limit)) {
+    if (value > @as(u64, limit))
       return Result.Err(IoError.new(IoErrorKind.InvalidData, "chunk too large"));
-    }
 
     digits += 1;
     i += 1;
   }
 
-  if (digits == 0) {
+  if (digits == 0)
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "bad chunk size"));
-  }
 
   return Result.Ok(@as(usize, value));
 }
@@ -1081,17 +1055,14 @@ fn parse_chunk_size(line: []const char, limit: usize) Result[usize, IoError] {
 fn hex_value(c: char) Option[u32] {
   const value = @as(u32, c);
 
-  if (value >= @as(u32, '0') && value <= @as(u32, '9')) {
+  if (value >= @as(u32, '0') && value <= @as(u32, '9'))
     return Option.Some(value - @as(u32, '0'));
-  }
 
-  if (value >= @as(u32, 'a') && value <= @as(u32, 'f')) {
+  if (value >= @as(u32, 'a') && value <= @as(u32, 'f'))
     return Option.Some(value - @as(u32, 'a') + 10);
-  }
 
-  if (value >= @as(u32, 'A') && value <= @as(u32, 'F')) {
+  if (value >= @as(u32, 'A') && value <= @as(u32, 'F'))
     return Option.Some(value - @as(u32, 'A') + 10);
-  }
 
   return Option.None;
 }
@@ -1100,9 +1071,8 @@ fn find_crlf(text: []const char, from: usize) Option[usize] {
   let i = from;
 
   while (i + 1 < text.len) {
-    if (text.ptr[i] == '\r' && text.ptr[i + 1] == '\n') {
+    if (text.ptr[i] == '\r' && text.ptr[i + 1] == '\n')
       return Option.Some(i);
-    }
 
     i += 1;
   }
@@ -1111,9 +1081,8 @@ fn find_crlf(text: []const char, from: usize) Option[usize] {
 }
 
 fn contains_ci(text: []const char, needle: []const char) bool {
-  if (needle.len == 0 || text.len < needle.len) {
+  if (needle.len == 0 || text.len < needle.len)
     return false;
-  }
 
   let i: usize = 0;
 
@@ -1130,9 +1099,8 @@ fn contains_ci(text: []const char, needle: []const char) bool {
       k += 1;
     }
 
-    if (same) {
+    if (same)
       return true;
-    }
 
     i += 1;
   }
@@ -1186,13 +1154,11 @@ implement HttpServer {
         },
       }
 
-      if (head.contains_str("\r\n\r\n")) {
+      if (head.contains_str("\r\n\r\n"))
         break;
-      }
 
-      if (head.len() > 8192) {
+      if (head.len() > 8192)
         return Result.Err(IoError.new(IoErrorKind.InvalidData, "header too large"));
-      }
     }
 
     return parse_request(&head, stream);
@@ -1202,9 +1168,8 @@ implement HttpServer {
 fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
   const lines = head.split('\n');
 
-  if (lines.is_empty()) {
+  if (lines.is_empty())
     return Result.Err(IoError.new(IoErrorKind.InvalidData, "empty request"));
-  }
 
   const request_line = String.from(lines.get_ptr(0).unwrap().trim_end());
   const parts = request_line.split(' ');
@@ -1235,9 +1200,8 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
       .Some(line) => {
         const text = line.trim_end();
 
-        if (text.len == 0) {
+        if (text.len == 0)
           break;
-        }
 
         switch (find_colon(text)) {
           .Some(at) => {
@@ -1305,33 +1269,26 @@ fn parse_request(head: *String, stream: *TcpStream) Result[Request, IoError] {
 }
 
 fn parse_method(token: *String) Method {
-  if (*token == String.from("GET")) {
+  if (*token == String.from("GET"))
     return Method.Get;
-  }
 
-  if (*token == String.from("POST")) {
+  if (*token == String.from("POST"))
     return Method.Post;
-  }
 
-  if (*token == String.from("PUT")) {
+  if (*token == String.from("PUT"))
     return Method.Put;
-  }
 
-  if (*token == String.from("DELETE")) {
+  if (*token == String.from("DELETE"))
     return Method.Delete;
-  }
 
-  if (*token == String.from("PATCH")) {
+  if (*token == String.from("PATCH"))
     return Method.Patch;
-  }
 
-  if (*token == String.from("HEAD")) {
+  if (*token == String.from("HEAD"))
     return Method.Head;
-  }
 
-  if (*token == String.from("OPTIONS")) {
+  if (*token == String.from("OPTIONS"))
     return Method.Options;
-  }
 
   return Method.Unknown;
 }
@@ -1340,9 +1297,8 @@ fn find_colon(s: []const char) Option[usize] {
   let i: usize = 0;
 
   while (i < s.len) {
-    if (s.ptr[i] == ':') {
+    if (s.ptr[i] == ':')
       return Option.Some(i);
-    }
 
     i += 1;
   }
@@ -1354,9 +1310,8 @@ fn trim_view(ptr: [*]const char, len: usize) []const char {
   let start: usize = 0;
 
   while (start < len) {
-    if (ptr[start] != ' ' && ptr[start] != '\t') {
+    if (ptr[start] != ' ' && ptr[start] != '\t')
       break;
-    }
 
     start += 1;
   }
@@ -1364,9 +1319,8 @@ fn trim_view(ptr: [*]const char, len: usize) []const char {
   let end = len;
 
   while (end > start) {
-    if (ptr[end - 1] != ' ' && ptr[end - 1] != '\t') {
+    if (ptr[end - 1] != ' ' && ptr[end - 1] != '\t')
       break;
-    }
 
     end -= 1;
   }
@@ -1377,9 +1331,8 @@ fn trim_view(ptr: [*]const char, len: usize) []const char {
 fn parse_digits(s: *const String) Option[usize] {
   const len = s.len();
 
-  if (len == 0) {
+  if (len == 0)
     return Option.None;
-  }
 
   const max: u64 = @as(u64, MaxRequestBodySize);
   const cutoff = max / @as(u64, 10);
@@ -1391,15 +1344,13 @@ fn parse_digits(s: *const String) Option[usize] {
   while (i < len) {
     const d = @as(u64, s.get(i).unwrap());
 
-    if (d < @as(u64, '0') || d > @as(u64, '9')) {
+    if (d < @as(u64, '0') || d > @as(u64, '9'))
       return Option.None;
-    }
 
     const digit = d - @as(u64, '0');
 
-    if (num > cutoff || num == cutoff && digit > cutlim) {
+    if (num > cutoff || num == cutoff && digit > cutlim)
       return Option.None;
-    }
 
     num = num * 10 + digit;
     i += 1;

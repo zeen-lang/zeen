@@ -37,70 +37,60 @@ implement[T] Deque[T] {
 
   /// Borrows the first item.
   pub fn front(*const self) Option[*T] {
-    if (!self._front.is_empty()) {
+    if (!self._front.is_empty())
       return self._front.get_ptr(self._front.len() - 1);
-    }
 
-    if (!self._back.is_empty()) {
+    if (!self._back.is_empty())
       return self._back.get_ptr(0);
-    }
 
     return Option.None;
   }
 
   /// Borrows the last item.
   pub fn back(*const self) Option[*T] {
-    if (!self._back.is_empty()) {
+    if (!self._back.is_empty())
       return self._back.get_ptr(self._back.len() - 1);
-    }
 
-    if (!self._front.is_empty()) {
+    if (!self._front.is_empty())
       return self._front.get_ptr(0);
-    }
 
     return Option.None;
   }
 
   /// Removes and returns the first item.
   pub fn pop_front(*self) Option[T] {
-    if (self._front.is_empty()) {
+    if (self._front.is_empty())
       self.refill_front();
-    }
 
     return self._front.pop();
   }
 
   /// Removes and returns the last item.
   pub fn pop_back(*self) Option[T] {
-    if (self._back.is_empty()) {
+    if (self._back.is_empty())
       self.refill_back();
-    }
 
     return self._back.pop();
   }
 
   /// Borrows the item at `index`.
   pub fn get(*const self, index: usize) Option[*T] {
-    if (index >= self.len()) {
+    if (index >= self.len())
       return Option.None;
-    }
 
-    if (index < self._front.len()) {
+    if (index < self._front.len())
       return self._front.get_ptr(self._front.len() - 1 - index);
-    }
 
     return self._back.get_ptr(index - self._front.len());
   }
 
   /// Borrows the item at `index` for writing.
   pub fn get_mut(*self, index: usize) Option[*T] {
-    if (index >= self.len()) {
+    if (index >= self.len())
       return Option.None;
-    }
 
-    if (index < self._front.len()) {
+    if (index < self._front.len())
       return self._front.get_ptr(self._front.len() - 1 - index);
-    }
 
     return self._back.get_ptr(index - self._front.len());
   }

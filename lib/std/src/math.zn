@@ -19,31 +19,27 @@ pub struct Math[T] {}
 implement[T: Ord] Math[T] {
   /// Smaller of two values.
   pub fn min(a: T, b: T) T {
-    if (a < b) {
+    if (a < b)
       return a;
-    }
 
     return b;
   }
 
   /// Greater of two values.
   pub fn max(a: T, b: T) T {
-    if (a > b) {
+    if (a > b)
       return a;
-    }
 
     return b;
   }
 
   /// Clamp value into `[lo, hi]`.
   pub fn clamp(value: T, lo: T, hi: T) T {
-    if (value < lo) {
+    if (value < lo)
       return lo;
-    }
 
-    if (value > hi) {
+    if (value > hi)
       return hi;
-    }
 
     return value;
   }
@@ -52,9 +48,8 @@ implement[T: Ord] Math[T] {
 implement[T: Ord + Neg] Math[T] {
   /// Absolute value.
   pub fn abs(x: T) T {
-    if (x < -x) {
+    if (x < -x)
       return -x;
-    }
 
     return x;
   }
@@ -512,9 +507,8 @@ implement Math[i32] {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * b;
-      }
 
       b = b * b;
       e = e >> 1;
@@ -525,16 +519,14 @@ implement Math[i32] {
 
   /// Greatest common divisor (always non-negative).
   pub fn gcd(a: i32, b: i32) i32 {
-    let x = if (a < 0) {
+    let x = if (a < 0)
       -a
-    } else {
-      a
-    };
-    let y = if (b < 0) {
+    else
+      a;
+    let y = if (b < 0)
       -b
-    } else {
-      b
-    };
+    else
+      b;
 
     while (y != 0) {
       const r = x % y;
@@ -547,9 +539,8 @@ implement Math[i32] {
 
   /// Least common multiple (zero if either side is zero).
   pub fn lcm(a: i32, b: i32) i32 {
-    if (a == 0 || b == 0) {
+    if (a == 0 || b == 0)
       return 0;
-    }
 
     const d = Math.gcd(a, b);
     return a / d * b;
@@ -557,13 +548,11 @@ implement Math[i32] {
 
   /// Sign of `x` as `-1`, `0` or `1`.
   pub fn signum(x: i32) i32 {
-    if (x < 0) {
+    if (x < 0)
       return -1;
-    }
 
-    if (x > 0) {
+    if (x > 0)
       return 1;
-    }
 
     return 0;
   }
@@ -577,9 +566,8 @@ implement Math[i64] {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * b;
-      }
 
       b = b * b;
       e = e >> 1;
@@ -590,16 +578,14 @@ implement Math[i64] {
 
   /// Greatest common divisor (always non-negative).
   pub fn gcd(a: i64, b: i64) i64 {
-    let x = if (a < 0) {
+    let x = if (a < 0)
       -a
-    } else {
-      a
-    };
-    let y = if (b < 0) {
+    else
+      a;
+    let y = if (b < 0)
       -b
-    } else {
-      b
-    };
+    else
+      b;
 
     while (y != 0) {
       const r = x % y;
@@ -612,9 +598,8 @@ implement Math[i64] {
 
   /// Least common multiple (zero if either side is zero).
   pub fn lcm(a: i64, b: i64) i64 {
-    if (a == 0 || b == 0) {
+    if (a == 0 || b == 0)
       return 0;
-    }
 
     const d = Math.gcd(a, b);
     return a / d * b;
@@ -622,13 +607,11 @@ implement Math[i64] {
 
   /// Sign of `x` as `-1`, `0` or `1`.
   pub fn signum(x: i64) i64 {
-    if (x < 0) {
+    if (x < 0)
       return -1;
-    }
 
-    if (x > 0) {
+    if (x > 0)
       return 1;
-    }
 
     return 0;
   }
@@ -642,9 +625,8 @@ implement Math[u32] {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * b;
-      }
 
       b = b * b;
       e = e >> 1;
@@ -669,9 +651,8 @@ implement Math[u32] {
 
   /// Least common multiple (zero if either side is zero).
   pub fn lcm(a: u32, b: u32) u32 {
-    if (a == 0 || b == 0) {
+    if (a == 0 || b == 0)
       return 0;
-    }
 
     const d = Math.gcd(a, b);
     return a / d * b;
@@ -679,9 +660,8 @@ implement Math[u32] {
 
   /// Sign of `x` as `0` or `1`.
   pub fn signum(x: u32) u32 {
-    if (x > 0) {
+    if (x > 0)
       return 1;
-    }
 
     return 0;
   }
@@ -695,9 +675,8 @@ implement Math[u64] {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * b;
-      }
 
       b = b * b;
       e = e >> 1;
@@ -722,9 +701,8 @@ implement Math[u64] {
 
   /// Least common multiple (zero if either side is zero).
   pub fn lcm(a: u64, b: u64) u64 {
-    if (a == 0 || b == 0) {
+    if (a == 0 || b == 0)
       return 0;
-    }
 
     const d = Math.gcd(a, b);
     return a / d * b;
@@ -732,9 +710,8 @@ implement Math[u64] {
 
   /// Sign of `x` as `0` or `1`.
   pub fn signum(x: u64) u64 {
-    if (x > 0) {
+    if (x > 0)
       return 1;
-    }
 
     return 0;
   }

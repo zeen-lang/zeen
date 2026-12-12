@@ -268,9 +268,8 @@ implement Digest : Md5 {
       self._buffer[self._buffered] = @as(char, bit_length >> shift);
       self._buffered += 1;
 
-      if (shift == 56) {
+      if (shift == 56)
         break;
-      }
 
       shift += 8;
     }

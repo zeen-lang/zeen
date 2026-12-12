@@ -40,9 +40,8 @@ pub struct Varint {
 
     while (i < data.len) {
       const byte = @as(u64, @as(u32, data[i]) & 255);
-      if (shift == 63 && (byte & 126) != 0) {
+      if (shift == 63 && (byte & 126) != 0)
         return Option.None;
-      }
       value |= (byte & 127) << @as(u64, shift);
       i += 1;
       if ((byte & 128) == 0) {
@@ -50,9 +49,8 @@ pub struct Varint {
         return Option.Some(value);
       }
       shift += 7;
-      if (shift > 63) {
+      if (shift > 63)
         return Option.None;
-      }
     }
 
     return Option.None;
@@ -61,12 +59,10 @@ pub struct Varint {
   /// Read unsigned LEB128 from `data` at `offset`, advancing it.
   pub fn read_u32(data: []const char, offset: *usize) Option[u32] {
     const value = Varint.read_u64(data, offset);
-    if (value.is_none()) {
+    if (value.is_none())
       return Option.None;
-    }
-    if (value.unwrap() > 4294967295) {
+    if (value.unwrap() > 4294967295)
       return Option.None;
-    }
 
     return Option.Some(@as(u32, value.unwrap()));
   }
@@ -74,9 +70,8 @@ pub struct Varint {
   /// Read zigzag LEB128 from `data` at `offset`, advancing it.
   pub fn read_i64(data: []const char, offset: *usize) Option[i64] {
     const value = Varint.read_u64(data, offset);
-    if (value.is_none()) {
+    if (value.is_none())
       return Option.None;
-    }
     const zigzag = value.unwrap();
 
     return Option.Some(@as(i64, zigzag >> 1 ^ @as(u64, 0) - (zigzag & 1)));
@@ -85,13 +80,11 @@ pub struct Varint {
   /// Read zigzag LEB128 from `data` at `offset`, advancing it.
   pub fn read_i32(data: []const char, offset: *usize) Option[i32] {
     const value = Varint.read_i64(data, offset);
-    if (value.is_none()) {
+    if (value.is_none())
       return Option.None;
-    }
     const decoded = value.unwrap();
-    if (decoded < -2147483648 || decoded > 2147483647) {
+    if (decoded < -2147483648 || decoded > 2147483647)
       return Option.None;
-    }
 
     return Option.Some(@as(i32, decoded));
   }

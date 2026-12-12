@@ -82,9 +82,8 @@ const KECCAK_RC_HI: [24]u32 = {
 };
 
 fn rotl64(x: u64, n: u64) u64 {
-  if (n == 0) {
+  if (n == 0)
     return x;
-  }
 
   return x << n | x >> 64 - n;
 }
@@ -192,9 +191,8 @@ implement Keccak {
       self._buffer[self._buffered] = @as(u8, data[i]);
       self._buffered += 1;
 
-      if (self._buffered == self._rate) {
+      if (self._buffered == self._rate)
         self.absorb_block();
-      }
 
       i += 1;
     }
@@ -239,9 +237,8 @@ implement Keccak {
         block += 1;
       }
 
-      if (written < out.len) {
+      if (written < out.len)
         keccak_f(&self._state);
-      }
     }
   }
 }

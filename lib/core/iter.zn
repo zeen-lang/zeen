@@ -60,18 +60,16 @@ pub interface Iterator {
 
   pub fn min_by(self, compare: fn(*const Item, *const Item) Ordering) Option[Item] {
     const first = self.next();
-    if (first.is_none()) {
+    if (first.is_none())
       return Option.None;
-    };
 
     let best = first.unwrap();
 
     while (true) {
       switch (self.next()) {
         .Some(item) => {
-          if (compare(&item, &best) == Ordering.Less) {
+          if (compare(&item, &best) == Ordering.Less)
             best = item;
-          };
         },
         .None => { break; },
       }
@@ -82,18 +80,16 @@ pub interface Iterator {
 
   pub fn max_by(self, compare: fn(*const Item, *const Item) Ordering) Option[Item] {
     const first = self.next();
-    if (first.is_none()) {
+    if (first.is_none())
       return Option.None;
-    };
 
     let best = first.unwrap();
 
     while (true) {
       switch (self.next()) {
         .Some(item) => {
-          if (compare(&item, &best) == Ordering.Greater) {
+          if (compare(&item, &best) == Ordering.Greater)
             best = item;
-          };
         },
         .None => { break; },
       }
@@ -107,9 +103,8 @@ pub interface Iterator {
     while (true) {
       switch (self.next()) {
         .Some(item) => {
-          if (pred(item)) {
+          if (pred(item))
             return true;
-          }
         },
         .None => { return false; },
       }
@@ -123,9 +118,8 @@ pub interface Iterator {
     while (true) {
       switch (self.next()) {
         .Some(item) => {
-          if (!pred(item)) {
+          if (!pred(item))
             return false;
-          }
         },
         .None => { return true; },
       }
@@ -155,9 +149,8 @@ pub interface Iterator {
     while (true) {
       switch (self.next()) {
         .Some(item) => {
-          if (current == index) {
+          if (current == index)
             return Option.Some(item);
-          }
 
           current += 1;
         },
@@ -252,9 +245,8 @@ implement[I: Iterator, P: Callable(I.Item) bool] Iterator : FilterIter[I, P] {
     while (true) {
       switch (self.inner.next()) {
         .Some(item) => {
-          if ((self.pred)(item)) {
+          if ((self.pred)(item))
             return Option.Some(item);
-          }
         },
         .None => { return Option.None; },
       }
@@ -274,9 +266,8 @@ implement[I: Iterator] Iterator : TakeIter[I] {
   alias Item = I.Item;
 
   fn next(*self) Option[I.Item] {
-    if (self.remaining == 0) {
+    if (self.remaining == 0)
       return Option.None;
-    }
 
     self.remaining -= 1;
 
@@ -344,9 +335,8 @@ implement[I: Iterator, J: Iterator] Iterator : ZipIter[I, J] {
   alias Item = IterPair[I.Item, J.Item];
 
   fn next(*self) Option[IterPair[I.Item, J.Item]] {
-    if (self.done) {
+    if (self.done)
       return Option.None;
-    };
 
     const first = self.first.next();
     if (first.is_none()) {
@@ -400,9 +390,8 @@ implement[I: Iterator, P: Callable(I.Item) bool] Iterator : TakeWhileIter[I, P] 
   alias Item = I.Item;
 
   fn next(*self) Option[I.Item] {
-    if (!self.active) {
+    if (!self.active)
       return Option.None;
-    };
 
     switch (self.inner.next()) {
       .Some(item) => {

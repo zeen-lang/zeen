@@ -94,33 +94,28 @@ fn chunk_output(input: []const char, counter: u64, root: bool) [16]u32 {
   let cv: [8]u32 = BLAKE3_IV;
   let blocks = (input.len + 63) / 64;
 
-  if (blocks == 0) {
+  if (blocks == 0)
     blocks = 1;
-  }
 
   let block: usize = 0;
   while (block < blocks) {
     const offset = block * 64;
     let take = input.len - offset;
 
-    if (take > 64) {
+    if (take > 64)
       take = 64;
-    }
 
     const last = block + 1 == blocks;
     let flags: u32 = 0;
 
-    if (block == 0) {
+    if (block == 0)
       flags = flags | CHUNK_START;
-    }
 
-    if (last) {
+    if (last)
       flags = flags | CHUNK_END;
-    }
 
-    if (last && root) {
+    if (last && root)
       flags = flags | ROOT;
-    }
 
     let m: [16]u32 = {0; 16};
     let i: usize = 0;
@@ -134,9 +129,8 @@ fn chunk_output(input: []const char, counter: u64, root: bool) [16]u32 {
 
     const out = compress(cv, m, counter, @as(u32, take), flags);
 
-    if (last) {
+    if (last)
       return out;
-    }
 
     i = 0;
     while (i < 8) {
@@ -173,9 +167,8 @@ fn parent_output(left: [8]u32, right: [8]u32, root: bool) [16]u32 {
 
   let flags: u32 = PARENT;
 
-  if (root) {
+  if (root)
     flags = flags | ROOT;
-  }
 
   return compress(BLAKE3_IV, m, 0, 64, flags);
 }
@@ -210,9 +203,8 @@ fn subtree_cv(input: []const char, counter: u64) [8]u32 {
 }
 
 fn root_output(input: []const char) [16]u32 {
-  if (input.len <= 1024) {
+  if (input.len <= 1024)
     return chunk_output(input, 0, true);
-  }
 
   const split = left_len(input.len);
   const left = subtree_cv(input[0..split], 0);

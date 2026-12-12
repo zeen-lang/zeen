@@ -19,17 +19,15 @@ implement DynLib {
     @os[windows] {
       const handle = LoadLibraryA(@as([*]const c_char, name.as_ptr()));
 
-      if (handle == nullptr) {
+      if (handle == nullptr)
         return Option.None;
-      }
 
       return Option.Some(Self { ._handle = @as(*void, handle) });
     } else {
       const handle = dlopen(name.as_ptr(), RTLD_NOW);
 
-      if (handle == nullptr) {
+      if (handle == nullptr)
         return Option.None;
-      }
 
       return Option.Some(Self { ._handle = handle });
     }
@@ -44,17 +42,15 @@ implement DynLib {
         @as([*]const c_char, cname.as_ptr()),
       );
 
-      if (addr == nullptr) {
+      if (addr == nullptr)
         return Option.None;
-      }
 
       return Option.Some(addr);
     } else {
       const addr = dlsym(self._handle, cname.as_ptr());
 
-      if (addr == nullptr) {
+      if (addr == nullptr)
         return Option.None;
-      }
 
       return Option.Some(addr);
     }

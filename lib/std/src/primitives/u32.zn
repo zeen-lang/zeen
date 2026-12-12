@@ -39,9 +39,8 @@ implement builtin u32 {
   pub fn leading_zeros(self) u32 {
     const v = @as(u32, self);
 
-    if (v == 0) {
+    if (v == 0)
       return u32.bits();
-    }
     let mask: u32 = @as(u32, 1) << @as(u32, u32.bits() - 1);
     let count: u32 = 0;
 
@@ -57,9 +56,8 @@ implement builtin u32 {
   pub fn trailing_zeros(self) u32 {
     let v = @as(u32, self);
 
-    if (v == 0) {
+    if (v == 0)
       return u32.bits();
-    }
     let count: u32 = 0;
 
     while ((v & 1) == 0) {
@@ -89,9 +87,8 @@ implement builtin u32 {
     const bits = u32.bits();
     const shift = n % bits;
 
-    if (shift == 0) {
+    if (shift == 0)
       return self;
-    }
     const v = @as(u32, self);
 
     return @as(u32, v << @as(u32, shift) | v >> @as(u32, bits - shift));
@@ -102,9 +99,8 @@ implement builtin u32 {
     const bits = u32.bits();
     const shift = n % bits;
 
-    if (shift == 0) {
+    if (shift == 0)
       return self;
-    }
     const v = @as(u32, self);
 
     return @as(u32, v >> @as(u32, shift) | v << @as(u32, bits - shift));
@@ -142,48 +138,42 @@ implement builtin u32 {
 
   /// Adds `rhs`, `None` on overflow.
   pub fn checked_add(self, rhs: u32) Option[u32] {
-    if (self > u32.max_value() - rhs) {
+    if (self > u32.max_value() - rhs)
       return Option.None;
-    }
 
     return Option.Some(self + rhs);
   }
 
   /// Subtracts `rhs`, `None` on overflow.
   pub fn checked_sub(self, rhs: u32) Option[u32] {
-    if (self < rhs) {
+    if (self < rhs)
       return Option.None;
-    }
 
     return Option.Some(self - rhs);
   }
 
   /// Multiplies by `rhs`, `None` on overflow.
   pub fn checked_mul(self, rhs: u32) Option[u32] {
-    if (rhs == 0) {
+    if (rhs == 0)
       return Option.Some(@as(u32, 0));
-    }
-    if (self > u32.max_value() / rhs) {
+    if (self > u32.max_value() / rhs)
       return Option.None;
-    }
 
     return Option.Some(self * rhs);
   }
 
   /// Divides by `rhs`, `None` on overflow or a zero divisor.
   pub fn checked_div(self, rhs: u32) Option[u32] {
-    if (rhs == 0) {
+    if (rhs == 0)
       return Option.None;
-    }
 
     return Option.Some(self / rhs);
   }
 
   /// Remainder of the division by `rhs`, `None` on overflow or a zero divisor.
   pub fn checked_rem(self, rhs: u32) Option[u32] {
-    if (rhs == 0) {
+    if (rhs == 0)
       return Option.None;
-    }
 
     return Option.Some(self % rhs);
   }
@@ -198,9 +188,8 @@ implement builtin u32 {
       if ((e & 1) == 1) {
         const next = result.checked_mul(base);
 
-        if (next.is_none()) {
+        if (next.is_none())
           return Option.None;
-        }
 
         result = next.unwrap();
       }
@@ -209,9 +198,8 @@ implement builtin u32 {
       if (e > 0) {
         const squared = base.checked_mul(base);
 
-        if (squared.is_none()) {
+        if (squared.is_none())
           return Option.None;
-        }
 
         base = squared.unwrap();
       }
@@ -222,18 +210,16 @@ implement builtin u32 {
 
   /// Shifts left by `rhs`, `None` when the shift reaches the bit width.
   pub fn checked_shl(self, rhs: u32) Option[u32] {
-    if (rhs >= u32.bits()) {
+    if (rhs >= u32.bits())
       return Option.None;
-    }
 
     return Option.Some(self << @as(u32, rhs));
   }
 
   /// Shifts right by `rhs`, `None` when the shift reaches the bit width.
   pub fn checked_shr(self, rhs: u32) Option[u32] {
-    if (rhs >= u32.bits()) {
+    if (rhs >= u32.bits())
       return Option.None;
-    }
 
     return Option.Some(self >> @as(u32, rhs));
   }
@@ -270,14 +256,12 @@ implement builtin u32 {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * base;
-      }
 
       e = e >> 1;
-      if (e > 0) {
+      if (e > 0)
         base = base * base;
-      }
     }
 
     return result;
@@ -364,9 +348,8 @@ implement builtin u32 {
   pub fn saturating_add(self, rhs: u32) u32 {
     const sum = self.checked_add(rhs);
 
-    if (sum.is_some()) {
+    if (sum.is_some())
       return sum.unwrap();
-    }
 
     return u32.max_value();
   }
@@ -375,9 +358,8 @@ implement builtin u32 {
   pub fn saturating_sub(self, rhs: u32) u32 {
     const difference = self.checked_sub(rhs);
 
-    if (difference.is_some()) {
+    if (difference.is_some())
       return difference.unwrap();
-    }
 
     return 0;
   }
@@ -386,9 +368,8 @@ implement builtin u32 {
   pub fn saturating_mul(self, rhs: u32) u32 {
     const product = self.checked_mul(rhs);
 
-    if (product.is_some()) {
+    if (product.is_some())
       return product.unwrap();
-    }
 
     return u32.max_value();
   }
@@ -402,9 +383,8 @@ implement builtin u32 {
   pub fn saturating_pow(self, exp: u32) u32 {
     const powered = self.checked_pow(exp);
 
-    if (powered.is_some()) {
+    if (powered.is_some())
       return powered.unwrap();
-    }
 
     return u32.max_value();
   }
@@ -438,9 +418,8 @@ implement builtin u32 {
   pub fn div_ceil(self, rhs: u32) u32 {
     const quotient = self / rhs;
 
-    if (self % rhs == 0) {
+    if (self % rhs == 0)
       return quotient;
-    }
 
     return quotient + 1;
   }
@@ -449,9 +428,8 @@ implement builtin u32 {
   pub fn next_multiple_of(self, rhs: u32) u32 {
     const remainder = self % rhs;
 
-    if (remainder == 0) {
+    if (remainder == 0)
       return self;
-    }
 
     return self + (rhs - remainder);
   }
@@ -460,18 +438,16 @@ implement builtin u32 {
   pub fn checked_next_multiple_of(self, rhs: u32) Option[u32] {
     const remainder = self % rhs;
 
-    if (remainder == 0) {
+    if (remainder == 0)
       return Option.Some(self);
-    }
 
     return self.checked_add(rhs - remainder);
   }
 
   /// Absolute difference between the two values.
   pub fn abs_diff(self, other: u32) u32 {
-    if (self > other) {
+    if (self > other)
       return @as(u32, self) - @as(u32, other);
-    }
 
     return @as(u32, other) - @as(u32, self);
   }
@@ -483,18 +459,16 @@ implement builtin u32 {
 
   /// Smaller of the two values.
   pub fn min(self, other: u32) u32 {
-    if (self < other) {
+    if (self < other)
       return self;
-    }
 
     return other;
   }
 
   /// Larger of the two values.
   pub fn max(self, other: u32) u32 {
-    if (self > other) {
+    if (self > other)
       return self;
-    }
 
     return other;
   }
@@ -515,9 +489,8 @@ implement builtin u32 {
 
   /// Smallest power of two at or above the value.
   pub fn next_power_of_two(self) u32 {
-    if (self <= 1) {
+    if (self <= 1)
       return 1;
-    }
     let v = self - 1;
     let shift: u32 = 1;
 
@@ -531,23 +504,20 @@ implement builtin u32 {
 
   /// Smallest power of two at or above the value, `None` on overflow.
   pub fn checked_next_power_of_two(self) Option[u32] {
-    if (self <= 1) {
+    if (self <= 1)
       return Option.Some(@as(u32, 1));
-    }
     const next = self.next_power_of_two();
 
-    if (next == 0) {
+    if (next == 0)
       return Option.None;
-    }
 
     return Option.Some(next);
   }
 
   /// Integer square root, rounded down.
   pub fn isqrt(self) u32 {
-    if (self < 2) {
+    if (self < 2)
       return self;
-    }
     let x = self;
     let y = x / 2 + 1;
 
@@ -561,18 +531,16 @@ implement builtin u32 {
 
   /// Base 2 logarithm rounded down, panics on zero.
   pub fn ilog2(self) u32 {
-    if (self == 0) {
+    if (self == 0)
       @panic("ilog2: argument must be positive");
-    }
 
     return u32.bits() - 1 - self.leading_zeros();
   }
 
   /// Base 10 logarithm rounded down, panics on zero.
   pub fn ilog10(self) u32 {
-    if (self == 0) {
+    if (self == 0)
       @panic("ilog10: argument must be positive");
-    }
     let value = @as(u64, self);
     let count: u32 = 0;
 
@@ -586,12 +554,10 @@ implement builtin u32 {
 
   /// Logarithm for `base` rounded down, panics on zero or a base below two.
   pub fn ilog(self, base: u32) u32 {
-    if (self == 0) {
+    if (self == 0)
       @panic("ilog: argument must be positive");
-    }
-    if (base < 2) {
+    if (base < 2)
       @panic("ilog: base must be at least 2");
-    }
     let value = @as(u64, self);
     const step = @as(u64, base);
     let count: u32 = 0;

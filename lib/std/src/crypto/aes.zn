@@ -274,9 +274,8 @@ fn rot_word(word: u32) u32 {
 fn xtime(value: u8) u8 {
   let doubled = @as(u8, @as(u16, value) << 1);
 
-  if ((value & @as(u8, 0x80)) != 0) {
+  if ((value & @as(u8, 0x80)) != 0)
     doubled = doubled ^ @as(u8, 0x1b);
-  }
 
   return doubled;
 }
@@ -337,9 +336,8 @@ pub struct Aes256 {
 
 implement Aes256 {
   pub fn new(key: []const char) Self {
-    if (key.len != 32) {
+    if (key.len != 32)
       @panic("aes256 needs a 32-byte key");
-    }
 
     let words: [60]u32 = {0; 60};
     let i: usize = 0;
@@ -357,11 +355,10 @@ implement Aes256 {
     while (i < 60) {
       let temp = words[i - 1];
 
-      if (i % 8 == 0) {
+      if (i % 8 == 0)
         temp = sub_word(rot_word(temp)) ^ RCON[i / 8] << 24;
-      } else if (i % 8 == 4) {
+      else if (i % 8 == 4)
         temp = sub_word(temp);
-      }
 
       words[i] = words[i - 8] ^ temp;
       i += 1;
@@ -371,9 +368,8 @@ implement Aes256 {
   }
 
   pub fn encrypt(*const self, block: []char) void {
-    if (block.len != 16) {
+    if (block.len != 16)
       @panic("aes256 encrypts one 16-byte block");
-    }
 
     let state: [16]u8 = {0; 16};
     let i: usize = 0;

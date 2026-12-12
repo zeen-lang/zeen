@@ -29,9 +29,8 @@ implement BitSet {
   pub fn contains(*const self, index: usize) bool {
     const word = index / 64;
 
-    if (word >= self._words.len()) {
+    if (word >= self._words.len())
       return false;
-    }
 
     switch (self._words.get_ptr(word)) {
       .Some(ptr) => {
@@ -74,9 +73,8 @@ implement BitSet {
   pub fn remove(*self, index: usize) bool {
     const word = index / 64;
 
-    if (word >= self._words.len()) {
+    if (word >= self._words.len())
       return false;
-    }
 
     switch (self._words.get_ptr(word)) {
       .Some(ptr) => {

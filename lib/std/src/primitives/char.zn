@@ -115,18 +115,16 @@ implement builtin char {
 
   /// ASCII uppercase form.
   pub fn to_ascii_uppercase(self) char {
-    if (self.is_ascii_lowercase()) {
+    if (self.is_ascii_lowercase())
       return @as(char, @as(u32, self) - 32);
-    }
 
     return self;
   }
 
   /// ASCII lowercase form.
   pub fn to_ascii_lowercase(self) char {
-    if (self.is_ascii_uppercase()) {
+    if (self.is_ascii_uppercase())
       return @as(char, @as(u32, self) + 32);
-    }
 
     return self;
   }
@@ -147,21 +145,18 @@ implement builtin char {
       },
     };
 
-    if (value >= radix) {
+    if (value >= radix)
       return Option.None;
-    }
 
     return Option.Some(value);
   }
 
   /// Byte for a digit value in `radix`, `None` when out of range.
   pub fn from_digit(num: u32, radix: u32) Option[char] {
-    if (num >= radix) {
+    if (num >= radix)
       return Option.None;
-    }
-    if (num < 10) {
+    if (num < 10)
       return Option.Some(@as(char, num + 48));
-    }
 
     return Option.Some(@as(char, num - 10 + 97));
   }

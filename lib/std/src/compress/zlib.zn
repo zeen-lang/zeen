@@ -35,42 +35,35 @@ pub struct Zlib {
 
   /// Decompress a zlib stream, `None` on malformed input.
   pub fn decompress(data: []const u8) Option[List[u8]] {
-    if (data.len < 6) {
+    if (data.len < 6)
       return Option.None;
-    }
 
     const cmf = @as(u32, data[0]);
     const flg = @as(u32, data[1]);
 
-    if ((cmf & 15) != 8) {
+    if ((cmf & 15) != 8)
       return Option.None;
-    }
 
-    if (cmf >> 4 > 7) {
+    if (cmf >> 4 > 7)
       return Option.None;
-    }
 
-    if ((cmf * 256 + flg) % 31 != 0) {
+    if ((cmf * 256 + flg) % 31 != 0)
       return Option.None;
-    }
 
-    if ((flg & 32) != 0) {
+    if ((flg & 32) != 0)
       return Option.None;
-    }
 
     const end = data.len - 4;
     const inflated = Deflate.decompress(data[2..end]);
 
-    if (inflated.is_none()) {
+    if (inflated.is_none())
       return Option.None;
-    }
 
     const out = inflated.unwrap();
     const expected = read_be_u32(data, end);
 
-    if (Adler32.hash(out.slice(..)) != expected) {
+    if (Adler32.hash(out.slice(..)) != expected)
       return Option.None;
-    }
 
     return Option.Some(out);
   }

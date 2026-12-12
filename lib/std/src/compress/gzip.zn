@@ -54,37 +54,31 @@ pub struct Gzip {
 
   /// Decompress a gzip stream, `None` on malformed input.
   pub fn decompress(data: []const u8) Option[List[u8]] {
-    if (data.len < 18) {
+    if (data.len < 18)
       return Option.None;
-    }
 
-    if (@as(u32, data[0]) != 31 || @as(u32, data[1]) != 139) {
+    if (@as(u32, data[0]) != 31 || @as(u32, data[1]) != 139)
       return Option.None;
-    }
 
-    if (@as(u32, data[2]) != 8) {
+    if (@as(u32, data[2]) != 8)
       return Option.None;
-    }
 
     const flags = @as(u32, data[3]);
 
-    if ((flags & 224) != 0) {
+    if ((flags & 224) != 0)
       return Option.None;
-    }
 
     let pos: usize = 10;
 
     if ((flags & 4) != 0) {
-      if (pos + 2 > data.len) {
+      if (pos + 2 > data.len)
         return Option.None;
-      }
 
       const extra = @as(usize, @as(u32, data[pos])) | @as(usize, @as(u32, data[pos + 1])) << 8;
       pos += 2;
 
-      if (pos + extra > data.len) {
+      if (pos + extra > data.len)
         return Option.None;
-      }
 
       pos += extra;
     }
@@ -94,9 +88,8 @@ pub struct Gzip {
         pos += 1;
       }
 
-      if (pos >= data.len) {
+      if (pos >= data.len)
         return Option.None;
-      }
 
       pos += 1;
     }
@@ -106,9 +99,8 @@ pub struct Gzip {
         pos += 1;
       }
 
-      if (pos >= data.len) {
+      if (pos >= data.len)
         return Option.None;
-      }
 
       pos += 1;
     }
@@ -116,31 +108,26 @@ pub struct Gzip {
     if ((flags & 2) != 0) {
       pos += 2;
 
-      if (pos > data.len) {
+      if (pos > data.len)
         return Option.None;
-      }
     }
 
-    if (pos + 8 > data.len) {
+    if (pos + 8 > data.len)
       return Option.None;
-    }
 
     const end = data.len - 8;
     const inflated = Deflate.decompress(data[pos..end]);
 
-    if (inflated.is_none()) {
+    if (inflated.is_none())
       return Option.None;
-    }
 
     const out = inflated.unwrap();
 
-    if (crc32(out.slice(..)) != read_le_u32(data, end)) {
+    if (crc32(out.slice(..)) != read_le_u32(data, end))
       return Option.None;
-    }
 
-    if (@as(u32, out.len()) != read_le_u32(data, end + 4)) {
+    if (@as(u32, out.len()) != read_le_u32(data, end + 4))
       return Option.None;
-    }
 
     return Option.Some(out);
   }

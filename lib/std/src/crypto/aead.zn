@@ -48,13 +48,11 @@ pub fn seal_chacha20poly1305(
   ciphertext: []char,
   tag: []char,
 ) void {
-  if (key.len != 32 || nonce.len != 12) {
+  if (key.len != 32 || nonce.len != 12)
     @panic("chacha20-poly1305 needs a 32-byte key and a 12-byte nonce");
-  }
 
-  if (ciphertext.len != plaintext.len || tag.len != 16) {
+  if (ciphertext.len != plaintext.len || tag.len != 16)
     @panic("chacha20-poly1305 needs matching buffers and a 16-byte tag");
-  }
 
   let one_time_key: [32]char = {'\0'; 32};
   let otk = ChaCha20.new(key, nonce, 0);
@@ -80,13 +78,11 @@ pub fn open_chacha20poly1305(
   ciphertext: []char,
   tag: []const char,
 ) bool {
-  if (key.len != 32 || nonce.len != 12) {
+  if (key.len != 32 || nonce.len != 12)
     @panic("chacha20-poly1305 needs a 32-byte key and a 12-byte nonce");
-  }
 
-  if (tag.len != 16) {
+  if (tag.len != 16)
     @panic("chacha20-poly1305 needs a 16-byte tag");
-  }
 
   let one_time_key: [32]char = {'\0'; 32};
   let otk = ChaCha20.new(key, nonce, 0);
@@ -96,9 +92,8 @@ pub fn open_chacha20poly1305(
   let mac = Poly1305.new(one_time_key[0..32]);
   const computed = finish_mac(&mac, aad, ciphertext);
 
-  if (!constant_time_eq(computed[0..16], tag)) {
+  if (!constant_time_eq(computed[0..16], tag))
     return false;
-  }
 
   let data = ChaCha20.new(key, nonce, 1);
 
@@ -115,9 +110,8 @@ pub fn seal_xchacha20poly1305(
   ciphertext: []char,
   tag: []char,
 ) void {
-  if (nonce.len != 24) {
+  if (nonce.len != 24)
     @panic("xchacha20-poly1305 needs a 24-byte nonce");
-  }
 
   const subkey = hchacha20(key, nonce[0..16]);
   let derived: [12]char = {'\0'; 12};
@@ -138,9 +132,8 @@ pub fn open_xchacha20poly1305(
   ciphertext: []char,
   tag: []const char,
 ) bool {
-  if (nonce.len != 24) {
+  if (nonce.len != 24)
     @panic("xchacha20-poly1305 needs a 24-byte nonce");
-  }
 
   const subkey = hchacha20(key, nonce[0..16]);
   let derived: [12]char = {'\0'; 12};
@@ -210,9 +203,8 @@ fn ghash_mul(state: *[16]u8, h: *const [16]u8) {
 
     v[0] = @as(u8, @as(u16, v[0]) >> 1);
 
-    if (lsb != 0) {
+    if (lsb != 0)
       v[0] = v[0] ^ @as(u8, 0xe1);
-    }
 
     i += 1;
   }
@@ -244,9 +236,8 @@ fn ghash_data(state: *[16]u8, h: *const [16]u8, data: []const char) {
     let take = data.len - i;
     let j: usize = 0;
 
-    if (take > 16) {
+    if (take > 16)
       take = 16;
-    }
 
     while (j < take) {
       block[j] = @as(u8, data[i + j]);
@@ -316,9 +307,8 @@ fn ctr_xor(aes: *const Aes256, counter: []char, data: []char) {
     let take = data.len - offset;
     let j: usize = 0;
 
-    if (take > 16) {
+    if (take > 16)
       take = 16;
-    }
 
     while (j < take) {
       data[offset + j] = @as(char, @as(u8, data[offset + j]) ^ @as(u8, keystream[j]));
@@ -331,9 +321,8 @@ fn ctr_xor(aes: *const Aes256, counter: []char, data: []char) {
 }
 
 fn gcm_setup(key: []const char, nonce: []const char) Aes256 {
-  if (nonce.len != 12) {
+  if (nonce.len != 12)
     @panic("aes256-gcm needs a 32-byte key and a 12-byte nonce");
-  }
 
   return Aes256.new(key);
 }
@@ -381,13 +370,11 @@ pub fn seal_aes256gcm(
   ciphertext: []char,
   tag: []char,
 ) void {
-  if (key.len != 32) {
+  if (key.len != 32)
     @panic("aes256-gcm needs a 32-byte key and a 12-byte nonce");
-  }
 
-  if (ciphertext.len != plaintext.len || tag.len != 16) {
+  if (ciphertext.len != plaintext.len || tag.len != 16)
     @panic("aes256-gcm needs matching buffers and a 16-byte tag");
-  }
 
   const aes = gcm_setup(key, nonce);
   let h: [16]u8 = {0; 16};
@@ -411,13 +398,11 @@ pub fn open_aes256gcm(
   ciphertext: []char,
   tag: []const char,
 ) bool {
-  if (key.len != 32) {
+  if (key.len != 32)
     @panic("aes256-gcm needs a 32-byte key and a 12-byte nonce");
-  }
 
-  if (tag.len != 16) {
+  if (tag.len != 16)
     @panic("aes256-gcm needs a 16-byte tag");
-  }
 
   const aes = gcm_setup(key, nonce);
   let h: [16]u8 = {0; 16};
@@ -428,9 +413,8 @@ pub fn open_aes256gcm(
 
   const computed = gcm_tag(&h, mask[0..16], aad, ciphertext);
 
-  if (!constant_time_eq(computed[0..16], tag)) {
+  if (!constant_time_eq(computed[0..16], tag))
     return false;
-  }
 
   ctr_xor(&aes, counter[0..16], ciphertext);
 

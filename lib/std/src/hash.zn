@@ -44,11 +44,10 @@ pub struct Crc32 {
       let crc = @as(u32, n);
       let bit: usize = 0;
       while (bit < 4) {
-        if ((crc & 1) != 0) {
+        if ((crc & 1) != 0)
           crc = crc >> 1 ^ poly;
-        } else {
+        else
           crc >>= 1;
-        }
         bit += 1;
       }
       table[n] = crc;
@@ -80,11 +79,10 @@ pub struct Crc64 {
       let crc = @as(u64, n);
       let bit: usize = 0;
       while (bit < 4) {
-        if ((crc & 1) != 0) {
+        if ((crc & 1) != 0)
           crc = crc >> 1 ^ poly;
-        } else {
+        else
           crc >>= 1;
-        }
         bit += 1;
       }
       table[n] = crc;

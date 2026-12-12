@@ -33,9 +33,8 @@ implement Rng {
 
   /// Create a generator with an explicit seed, zero replaced.
   pub fn from_seed(seed: u64) Self {
-    if (seed == 0) {
+    if (seed == 0)
       return Rng { .state = 2685821657736338717 };
-    }
 
     return Rng { .state = seed };
   }

@@ -98,9 +98,8 @@ implement builtin f64 {
 
   /// Sign as `-1.0`, `0.0` or `1.0`.
   pub fn signum(self) f64 {
-    if (self.is_nan()) {
+    if (self.is_nan())
       return f64.nan();
-    }
 
     return copysign(1.0, self);
   }
@@ -127,9 +126,8 @@ implement builtin f64 {
 
   /// Raises to an integer power.
   pub fn powi(self, n: i32) f64 {
-    if (n < 0) {
+    if (n < 0)
       return 1.0 / self.pow_positive(@as(u32, 0 - n));
-    }
 
     return self.pow_positive(@as(u32, n));
   }
@@ -140,9 +138,8 @@ implement builtin f64 {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * base;
-      }
 
       base = base * base;
       e = e >> 1;
@@ -354,9 +351,8 @@ implement builtin f64 {
 
   /// Clamps the value into `[min, max]`, panics on a `NaN` bound or reversed bounds.
   pub fn clamp(self, min: f64, max: f64) f64 {
-    if (min.is_nan() || max.is_nan() || min > max) {
+    if (min.is_nan() || max.is_nan() || min > max)
       @panic("clamp: min > max");
-    }
 
     return switch (true) {
       _ if (self < min) => min,
@@ -381,9 +377,8 @@ implement builtin f64 {
   pub fn rem_euclid(self, rhs: f64) f64 {
     const remainder = self % rhs;
 
-    if (remainder < 0.0) {
+    if (remainder < 0.0)
       return remainder + fabs(rhs);
-    }
 
     return remainder;
   }

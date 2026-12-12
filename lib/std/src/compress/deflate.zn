@@ -175,26 +175,23 @@ pub struct Deflate {
       let block_writer = BitWriter.new(&block);
 
       let header: u32 = 0;
-      if (final) {
+      if (final)
         header = 1;
-      }
 
       block_writer.write(header, 1);
       block_writer.write(1, 2);
       encode_fixed(data, offset, size, &block_writer);
 
-      if (block.len() <= size + 5) {
-        writer.append(&block_writer);
-      } else {
+      if (block.len() <= size + 5)
+        writer.append(&block_writer)
+      else
         write_stored(&writer, data, offset, size, final);
-      }
 
       offset += size;
       remaining -= size;
 
-      if (final) {
+      if (final)
         break;
-      }
     }
 
     writer.align();
@@ -216,17 +213,15 @@ pub struct Deflate {
       const kind = header >> 1 & 3;
       let ok = false;
 
-      if (kind == 0) {
+      if (kind == 0)
         ok = inflate_stored(&reader, &out);
-      } else if (kind == 1) {
+      else if (kind == 1)
         ok = inflate_fixed(&reader, &out);
-      } else if (kind == 2) {
+      else if (kind == 2)
         ok = inflate_dynamic(&reader, &out);
-      }
 
-      if (!ok || reader.overrun()) {
+      if (!ok || reader.overrun())
         return Option.None;
-      }
     }
 
     return Option.Some(out);
@@ -274,9 +269,8 @@ implement BitWriter {
       i += 1;
     }
 
-    if (other.count > 0) {
+    if (other.count > 0)
       self.write(other.buf, other.count);
-    }
   }
 }
 
@@ -402,9 +396,8 @@ fn encode_fixed(data: []const u8, offset: usize, size: usize, writer: *BitWriter
 
       let i: usize = 0;
       while (i < best_length) {
-        if (pos + i + 2 < size) {
+        if (pos + i + 2 < size)
           heads[hash_at(data, offset, pos + i)] = @as(u16, pos + i);
-        }
 
         i += 1;
       }
@@ -413,9 +406,8 @@ fn encode_fixed(data: []const u8, offset: usize, size: usize, writer: *BitWriter
     } else {
       write_literal(writer, @as(usize, data[offset + pos]));
 
-      if (pos + 2 < size) {
+      if (pos + 2 < size)
         heads[hash_at(data, offset, pos)] = @as(u16, pos);
-      }
 
       pos += 1;
     }
@@ -433,15 +425,14 @@ fn hash_at(data: []const u8, offset: usize, pos: usize) usize {
 }
 
 fn write_literal(writer: *BitWriter, symbol: usize) void {
-  if (symbol < 144) {
-    write_code(writer, @as(u32, 0x30 + symbol), 8);
-  } else if (symbol < 256) {
-    write_code(writer, @as(u32, 0x190 + (symbol - 144)), 9);
-  } else if (symbol < 280) {
-    write_code(writer, @as(u32, symbol - 256), 7);
-  } else {
+  if (symbol < 144)
+    write_code(writer, @as(u32, 0x30 + symbol), 8)
+  else if (symbol < 256)
+    write_code(writer, @as(u32, 0x190 + (symbol - 144)), 9)
+  else if (symbol < 280)
+    write_code(writer, @as(u32, symbol - 256), 7)
+  else
     write_code(writer, @as(u32, 0xC0 + (symbol - 280)), 8);
-  }
 }
 
 fn write_length(writer: *BitWriter, length: usize) void {
@@ -465,9 +456,8 @@ fn write_length(writer: *BitWriter, length: usize) void {
   write_literal(writer, 257 + index);
 
   const extra = @as(usize, LengthExtra[index]);
-  if (extra > 0) {
+  if (extra > 0)
     writer.write(@as(u32, length - @as(usize, LengthBase[index])), extra);
-  }
 }
 
 fn write_distance(writer: *BitWriter, distance: usize) void {
@@ -489,9 +479,8 @@ fn write_distance(writer: *BitWriter, distance: usize) void {
   write_code(writer, @as(u32, index), 5);
 
   const extra = @as(usize, DistanceExtra[index]);
-  if (extra > 0) {
+  if (extra > 0)
     writer.write(@as(u32, distance - @as(usize, DistanceBase[index])), extra);
-  }
 }
 
 fn write_code(writer: *BitWriter, code: u32, length: usize) void {
@@ -514,9 +503,8 @@ fn write_stored(
   final: bool,
 ) void {
   let header: u32 = 0;
-  if (final) {
+  if (final)
     header = 1;
-  }
 
   writer.write(header, 1);
   writer.write(0, 2);
@@ -549,9 +537,8 @@ fn build(tree: *Huffman, lengths: []const u8) bool {
     n += 1;
   }
 
-  if (@as(usize, tree.count[0]) == lengths.len) {
+  if (@as(usize, tree.count[0]) == lengths.len)
     return true;
-  }
 
   let left: i32 = 1;
   let length: usize = 1;
@@ -559,9 +546,8 @@ fn build(tree: *Huffman, lengths: []const u8) bool {
     left = left << 1;
     left -= @as(i32, tree.count[length]);
 
-    if (left < 0) {
+    if (left < 0)
       return false;
-    }
 
     length += 1;
   }
@@ -599,9 +585,8 @@ fn decode(tree: *const Huffman, reader: *BitReader) i32 {
 
     const count = @as(i32, tree.count[length]);
 
-    if (code - count < first) {
+    if (code - count < first)
       return @as(i32, tree.symbol[@as(usize, index + (code - first))]);
-    }
 
     index += count;
     first = first + count << 1;
@@ -618,13 +603,11 @@ fn inflate_stored(reader: *BitReader, out: *List[u8]) bool {
   const length = reader.read_u16();
   const inverse = reader.read_u16();
 
-  if (reader.overrun()) {
+  if (reader.overrun())
     return false;
-  }
 
-  if ((length ^ 65535) != inverse) {
+  if ((length ^ 65535) != inverse)
     return false;
-  }
 
   let i: usize = 0;
   while (i < @as(usize, length)) {
@@ -664,13 +647,11 @@ fn inflate_fixed(reader: *BitReader, out: *List[u8]) bool {
   let literal_tree = Huffman.new();
   let distance_tree = Huffman.new();
 
-  if (!build(&literal_tree, literal_lengths[0..288])) {
+  if (!build(&literal_tree, literal_lengths[0..288]))
     return false;
-  }
 
-  if (!build(&distance_tree, distance_lengths[0..32])) {
+  if (!build(&distance_tree, distance_lengths[0..32]))
     return false;
-  }
 
   return inflate_codes(reader, out, &literal_tree, &distance_tree);
 }
@@ -680,9 +661,8 @@ fn inflate_dynamic(reader: *BitReader, out: *List[u8]) bool {
   const distance_count = @as(usize, reader.bits(5)) + 1;
   const code_count = @as(usize, reader.bits(4)) + 4;
 
-  if (reader.overrun()) {
+  if (reader.overrun())
     return false;
-  }
 
   let code_lengths: [19]u8 = {0; 19};
   let i: usize = 0;
@@ -691,14 +671,12 @@ fn inflate_dynamic(reader: *BitReader, out: *List[u8]) bool {
     i += 1;
   }
 
-  if (reader.overrun()) {
+  if (reader.overrun())
     return false;
-  }
 
   let code_tree = Huffman.new();
-  if (!build(&code_tree, code_lengths[0..19])) {
+  if (!build(&code_tree, code_lengths[0..19]))
     return false;
-  }
 
   let lengths: [320]u8 = {0; 320};
   const total = literal_count + distance_count;
@@ -707,9 +685,8 @@ fn inflate_dynamic(reader: *BitReader, out: *List[u8]) bool {
   while (index < total) {
     const symbol = decode(&code_tree, reader);
 
-    if (reader.overrun() || symbol < 0) {
+    if (reader.overrun() || symbol < 0)
       return false;
-    }
 
     if (symbol < 16) {
       lengths[index] = @as(u8, symbol);
@@ -721,23 +698,20 @@ fn inflate_dynamic(reader: *BitReader, out: *List[u8]) bool {
     let value: u8 = 0;
 
     if (symbol == 16) {
-      if (index == 0) {
+      if (index == 0)
         return false;
-      }
 
       repeat = @as(usize, reader.bits(2)) + 3;
       value = lengths[index - 1];
-    } else if (symbol == 17) {
+    } else if (symbol == 17)
       repeat = @as(usize, reader.bits(3)) + 3;
-    } else if (symbol == 18) {
+    else if (symbol == 18)
       repeat = @as(usize, reader.bits(7)) + 11;
-    } else {
+    else
       return false;
-    }
 
-    if (reader.overrun() || index + repeat > total) {
+    if (reader.overrun() || index + repeat > total)
       return false;
-    }
 
     let k: usize = 0;
     while (k < repeat) {
@@ -765,13 +739,11 @@ fn inflate_dynamic(reader: *BitReader, out: *List[u8]) bool {
   let literal_tree = Huffman.new();
   let distance_tree = Huffman.new();
 
-  if (!build(&literal_tree, literal_lengths[0..288])) {
+  if (!build(&literal_tree, literal_lengths[0..288]))
     return false;
-  }
 
-  if (!build(&distance_tree, distance_lengths[0..32])) {
+  if (!build(&distance_tree, distance_lengths[0..32]))
     return false;
-  }
 
   return inflate_codes(reader, out, &literal_tree, &distance_tree);
 }
@@ -785,44 +757,38 @@ fn inflate_codes(
   while (true) {
     const symbol = decode(literals, reader);
 
-    if (reader.overrun() || symbol < 0) {
+    if (reader.overrun() || symbol < 0)
       return false;
-    }
 
     if (symbol < 256) {
       out.push(@as(u8, symbol));
       continue;
     }
 
-    if (symbol == 256) {
+    if (symbol == 256)
       return true;
-    }
 
     const length_index = @as(usize, symbol - 257);
-    if (length_index >= 29) {
+    if (length_index >= 29)
       return false;
-    }
 
     const length_extra = @as(usize, LengthExtra[length_index]);
     const length = @as(usize, LengthBase[length_index]) + @as(usize, reader.bits(length_extra));
     const distance_symbol = decode(distances, reader);
 
-    if (reader.overrun() || distance_symbol < 0) {
+    if (reader.overrun() || distance_symbol < 0)
       return false;
-    }
 
     const distance_index = @as(usize, distance_symbol);
-    if (distance_index >= 30) {
+    if (distance_index >= 30)
       return false;
-    }
 
     const distance_extra = @as(usize, DistanceExtra[distance_index]);
     const distance = @as(usize, DistanceBase[distance_index])
       + @as(usize, reader.bits(distance_extra));
 
-    if (reader.overrun() || distance > out.len()) {
+    if (reader.overrun() || distance > out.len())
       return false;
-    }
 
     const start = out.len() - distance;
     let i: usize = 0;

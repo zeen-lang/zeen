@@ -6,9 +6,8 @@ pub struct Allocator {
   pub fn alloc(size: usize) *void {
     const ptr = G_ALLOC(size);
 
-    if (ptr == nullptr) {
+    if (ptr == nullptr)
       @panic("Null pointer appeared on std allocation");
-    }
 
     ptr
   }
@@ -17,9 +16,8 @@ pub struct Allocator {
   pub fn realloc(ptr: *void, size: usize) *void {
     const ptr = G_REALLOC(ptr, size);
 
-    if (ptr == nullptr) {
+    if (ptr == nullptr)
       @panic("Null pointer appeared on std allocation");
-    }
 
     ptr
   }

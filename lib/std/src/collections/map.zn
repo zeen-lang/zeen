@@ -92,11 +92,10 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
   /// Empty map with room for `cap` entries.
   pub fn with_capacity(cap: usize) Self {
     let cap = next_pow2(
-      if (cap < InitialMapCapacity) {
+      if (cap < InitialMapCapacity)
         InitialMapCapacity
-      } else {
-        cap
-      },
+      else
+        cap,
     );
     let buckets = List#[List[BucketEntry[K, V]]].with_capacity(cap);
 
@@ -146,9 +145,8 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
   /// Checks that a key is present.
   pub fn contains_key(*const self, key: *const K) bool {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return false;
-    }
 
     const hash = key.hash();
     const idx = bucket_index(hash, self._capacity);
@@ -164,9 +162,8 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
   /// Borrow of the value stored under `key`.
   pub fn get(*const self, key: *const K) Option[*const V] {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return Option.None;
-    }
 
     const hash = key.hash();
     const idx = bucket_index(hash, self._capacity);
@@ -185,9 +182,8 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
   /// Writable borrow of the value stored under `key`.
   pub fn get_mut(*self, key: *const K) Option[*V] {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return Option.None;
-    }
 
     let hash = key.hash();
     let idx = bucket_index(hash, self._capacity);
@@ -285,9 +281,8 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
       return;
     }
 
-    if ((self._len + 1) * @as(usize, 4) > self._capacity * @as(usize, 3)) {
+    if ((self._len + 1) * @as(usize, 4) > self._capacity * @as(usize, 3))
       self.grow();
-    }
   }
 
   fn grow(*self) {
@@ -330,9 +325,8 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
   /// Removes `key` and returns its value.
   pub fn remove(*self, key: *const K) Option[V] {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return Option.None;
-    }
 
     let hash = key.hash();
     let idx = bucket_index(hash, self._capacity);
@@ -356,9 +350,8 @@ implement[K: Hash + Eq, V] HashMap[K, V] {
 
   /// Removes `key` and returns its entry.
   pub fn remove_entry(*self, key: *const K) Option[BucketEntry[K, V]] {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return Option.None;
-    }
 
     let hash = key.hash();
     let idx = bucket_index(hash, self._capacity);
@@ -390,27 +383,24 @@ pub struct Entry[K: Hash + Eq, V] {
 implement[K: Hash + Eq, V] Entry[K, V] {
   /// Applies `f` to the value when the key is present.
   pub fn and_modify[F: Callable(*V) void](self, f: F) Self {
-    if (self._found != nullptr) {
+    if (self._found != nullptr)
       f(self._found.value_ptr());
-    }
 
     return self;
   }
 
   /// Returns the value, inserting `default` when the key is absent.
   pub fn or_insert(self, default: V) *V {
-    if (self._found != nullptr) {
+    if (self._found != nullptr)
       return self._found.value_ptr();
-    }
 
     return self._map.push_entry(self._hash, self._key, default);
   }
 
   /// Returns the value, inserting `f()` when the key is absent.
   pub fn or_insert_with[F: CallableOnce() V](self, f: F) *V {
-    if (self._found != nullptr) {
+    if (self._found != nullptr)
       return self._found.value_ptr();
-    }
 
     return self._map.push_entry(self._hash, self._key, f());
   }
@@ -649,9 +639,8 @@ implement[K: Hash + Eq, V] Iterator : OwnedHashMapIter[K, V] {
       switch (self._buckets.get_ptr(self._bucket)) {
         .Some(bucket) => {
           const entry = bucket.pop();
-          if (entry.is_some()) {
+          if (entry.is_some())
             return entry;
-          }
         },
         .None => {},
       }

@@ -37,13 +37,11 @@ implement TerminalColor {
   pub fn fg_code(*const self) u8 {
     const tag = @enumTag(*self);
 
-    if (tag == 0) {
+    if (tag == 0)
       return 39;
-    }
 
-    if (tag <= 8) {
+    if (tag <= 8)
       return 30 + tag - 1;
-    }
 
     return 90 + tag - 9;
   }
@@ -52,13 +50,11 @@ implement TerminalColor {
   pub fn bg_code(*const self) u8 {
     const tag = @enumTag(*self);
 
-    if (tag == 0) {
+    if (tag == 0)
       return 49;
-    }
 
-    if (tag <= 8) {
+    if (tag <= 8)
       return 40 + tag - 1;
-    }
 
     return 100 + tag - 9;
   }
@@ -159,9 +155,8 @@ implement TerminalStyle {
 
   /// Wraps `text` in ANSI codes when color is enabled.
   pub fn paint(*const self, text: []const char) String {
-    if (!Terminal.enabled() || self.is_plain()) {
+    if (!Terminal.enabled() || self.is_plain())
       return String.from(text);
-    }
 
     let out = String.new();
 
@@ -174,9 +169,8 @@ implement TerminalStyle {
 
   /// Writes `text` with ANSI codes to `out`.
   pub fn write[W: Write](*const self, out: *W, text: []const char) Result[usize, IoError] {
-    if (!Terminal.enabled() || self.is_plain()) {
+    if (!Terminal.enabled() || self.is_plain())
       return out.write_all(text);
-    }
 
     const encoded = self.paint(text);
 
@@ -201,45 +195,35 @@ implement TerminalStyle {
 
     let first = true;
 
-    if (@enumTag(self._fg) != 0) {
+    if (@enumTag(self._fg) != 0)
       push_code(out, self._fg.fg_code(), &first);
-    }
 
-    if (@enumTag(self._bg) != 0) {
+    if (@enumTag(self._bg) != 0)
       push_code(out, self._bg.bg_code(), &first);
-    }
 
-    if (self._bold) {
+    if (self._bold)
       push_code(out, 1, &first);
-    }
 
-    if (self._dim) {
+    if (self._dim)
       push_code(out, 2, &first);
-    }
 
-    if (self._italic) {
+    if (self._italic)
       push_code(out, 3, &first);
-    }
 
-    if (self._underline) {
+    if (self._underline)
       push_code(out, 4, &first);
-    }
 
-    if (self._blink) {
+    if (self._blink)
       push_code(out, 5, &first);
-    }
 
-    if (self._reverse) {
+    if (self._reverse)
       push_code(out, 7, &first);
-    }
 
-    if (self._hidden) {
+    if (self._hidden)
       push_code(out, 8, &first);
-    }
 
-    if (self._strikethrough) {
+    if (self._strikethrough)
       push_code(out, 9, &first);
-    }
 
     out.push_str("m");
   }
@@ -249,17 +233,14 @@ implement TerminalStyle {
 pub struct Terminal {
   /// Whether ANSI color should be emitted.
   pub fn enabled() bool {
-    if (forced()) {
+    if (forced())
       return true;
-    }
 
-    if (env_non_empty("NO_COLOR")) {
+    if (env_non_empty("NO_COLOR"))
       return false;
-    }
 
-    if (dumb_terminal()) {
+    if (dumb_terminal())
       return false;
-    }
 
     return is_tty();
   }
@@ -272,13 +253,11 @@ fn push_code(out: *String, code: u8, first: *bool) void {
 
   *first = false;
 
-  if (code >= 100) {
+  if (code >= 100)
     out.push(@as(char, @as(u8, 48) + code / 100));
-  }
 
-  if (code >= 10) {
+  if (code >= 10)
     out.push(@as(char, @as(u8, 48) + code / 10 % 10));
-  }
 
   out.push(@as(char, @as(u8, 48) + code % 10));
 }
@@ -286,9 +265,8 @@ fn push_code(out: *String, code: u8, first: *bool) void {
 fn env_non_empty(name: []const char) bool {
   const value = Env.var(name);
 
-  if (value.is_none()) {
+  if (value.is_none())
     return false;
-  }
 
   return value.unwrap().len() > 0;
 }
@@ -296,9 +274,8 @@ fn env_non_empty(name: []const char) bool {
 fn env_truthy(name: []const char) bool {
   const value = Env.var(name);
 
-  if (value.is_none()) {
+  if (value.is_none())
     return false;
-  }
 
   const raw = value.unwrap().slice(..);
 
@@ -312,9 +289,8 @@ fn forced() bool {
 fn dumb_terminal() bool {
   const value = Env.var("TERM");
 
-  if (value.is_none()) {
+  if (value.is_none())
     return false;
-  }
 
   return value.unwrap().slice(..) == "dumb";
 }
@@ -331,19 +307,16 @@ fn is_tty() bool {
   fn windows_is_tty() bool {
     const handle = GetStdHandle(STD_OUTPUT_HANDLE);
 
-    if (handle == nullptr) {
+    if (handle == nullptr)
       return false;
-    }
 
     let mode: WinDWORD = 0;
 
-    if (GetConsoleMode(handle, &mode) == 0) {
+    if (GetConsoleMode(handle, &mode) == 0)
       return false;
-    }
 
-    if ((mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0) {
+    if ((mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0)
       return true;
-    }
 
     return SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
   }

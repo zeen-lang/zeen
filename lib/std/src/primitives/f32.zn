@@ -98,9 +98,8 @@ implement builtin f32 {
 
   /// Sign as `-1.0`, `0.0` or `1.0`.
   pub fn signum(self) f32 {
-    if (self.is_nan()) {
+    if (self.is_nan())
       return f32.nan();
-    }
 
     return copysignf(1.0, self);
   }
@@ -127,9 +126,8 @@ implement builtin f32 {
 
   /// Raises to an integer power.
   pub fn powi(self, n: i32) f32 {
-    if (n < 0) {
+    if (n < 0)
       return 1.0 / self.pow_positive(@as(u32, 0 - n));
-    }
 
     return self.pow_positive(@as(u32, n));
   }
@@ -140,9 +138,8 @@ implement builtin f32 {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * base;
-      }
 
       base = base * base;
       e = e >> 1;
@@ -354,9 +351,8 @@ implement builtin f32 {
 
   /// Clamps the value into `[min, max]`, panics on a `NaN` bound or reversed bounds.
   pub fn clamp(self, min: f32, max: f32) f32 {
-    if (min.is_nan() || max.is_nan() || min > max) {
+    if (min.is_nan() || max.is_nan() || min > max)
       @panic("clamp: min > max");
-    }
 
     return switch (true) {
       _ if (self < min) => min,
@@ -381,9 +377,8 @@ implement builtin f32 {
   pub fn rem_euclid(self, rhs: f32) f32 {
     const remainder = self % rhs;
 
-    if (remainder < 0.0) {
+    if (remainder < 0.0)
       return remainder + rhs.abs();
-    }
 
     return remainder;
   }

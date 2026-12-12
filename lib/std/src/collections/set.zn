@@ -79,11 +79,10 @@ implement[T: Hash + Eq] HashSet[T] {
   /// Empty set with room for `cap` values.
   pub fn with_capacity(cap: usize) Self {
     let cap = next_pow2_set(
-      if (cap < InitialSetCapacity) {
+      if (cap < InitialSetCapacity)
         InitialSetCapacity
-      } else {
-        cap
-      },
+      else
+        cap,
     );
     let buckets = List#[List[SetEntry[T]]].with_capacity(cap);
 
@@ -133,9 +132,8 @@ implement[T: Hash + Eq] HashSet[T] {
 
   /// Checks that the value is present.
   pub fn contains(*const self, value: *const T) bool {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return false;
-    }
     let h = value.hash();
     let idx = set_bucket_index(h, self._capacity);
     switch (self.buckets.get_ptr(idx)) {
@@ -149,9 +147,8 @@ implement[T: Hash + Eq] HashSet[T] {
 
   /// Borrow of the stored copy of `value`.
   pub fn get(*const self, value: *const T) Option[*const T] {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return Option.None;
-    }
 
     let hash = value.hash();
     let idx = set_bucket_index(hash, self._capacity);
@@ -199,9 +196,8 @@ implement[T: Hash + Eq] HashSet[T] {
         bucket.push(SetEntry { .hash = hash, .key = value });
         self._len += 1;
 
-        if (self._len * @as(usize, 4) > self._capacity * @as(usize, 3)) {
+        if (self._len * @as(usize, 4) > self._capacity * @as(usize, 3))
           self.grow();
-        }
 
         return true;
       },
@@ -249,9 +245,8 @@ implement[T: Hash + Eq] HashSet[T] {
 
   /// Removes `value`, `false` when it was absent.
   pub fn remove(*self, value: *const T) bool {
-    if (self._capacity == 0) {
+    if (self._capacity == 0)
       return false;
-    }
 
     let hash = value.hash();
     let idx = set_bucket_index(hash, self._capacity);
@@ -379,9 +374,8 @@ implement[T: Hash + Eq] Iterator : OwnedHashSetIter[T] {
       switch (self._buckets.get_ptr(self._bucket)) {
         .Some(bucket) => {
           const entry = bucket.pop();
-          if (entry.is_some()) {
+          if (entry.is_some())
             return Option.Some(entry.unwrap().key);
-          }
         },
         .None => {},
       }

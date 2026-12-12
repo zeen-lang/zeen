@@ -84,9 +84,8 @@ fn salsa20_8_core(block: *[16]u32) {
 }
 
 pub fn salsa20_8(block: []char) {
-  if (block.len != 64) {
+  if (block.len != 64)
     @panic("salsa20/8 works on a 64-byte block");
-  }
 
   let words: [16]u32 = {0; 16};
   let i: usize = 0;
@@ -107,9 +106,8 @@ pub fn salsa20_8(block: []char) {
 }
 
 pub fn hchacha20(key: []const char, nonce: []const char) [32]char {
-  if (key.len != 32 || nonce.len != 16) {
+  if (key.len != 32 || nonce.len != 16)
     @panic("hchacha20 needs a 32-byte key and a 16-byte nonce");
-  }
 
   let state: [16]u32 = {
     0x61707865,
@@ -166,9 +164,8 @@ pub struct ChaCha20 {
 
 implement ChaCha20 {
   pub fn new(key: []const char, nonce: []const char, counter: u32) Self {
-    if (key.len != 32 || nonce.len != 12) {
+    if (key.len != 32 || nonce.len != 12)
       @panic("chacha20 needs a 32-byte key and a 12-byte nonce");
-    }
 
     let k: [8]u32 = {0; 8};
     let n: [3]u32 = {0; 3};
@@ -202,9 +199,8 @@ implement ChaCha20 {
 
       let take = data.len - offset;
 
-      if (take > 64) {
+      if (take > 64)
         take = 64;
-      }
 
       let i: usize = 0;
 
@@ -278,9 +274,8 @@ pub struct Salsa20 {
 
 implement Salsa20 {
   pub fn new(key: []const char, nonce: []const char) Self {
-    if (key.len != 32 || nonce.len != 8) {
+    if (key.len != 32 || nonce.len != 8)
       @panic("salsa20 needs a 32-byte key and an 8-byte nonce");
-    }
 
     let state: [16]u32 = {0; 16};
     const sigma: [4]u32 = {0x61707865, 0x3320646e, 0x79622d32, 0x6b206574};
@@ -318,9 +313,8 @@ implement Salsa20 {
 
       let take = data.len - offset;
 
-      if (take > 64) {
+      if (take > 64)
         take = 64;
-      }
 
       let i: usize = 0;
 

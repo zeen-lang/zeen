@@ -41,9 +41,8 @@ implement builtin isize {
   pub fn leading_zeros(self) u32 {
     const v = @as(usize, self);
 
-    if (v == 0) {
+    if (v == 0)
       return isize.bits();
-    }
     let mask: usize = @as(usize, 1) << @as(usize, isize.bits() - 1);
     let count: u32 = 0;
 
@@ -59,9 +58,8 @@ implement builtin isize {
   pub fn trailing_zeros(self) u32 {
     let v = @as(usize, self);
 
-    if (v == 0) {
+    if (v == 0)
       return isize.bits();
-    }
     let count: u32 = 0;
 
     while ((v & 1) == 0) {
@@ -91,9 +89,8 @@ implement builtin isize {
     const bits = isize.bits();
     const shift = n % bits;
 
-    if (shift == 0) {
+    if (shift == 0)
       return self;
-    }
     const v = @as(usize, self);
 
     return @as(isize, v << @as(usize, shift) | v >> @as(usize, bits - shift));
@@ -104,9 +101,8 @@ implement builtin isize {
     const bits = isize.bits();
     const shift = n % bits;
 
-    if (shift == 0) {
+    if (shift == 0)
       return self;
-    }
     const v = @as(usize, self);
 
     return @as(isize, v >> @as(usize, shift) | v << @as(usize, bits - shift));
@@ -144,77 +140,64 @@ implement builtin isize {
 
   /// Adds `rhs`, `None` on overflow.
   pub fn checked_add(self, rhs: isize) Option[isize] {
-    if (rhs > 0 && self > isize.max_value() - rhs) {
+    if (rhs > 0 && self > isize.max_value() - rhs)
       return Option.None;
-    }
-    if (rhs < 0 && self < isize.min_value() - rhs) {
+    if (rhs < 0 && self < isize.min_value() - rhs)
       return Option.None;
-    }
 
     return Option.Some(self + rhs);
   }
 
   /// Subtracts `rhs`, `None` on overflow.
   pub fn checked_sub(self, rhs: isize) Option[isize] {
-    if (rhs > 0 && self < isize.min_value() + rhs) {
+    if (rhs > 0 && self < isize.min_value() + rhs)
       return Option.None;
-    }
-    if (rhs < 0 && self > isize.max_value() + rhs) {
+    if (rhs < 0 && self > isize.max_value() + rhs)
       return Option.None;
-    }
 
     return Option.Some(self - rhs);
   }
 
   /// Multiplies by `rhs`, `None` on overflow.
   pub fn checked_mul(self, rhs: isize) Option[isize] {
-    if (self == 0 || rhs == 0) {
+    if (self == 0 || rhs == 0)
       return Option.Some(@as(isize, 0));
-    }
-    if (self == -1 && rhs == isize.min_value()) {
+    if (self == -1 && rhs == isize.min_value())
       return Option.None;
-    }
-    if (rhs == -1 && self == isize.min_value()) {
+    if (rhs == -1 && self == isize.min_value())
       return Option.None;
-    }
     const product = self * rhs;
 
-    if (product / rhs != self) {
+    if (product / rhs != self)
       return Option.None;
-    }
 
     return Option.Some(product);
   }
 
   /// Divides by `rhs`, `None` on overflow or a zero divisor.
   pub fn checked_div(self, rhs: isize) Option[isize] {
-    if (rhs == 0) {
+    if (rhs == 0)
       return Option.None;
-    }
-    if (self == isize.min_value() && rhs == -1) {
+    if (self == isize.min_value() && rhs == -1)
       return Option.None;
-    }
 
     return Option.Some(self / rhs);
   }
 
   /// Remainder of the division by `rhs`, `None` on overflow or a zero divisor.
   pub fn checked_rem(self, rhs: isize) Option[isize] {
-    if (rhs == 0) {
+    if (rhs == 0)
       return Option.None;
-    }
-    if (self == isize.min_value() && rhs == -1) {
+    if (self == isize.min_value() && rhs == -1)
       return Option.None;
-    }
 
     return Option.Some(self % rhs);
   }
 
   /// Negates the value, `None` on overflow.
   pub fn checked_neg(self) Option[isize] {
-    if (self == isize.min_value()) {
+    if (self == isize.min_value())
       return Option.None;
-    }
 
     return Option.Some(0 - self);
   }
@@ -238,9 +221,8 @@ implement builtin isize {
       if ((e & 1) == 1) {
         const next = result.checked_mul(base);
 
-        if (next.is_none()) {
+        if (next.is_none())
           return Option.None;
-        }
 
         result = next.unwrap();
       }
@@ -249,9 +231,8 @@ implement builtin isize {
       if (e > 0) {
         const squared = base.checked_mul(base);
 
-        if (squared.is_none()) {
+        if (squared.is_none())
           return Option.None;
-        }
 
         base = squared.unwrap();
       }
@@ -262,18 +243,16 @@ implement builtin isize {
 
   /// Shifts left by `rhs`, `None` when the shift reaches the bit width.
   pub fn checked_shl(self, rhs: u32) Option[isize] {
-    if (rhs >= isize.bits()) {
+    if (rhs >= isize.bits())
       return Option.None;
-    }
 
     return Option.Some(self << @as(isize, rhs));
   }
 
   /// Shifts right by `rhs`, `None` when the shift reaches the bit width.
   pub fn checked_shr(self, rhs: u32) Option[isize] {
-    if (rhs >= isize.bits()) {
+    if (rhs >= isize.bits())
       return Option.None;
-    }
 
     return Option.Some(self >> @as(isize, rhs));
   }
@@ -310,14 +289,12 @@ implement builtin isize {
     let e = exp;
 
     while (e > 0) {
-      if ((e & 1) == 1) {
+      if ((e & 1) == 1)
         result = result * base;
-      }
 
       e = e >> 1;
-      if (e > 0) {
+      if (e > 0)
         base = base * base;
-      }
     }
 
     return result;
@@ -344,9 +321,8 @@ implement builtin isize {
 
   /// Absolute value, wraps for the smallest value.
   pub fn wrapping_abs(self) isize {
-    if (self < 0) {
+    if (self < 0)
       return 0 - self;
-    }
 
     return self;
   }
@@ -389,11 +365,10 @@ implement builtin isize {
 
   /// Absolute value and the overflow flag.
   pub fn overflowing_abs(self) Overflowing[isize] {
-    const value = if (self < 0) {
+    const value = if (self < 0)
       0 - self
-    } else {
-      self
-    };
+    else
+      self;
 
     return Overflowing { .value = value, .overflowed = self == isize.min_value() };
   }
@@ -443,9 +418,8 @@ implement builtin isize {
   pub fn saturating_add(self, rhs: isize) isize {
     const sum = self.checked_add(rhs);
 
-    if (sum.is_some()) {
+    if (sum.is_some())
       return sum.unwrap();
-    }
 
     return switch (rhs > 0) {
       true => isize.max_value(),
@@ -457,9 +431,8 @@ implement builtin isize {
   pub fn saturating_sub(self, rhs: isize) isize {
     const difference = self.checked_sub(rhs);
 
-    if (difference.is_some()) {
+    if (difference.is_some())
       return difference.unwrap();
-    }
 
     return switch (rhs > 0) {
       true => isize.min_value(),
@@ -471,9 +444,8 @@ implement builtin isize {
   pub fn saturating_mul(self, rhs: isize) isize {
     const product = self.checked_mul(rhs);
 
-    if (product.is_some()) {
+    if (product.is_some())
       return product.unwrap();
-    }
 
     return switch (self > 0 == rhs > 0) {
       true => isize.max_value(),
@@ -488,9 +460,8 @@ implement builtin isize {
 
   /// Negates the value and clamps to the type bounds.
   pub fn saturating_neg(self) isize {
-    if (self == isize.min_value()) {
+    if (self == isize.min_value())
       return isize.max_value();
-    }
 
     return 0 - self;
   }
@@ -508,9 +479,8 @@ implement builtin isize {
   pub fn saturating_pow(self, exp: u32) isize {
     const powered = self.checked_pow(exp);
 
-    if (powered.is_some()) {
+    if (powered.is_some())
       return powered.unwrap();
-    }
 
     return switch ((exp & 1) == 1 && self < 0) {
       true => isize.min_value(),
@@ -550,9 +520,8 @@ implement builtin isize {
   pub fn checked_div_euclid(self, rhs: isize) Option[isize] {
     const quotient = self.checked_div(rhs);
 
-    if (quotient.is_none()) {
+    if (quotient.is_none())
       return Option.None;
-    }
 
     const remainder = self % rhs;
 
@@ -567,9 +536,8 @@ implement builtin isize {
   pub fn checked_rem_euclid(self, rhs: isize) Option[isize] {
     const remainder = self.checked_rem(rhs);
 
-    if (remainder.is_none()) {
+    if (remainder.is_none())
       return Option.None;
-    }
 
     return switch (true) {
       _ if (remainder.unwrap() >= 0) => remainder,
@@ -583,9 +551,8 @@ implement builtin isize {
     const quotient = self / rhs;
     const remainder = self % rhs;
 
-    if (remainder > 0 && rhs > 0 || remainder < 0 && rhs < 0) {
+    if (remainder > 0 && rhs > 0 || remainder < 0 && rhs < 0)
       return quotient + 1;
-    }
 
     return quotient;
   }
@@ -614,9 +581,8 @@ implement builtin isize {
 
   /// Absolute difference between the two values.
   pub fn abs_diff(self, other: isize) usize {
-    if (self > other) {
+    if (self > other)
       return @as(usize, self) - @as(usize, other);
-    }
 
     return @as(usize, other) - @as(usize, self);
   }
@@ -633,18 +599,16 @@ implement builtin isize {
 
   /// Smaller of the two values.
   pub fn min(self, other: isize) isize {
-    if (self < other) {
+    if (self < other)
       return self;
-    }
 
     return other;
   }
 
   /// Larger of the two values.
   pub fn max(self, other: isize) isize {
-    if (self > other) {
+    if (self > other)
       return self;
-    }
 
     return other;
   }
@@ -660,18 +624,16 @@ implement builtin isize {
 
   /// Absolute value, wraps for the smallest value.
   pub fn abs(self) isize {
-    if (self < 0) {
+    if (self < 0)
       return 0 - self;
-    }
 
     return self;
   }
 
   /// Absolute value as the unsigned type.
   pub fn unsigned_abs(self) usize {
-    if (self < 0) {
+    if (self < 0)
       return @as(usize, 0) - @as(usize, self);
-    }
 
     return @as(usize, self);
   }
@@ -697,9 +659,8 @@ implement builtin isize {
 
   /// Base 2 logarithm rounded down, panics on zero.
   pub fn ilog2(self) u32 {
-    if (self <= 0) {
+    if (self <= 0)
       @panic("ilog2: argument must be positive");
-    }
     const value = @as(usize, self);
 
     return isize.bits() - 1 - value.leading_zeros();
@@ -707,9 +668,8 @@ implement builtin isize {
 
   /// Base 10 logarithm rounded down, panics on zero.
   pub fn ilog10(self) u32 {
-    if (self <= 0) {
+    if (self <= 0)
       @panic("ilog10: argument must be positive");
-    }
     let value = @as(u64, self);
     let count: u32 = 0;
 
@@ -723,12 +683,10 @@ implement builtin isize {
 
   /// Logarithm for `base` rounded down, panics on zero or a base below two.
   pub fn ilog(self, base: u32) u32 {
-    if (self <= 0) {
+    if (self <= 0)
       @panic("ilog: argument must be positive");
-    }
-    if (base < 2) {
+    if (base < 2)
       @panic("ilog: base must be at least 2");
-    }
     let value = @as(u64, self);
     const step = @as(u64, base);
     let count: u32 = 0;

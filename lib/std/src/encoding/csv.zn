@@ -81,9 +81,8 @@ pub struct Csv {
       let c: usize = 0;
 
       while (c < row.len()) {
-        if (c > 0) {
+        if (c > 0)
           out.push(',');
-        }
 
         write_field(&out, row.get_ptr(c).unwrap().slice(..));
         c += 1;
@@ -121,9 +120,8 @@ fn write_field(out: *String, value: []const char) void {
   i = 0;
 
   while (i < value.len) {
-    if (value.ptr[i] == '"') {
+    if (value.ptr[i] == '"')
       out.push('"');
-    }
 
     out.push(value.ptr[i]);
     i += 1;

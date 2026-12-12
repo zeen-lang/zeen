@@ -58,9 +58,8 @@ implement String {
 
   /// UNSAFE: Constructs String from cstr, you must assume that provided sequence ends with '\0'.
   pub fn from_cstr(value: [*]const char) Self {
-    if (@as(*void, value) == nullptr) {
+    if (@as(*void, value) == nullptr)
       @panic("Null pointer in argument `from_cstr` constructor");
-    }
 
     const len = strlen(value);
     const capacity = next_capacity(len + 1);
@@ -107,9 +106,8 @@ implement String {
 
   /// Initialization called on first push.
   fn initialize_if_new(*self) {
-    if (self._capacity > 0) {
+    if (self._capacity > 0)
       return;
-    }
 
     const init_ptr: *char = Allocator.alloc(@sizeof(char) * InitialStringCapacity);
 
@@ -217,9 +215,8 @@ implement String {
 
   /// Remove last rune and return it.
   pub fn pop_rune(*self) Option[Rune] {
-    if (self._capacity < 1 || self._len < 1) {
+    if (self._capacity < 1 || self._len < 1)
       return Option.None;
-    }
 
     const start = Rune.prev_start(self.ptr, self._len);
     let index = start;
@@ -228,9 +225,8 @@ implement String {
     self._len = start;
     self.ptr[self._len] = '\0';
 
-    if (decoded.is_none()) {
+    if (decoded.is_none())
       return Option.Some(Rune.replacement());
-    }
 
     decoded
   }
@@ -258,9 +254,8 @@ implement String {
     let i: usize = 0;
 
     while (i < position) {
-      if (iter.next().is_none()) {
+      if (iter.next().is_none())
         return Option.None;
-      }
 
       i += 1;
     }
@@ -270,9 +265,8 @@ implement String {
 
   /// Remove last character and return it.
   pub fn pop(*self) Option[char] {
-    if (self._capacity < 1 || self._len < 1) {
+    if (self._capacity < 1 || self._len < 1)
       return Option.None;
-    }
 
     self._len -= 1;
     const output = self.ptr[self._len];
@@ -283,13 +277,11 @@ implement String {
 
   /// Remove character by provided index and return it.
   pub fn remove(*self, index: usize) Option[char] {
-    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len)
       return Option.None;
-    }
 
-    if (index == self._len - 1) {
+    if (index == self._len - 1)
       return self.pop();
-    }
 
     let cursor = @as(*char, self.ptr);
     const end = @as(*char, self.ptr + self._len);
@@ -317,27 +309,24 @@ implement String {
 
   /// Get character by index (out of bounds returns `None`).
   pub fn get(*const self, index: usize) Option[char] {
-    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len)
       return Option.None;
-    }
 
     Option.Some(self.ptr[index])
   }
 
   /// Get pointer to character by index (out of bounds returns `None`).
   pub fn get_ptr(*const self, index: usize) Option[*char] {
-    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len)
       return Option.None;
-    }
 
     Option.Some(&self.ptr[index])
   }
 
   /// Set character by index and return old (out of bounds returns `None`).
   pub fn set(*self, index: usize, value: char) Option[char] {
-    if (self._capacity < 1 || self._len < 1 || index >= self._len) {
+    if (self._capacity < 1 || self._len < 1 || index >= self._len)
       return Option.None;
-    }
 
     const output = Option.Some(self.ptr[index]);
     self.ptr[index] = value;
@@ -347,27 +336,24 @@ implement String {
 
   /// `true` if string contains provided character.
   pub fn contains(*const self, value: char) bool {
-    if (self._capacity < 1 || self._len < 1) {
+    if (self._capacity < 1 || self._len < 1)
       return false;
-    }
 
     return strchr(self.ptr, value) != nullptr;
   }
 
   /// `true` if string contains provided string slice.
   pub fn contains_str(*const self, value: []const char) bool {
-    if (self._capacity < 1 || self._len < 1) {
+    if (self._capacity < 1 || self._len < 1)
       return false;
-    }
 
     return strstr(self.ptr, value.ptr) != nullptr;
   }
 
   /// `true` if string contains provided cstr.
   pub fn contains_cstr(*const self, value: [*]const char) bool {
-    if (self._capacity < 1 || self._len < 1) {
+    if (self._capacity < 1 || self._len < 1)
       return false;
-    }
 
     return strstr(self.ptr, value) != nullptr;
   }
@@ -376,15 +362,13 @@ implement String {
   /// * `Some(usize)` - if found, returns position
   /// * `None` - if not found
   pub fn find(*const self, value: char) Option[usize] {
-    if (self._len == 0) {
+    if (self._len == 0)
       return Option.None;
-    }
 
     const entrance = strchr(self.ptr, value);
 
-    if (entrance == nullptr) {
+    if (entrance == nullptr)
       return Option.None;
-    }
 
     Option.Some(@as(usize, entrance - self.ptr))
   }
@@ -393,15 +377,13 @@ implement String {
   /// * `Some(usize)` - if found, returns first character position
   /// * `None` - if not found
   pub fn find_str(*const self, value: []const char) Option[usize] {
-    if (self._len == 0) {
+    if (self._len == 0)
       return Option.None;
-    }
 
     const entrance = strstr(self.ptr, value.ptr);
 
-    if (entrance == nullptr) {
+    if (entrance == nullptr)
       return Option.None;
-    }
 
     Option.Some(@as(usize, entrance - self.ptr))
   }
@@ -410,15 +392,13 @@ implement String {
   /// * `Some(usize)` - if found, returns first character position
   /// * `None` - if not found
   pub fn find_cstr(*const self, value: [*]const char) Option[usize] {
-    if (@as(*void, value) == nullptr || self._len == 0) {
+    if (@as(*void, value) == nullptr || self._len == 0)
       return Option.None;
-    }
 
     const entrance = strstr(self.ptr, value);
 
-    if (entrance == nullptr) {
+    if (entrance == nullptr)
       return Option.None;
-    }
 
     Option.Some(@as(usize, entrance - self.ptr))
   }
@@ -438,9 +418,8 @@ implement String {
         continue;
       }
 
-      if (current.unwrap() == rune) {
+      if (current.unwrap() == rune)
         return Option.Some(start);
-      }
     }
 
     Option.None
@@ -475,17 +454,15 @@ implement String {
 
   /// Find every `from` string entrance and replace with `to`.
   pub fn replace(*self, from: [*]const char, to: [*]const char) {
-    if (@as(*void, from) == nullptr || @as(*void, to) == nullptr) {
+    if (@as(*void, from) == nullptr || @as(*void, to) == nullptr)
       return;
-    }
 
     const src_len = self._len;
     const from_len = strlen(from);
     const to_len = strlen(to);
 
-    if (from_len == 0) {
+    if (from_len == 0)
       return;
-    }
 
     const temp_capacity = src_len + src_len / from_len * to_len + 1;
     const temp: *char = Allocator.alloc(@sizeof(char) * temp_capacity);
@@ -529,9 +506,8 @@ implement String {
 
   /// Reverse runes order in string.
   pub fn reverse(*self) {
-    if (self._capacity < 1 || self._len < 2) {
+    if (self._capacity < 1 || self._len < 2)
       return;
-    }
 
     const len = self._len;
     let buffer = @as([*]char, Allocator.alloc(len));
@@ -569,9 +545,8 @@ implement String {
 
   /// Truncate string with new length (capacity saves).
   pub fn truncate(*self, new_len: usize) {
-    if (new_len > self._len) {
+    if (new_len > self._len)
       return;
-    }
 
     self._len = new_len;
     self.ptr[self._len] = '\0';
@@ -590,9 +565,8 @@ implement String {
     while (true) {
       const item = iter.next();
 
-      if (item.is_none()) {
+      if (item.is_none())
         break;
-      }
 
       out.push(item.unwrap());
     }
@@ -606,9 +580,8 @@ implement String {
     let start: usize = 0;
 
     while (start < len) {
-      if (isspace(@as(i32, self.ptr[start])) == 0) {
+      if (isspace(@as(i32, self.ptr[start])) == 0)
         break;
-      }
 
       start += 1;
     }
@@ -616,9 +589,8 @@ implement String {
     let end = len;
 
     while (end > start) {
-      if (isspace(@as(i32, self.ptr[end - 1])) == 0) {
+      if (isspace(@as(i32, self.ptr[end - 1])) == 0)
         break;
-      }
 
       end -= 1;
     }
@@ -687,9 +659,8 @@ implement String {
 
   pub fn splitn(*const self, n: usize, delim: char) List[String] {
     let out = List#[String].new();
-    if (n == 0) {
+    if (n == 0)
       return out;
-    }
 
     let start: usize = 0;
     let parts: usize = 1;
@@ -725,9 +696,8 @@ implement String {
         i += 1;
       }
 
-      if (i > start) {
+      if (i > start)
         out.push(String.from(self.ptr[start..i]));
-      }
     }
 
     out
@@ -741,9 +711,8 @@ implement String {
     while (i < self._len) {
       if (self.ptr[i] == '\n') {
         let end = i;
-        if (end > start && self.ptr[end - 1] == '\r') {
+        if (end > start && self.ptr[end - 1] == '\r')
           end -= 1;
-        }
 
         out.push(String.from(self.ptr[start..end]));
         start = i + 1;
@@ -754,9 +723,8 @@ implement String {
 
     if (start < self._len) {
       let end = self._len;
-      if (end > start && self.ptr[end - 1] == '\r') {
+      if (end > start && self.ptr[end - 1] == '\r')
         end -= 1;
-      }
 
       out.push(String.from(self.ptr[start..end]));
     }
@@ -765,9 +733,8 @@ implement String {
   }
 
   pub fn insert(*self, index: usize, value: char) bool {
-    if (index > self._len) {
+    if (index > self._len)
       return false;
-    }
 
     self.initialize_if_new();
     self._len += 1;
@@ -786,18 +753,16 @@ implement String {
   }
 
   pub fn retain[P: Callable(char) bool](*self, pred: P) {
-    if (self._capacity < 1) {
+    if (self._capacity < 1)
       return;
-    }
 
     let write: usize = 0;
     let read: usize = 0;
 
     while (read < self._len) {
       if (pred(self.ptr[read])) {
-        if (write != read) {
+        if (write != read)
           self.ptr[write] = self.ptr[read];
-        }
 
         write += 1;
       }
@@ -814,9 +779,8 @@ implement String {
     let i: usize = 0;
 
     while (i < parts.len()) {
-      if (i > 0) {
+      if (i > 0)
         out.push_str(delim);
-      }
 
       const part = parts.get_ptr(i).unwrap();
       out.push_str(part.slice(..));
@@ -900,9 +864,8 @@ implement Debug : String {
 
 implement Eq : String {
   fn eq(*const self, other: *const Self) bool {
-    if (self._len != other._len) {
+    if (self._len != other._len)
       return false;
-    }
 
     return strncmp(self.ptr, other.ptr, self._len) == 0;
   }
@@ -929,9 +892,8 @@ implement Index : String {
   fn index(*const self, index: usize) char {
     const opt = self.get(index);
 
-    if (opt.is_none()) {
+    if (opt.is_none())
       @panic("out of bounds, String len is {} but index is {}", self.len(), index);
-    }
 
     opt.unwrap()
   }
@@ -943,9 +905,8 @@ implement IndexPtr : String {
   fn index_ptr(*self, index: usize) *char {
     const opt = self.get_ptr(index);
 
-    if (opt.is_none()) {
+    if (opt.is_none())
       @panic("out of bounds, String len is {} but index is {}", self.len(), index);
-    }
 
     opt.unwrap()
   }
@@ -953,17 +914,15 @@ implement IndexPtr : String {
 
 implement Sliceable : String {
   fn slice(*const self, range: Range) []char {
-    const start = if (range.start.is_some()) {
+    const start = if (range.start.is_some())
       range.start.unwrap()
-    } else {
-      0
-    };
+    else
+      0;
 
-    const end = if (range.end.is_some()) {
+    const end = if (range.end.is_some())
       range.end.unwrap()
-    } else {
-      self.len()
-    };
+    else
+      self.len();
 
     self.ptr[start..end]
   }
@@ -974,9 +933,8 @@ implement Sliceable : String {
     let start: usize = 0;
 
     while (start < len) {
-      if (isspace(@as(i32, self.ptr[start])) == 0) {
+      if (isspace(@as(i32, self.ptr[start])) == 0)
         break;
-      }
 
       start += 1;
     }
@@ -990,9 +948,8 @@ implement Sliceable : String {
     let end = len;
 
     while (end > 0) {
-      if (isspace(@as(i32, self.ptr[end - 1])) == 0) {
+      if (isspace(@as(i32, self.ptr[end - 1])) == 0)
         break;
-      }
 
       end -= 1;
     }

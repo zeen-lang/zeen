@@ -1,9 +1,8 @@
 use std.string;
 
 fn chars[N: comptime_uint](s: *const [N]char) []const char {
-  if (N > 0 && s[N - 1] == '\0') {
+  if (N > 0 && s[N - 1] == '\0')
     return s[0..N - 1];
-  }
 
   return s[0..N];
 }
@@ -21,9 +20,8 @@ implement builtin []const char {
 
   /// Byte at `index`, `None` when out of bounds.
   pub fn get(self, index: usize) Option[char] {
-    if (index >= self.len) {
+    if (index >= self.len)
       return Option.None;
-    }
 
     return Option.Some(self[index]);
   }
@@ -33,9 +31,8 @@ implement builtin []const char {
     let i: usize = 0;
 
     while (i < self.len) {
-      if (!self[i].is_ascii()) {
+      if (!self[i].is_ascii())
         return false;
-      }
 
       i += 1;
     }
@@ -47,16 +44,14 @@ implement builtin []const char {
   pub fn starts_with(self, prefix: []const char) bool {
     const n = prefix.len;
 
-    if (n > self.len) {
+    if (n > self.len)
       return false;
-    }
 
     let i: usize = 0;
 
     while (i < n) {
-      if (self[i] != prefix[i]) {
+      if (self[i] != prefix[i])
         return false;
-      }
 
       i += 1;
     }
@@ -68,17 +63,15 @@ implement builtin []const char {
   pub fn ends_with(self, suffix: []const char) bool {
     const n = suffix.len;
 
-    if (n > self.len) {
+    if (n > self.len)
       return false;
-    }
 
     const offset = self.len - n;
     let i: usize = 0;
 
     while (i < n) {
-      if (self[offset + i] != suffix[i]) {
+      if (self[offset + i] != suffix[i])
         return false;
-      }
 
       i += 1;
     }
@@ -90,20 +83,17 @@ implement builtin []const char {
   pub fn find(self, needle: []const char) Option[usize] {
     const n = needle.len;
 
-    if (n == 0) {
+    if (n == 0)
       return Option.Some(@as(usize, 0));
-    }
 
-    if (n > self.len) {
+    if (n > self.len)
       return Option.None;
-    }
 
     let i: usize = 0;
 
     while (i + n <= self.len) {
-      if (self[i..i + n] == needle) {
+      if (self[i..i + n] == needle)
         return Option.Some(i);
-      }
 
       i += 1;
     }
@@ -115,24 +105,20 @@ implement builtin []const char {
   pub fn rfind(self, needle: []const char) Option[usize] {
     const n = needle.len;
 
-    if (n == 0) {
+    if (n == 0)
       return Option.Some(self.len);
-    }
 
-    if (n > self.len) {
+    if (n > self.len)
       return Option.None;
-    }
 
     let i: usize = self.len - n;
 
     while (true) {
-      if (self[i..i + n] == needle) {
+      if (self[i..i + n] == needle)
         return Option.Some(i);
-      }
 
-      if (i == 0) {
+      if (i == 0)
         break;
-      }
 
       i -= 1;
     }
@@ -147,18 +133,16 @@ implement builtin []const char {
 
   /// Removes the prefix.
   pub fn strip_prefix(self, prefix: []const char) Option[[]const char] {
-    if (!self.starts_with(prefix)) {
+    if (!self.starts_with(prefix))
       return Option.None;
-    }
 
     return Option.Some(self.ptr[prefix.len..self.len]);
   }
 
   /// Removes the suffix.
   pub fn strip_suffix(self, suffix: []const char) Option[[]const char] {
-    if (!self.ends_with(suffix)) {
+    if (!self.ends_with(suffix))
       return Option.None;
-    }
 
     return Option.Some(self.ptr[0..self.len - suffix.len]);
   }
@@ -212,25 +196,22 @@ implement builtin []const char {
     const start = self.len - self.trim_start().len;
     const end = self.trim_end().len;
 
-    if (start >= end) {
+    if (start >= end)
       return self.ptr[self.len..self.len];
-    }
 
     return self.ptr[start..end];
   }
 
   /// Compares the bytes ignoring ASCII case.
   pub fn eq_ignore_ascii_case(self, other: []const char) bool {
-    if (self.len != other.len) {
+    if (self.len != other.len)
       return false;
-    }
 
     let i: usize = 0;
 
     while (i < self.len) {
-      if (!self[i].eq_ignore_ascii_case(other[i])) {
+      if (!self[i].eq_ignore_ascii_case(other[i]))
         return false;
-      }
 
       i += 1;
     }

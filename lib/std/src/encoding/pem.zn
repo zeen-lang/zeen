@@ -29,11 +29,10 @@ pub struct Pem {
     let i: usize = 0;
 
     while (i < text.len()) {
-      const end = if (i + 64 < text.len()) {
+      const end = if (i + 64 < text.len())
         i + 64
-      } else {
-        text.len()
-      };
+      else
+        text.len();
 
       out.push_str(text.slice(i..end));
       out.push('\n');
@@ -73,35 +72,30 @@ pub struct Pem {
 fn next_block(text: []const char, at: *usize) Option[PemBlock] {
   const begin = find_from(text, "-----BEGIN ", *at);
 
-  if (begin.is_none()) {
+  if (begin.is_none())
     return Option.None;
-  }
 
   const label_start = begin.unwrap() + 11;
   const label_end = find_from(text, "-----", label_start);
 
-  if (label_end.is_none()) {
+  if (label_end.is_none())
     return Option.None;
-  }
 
   const label = text[label_start..label_end.unwrap()];
   const body_start = label_end.unwrap() + 5;
   const end_marker = find_from(text, "-----END ", body_start);
 
-  if (end_marker.is_none()) {
+  if (end_marker.is_none())
     return Option.None;
-  }
 
   const end_label_start = end_marker.unwrap() + 9;
   const end_label_end = find_from(text, "-----", end_label_start);
 
-  if (end_label_end.is_none()) {
+  if (end_label_end.is_none())
     return Option.None;
-  }
 
-  if (!slice_eql(text[end_label_start..end_label_end.unwrap()], label)) {
+  if (!slice_eql(text[end_label_start..end_label_end.unwrap()], label))
     return Option.None;
-  }
 
   const body = text[body_start..end_marker.unwrap()];
   let compact = String.new();
@@ -110,9 +104,8 @@ fn next_block(text: []const char, at: *usize) Option[PemBlock] {
   while (i < body.len) {
     const c = body.ptr[i];
 
-    if (c != '\n' && c != '\r' && c != ' ' && c != '\t') {
+    if (c != '\n' && c != '\r' && c != ' ' && c != '\t')
       compact.push(c);
-    }
 
     i += 1;
   }
@@ -129,18 +122,16 @@ fn next_block(text: []const char, at: *usize) Option[PemBlock] {
 }
 
 fn find_from(text: []const char, needle: []const char, from: usize) Option[usize] {
-  if (needle.len == 0 || from >= text.len) {
+  if (needle.len == 0 || from >= text.len)
     return Option.None;
-  }
 
   let i = from;
 
   while (i + needle.len <= text.len) {
     const end = i + needle.len;
 
-    if (slice_eql(text[i..end], needle)) {
+    if (slice_eql(text[i..end], needle))
       return Option.Some(i);
-    }
 
     i += 1;
   }
@@ -149,16 +140,14 @@ fn find_from(text: []const char, needle: []const char, from: usize) Option[usize
 }
 
 fn slice_eql(left: []const char, right: []const char) bool {
-  if (left.len != right.len) {
+  if (left.len != right.len)
     return false;
-  }
 
   let i: usize = 0;
 
   while (i < left.len) {
-    if (left.ptr[i] != right.ptr[i]) {
+    if (left.ptr[i] != right.ptr[i])
       return false;
-    }
 
     i += 1;
   }

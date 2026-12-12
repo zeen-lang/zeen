@@ -13,21 +13,18 @@ pub struct Fmt {
 
   pub fn align(value: []const char, width: usize, align: Align) String {
     let out = String.new();
-    const padding = if (width > value.len) {
+    const padding = if (width > value.len)
       width - value.len
-    } else {
-      0
-    };
+    else
+      0;
 
-    if (align == Align.Right) {
+    if (align == Align.Right)
       Self.write_spaces(&out, padding);
-    }
 
     out.push_str(value);
 
-    if (align == Align.Left) {
+    if (align == Align.Left)
       Self.write_spaces(&out, padding);
-    }
 
     return out;
   }
@@ -64,15 +61,13 @@ pub struct Fmt {
   }
 
   pub fn write_int[W: StrWriter](out: *W, value: i64) void {
-    const magnitude = if (value < 0) {
+    const magnitude = if (value < 0)
       @as(u64, -(value + 1)) + 1
-    } else {
-      @as(u64, value)
-    };
+    else
+      @as(u64, value);
 
-    if (value < 0) {
+    if (value < 0)
       out.write_str_single('-');
-    }
 
     Self.write_uint(out, magnitude);
   }
@@ -190,9 +185,8 @@ fn skip_ws(ptr: [*]const char, len: usize, pos: usize) usize {
   let i = pos;
 
   while (i < len) {
-    if (isspace(@as(i32, ptr[i])) == 0) {
+    if (isspace(@as(i32, ptr[i])) == 0)
       break;
-    }
 
     i += 1;
   }
@@ -204,9 +198,8 @@ fn skip_ws(ptr: [*]const char, len: usize, pos: usize) usize {
 fn digit_value(c: char) i32 {
   const v = @as(i32, c) - @as(i32, '0');
 
-  if (v < 0 || v > 9) {
+  if (v < 0 || v > 9)
     return -1;
-  }
 
   v
 }
@@ -216,25 +209,23 @@ fn digit_value(c: char) i32 {
 fn parse_signed(ptr: [*]const char, len: usize, max: i64) Option[i64] {
   let i = skip_ws(ptr, len, 0);
 
-  if (i >= len) {
+  if (i >= len)
     return Option.None;
-  }
 
   let neg = false;
 
-  if (ptr[i] == '+') {
+  if (ptr[i] == '+')
     i += 1;
-  } else if (ptr[i] == '-') {
+  else if (ptr[i] == '-') {
     neg = true;
     i += 1;
   }
 
   const limit: u64 = @as(u64, max) + @as(u64, 1);
-  const bound: u64 = if (neg) {
+  const bound: u64 = if (neg)
     limit
-  } else {
-    @as(u64, max)
-  };
+  else
+    @as(u64, max);
   const cutoff = bound / @as(u64, 10);
   const cutlim = bound % @as(u64, 10);
 
@@ -244,32 +235,27 @@ fn parse_signed(ptr: [*]const char, len: usize, max: i64) Option[i64] {
   while (i < len) {
     const d = digit_value(ptr[i]);
 
-    if (d < 0) {
+    if (d < 0)
       break;
-    }
 
     digits += 1;
 
-    if (acc > cutoff || acc == cutoff && @as(u64, d) > cutlim) {
+    if (acc > cutoff || acc == cutoff && @as(u64, d) > cutlim)
       return Option.None;
-    }
 
     acc = acc * @as(u64, 10) + @as(u64, d);
     i += 1;
   }
 
-  if (digits == 0) {
+  if (digits == 0)
     return Option.None;
-  }
 
-  if (skip_ws(ptr, len, i) != len) {
+  if (skip_ws(ptr, len, i) != len)
     return Option.None;
-  }
 
   if (neg) {
-    if (acc == limit) {
+    if (acc == limit)
       return Option.Some(-max - @as(i64, 1));
-    }
 
     return Option.Some(-@as(i64, acc));
   }
@@ -281,15 +267,13 @@ fn parse_signed(ptr: [*]const char, len: usize, max: i64) Option[i64] {
 fn parse_unsigned(ptr: [*]const char, len: usize, max: u64) Option[u64] {
   let i = skip_ws(ptr, len, 0);
 
-  if (i >= len) {
+  if (i >= len)
     return Option.None;
-  }
 
-  if (ptr[i] == '+') {
+  if (ptr[i] == '+')
     i += 1;
-  } else if (ptr[i] == '-') {
+  else if (ptr[i] == '-')
     return Option.None;
-  }
 
   const cutoff = max / @as(u64, 10);
   const cutlim = max % @as(u64, 10);
@@ -300,27 +284,23 @@ fn parse_unsigned(ptr: [*]const char, len: usize, max: u64) Option[u64] {
   while (i < len) {
     const d = digit_value(ptr[i]);
 
-    if (d < 0) {
+    if (d < 0)
       break;
-    }
 
     digits += 1;
 
-    if (acc > cutoff || acc == cutoff && @as(u64, d) > cutlim) {
+    if (acc > cutoff || acc == cutoff && @as(u64, d) > cutlim)
       return Option.None;
-    }
 
     acc = acc * @as(u64, 10) + @as(u64, d);
     i += 1;
   }
 
-  if (digits == 0) {
+  if (digits == 0)
     return Option.None;
-  }
 
-  if (skip_ws(ptr, len, i) != len) {
+  if (skip_ws(ptr, len, i) != len)
     return Option.None;
-  }
 
   Option.Some(acc)
 }
@@ -330,15 +310,14 @@ fn parse_unsigned(ptr: [*]const char, len: usize, max: u64) Option[u64] {
 fn parse_float(ptr: [*]const char, len: usize) Option[f64] {
   let i = skip_ws(ptr, len, 0);
 
-  if (i >= len) {
+  if (i >= len)
     return Option.None;
-  }
 
   let neg = false;
 
-  if (ptr[i] == '+') {
+  if (ptr[i] == '+')
     i += 1;
-  } else if (ptr[i] == '-') {
+  else if (ptr[i] == '-') {
     neg = true;
     i += 1;
   }
@@ -349,9 +328,8 @@ fn parse_float(ptr: [*]const char, len: usize) Option[f64] {
   while (i < len) {
     const d = digit_value(ptr[i]);
 
-    if (d < 0) {
+    if (d < 0)
       break;
-    }
 
     int_digits += 1;
     int_part = int_part * 10.0 + @as(f64, d);
@@ -369,9 +347,8 @@ fn parse_float(ptr: [*]const char, len: usize) Option[f64] {
       while (i < len) {
         const d = digit_value(ptr[i]);
 
-        if (d < 0) {
+        if (d < 0)
           break;
-        }
 
         frac_digits += 1;
         frac_part = frac_part * 10.0 + @as(f64, d);
@@ -381,9 +358,8 @@ fn parse_float(ptr: [*]const char, len: usize) Option[f64] {
     }
   }
 
-  if (int_digits == 0 && frac_digits == 0) {
+  if (int_digits == 0 && frac_digits == 0)
     return Option.None;
-  }
 
   let exp_neg = false;
   let exp_val: i32 = 0;
@@ -393,9 +369,9 @@ fn parse_float(ptr: [*]const char, len: usize) Option[f64] {
       let j = i + 1;
 
       if (j < len) {
-        if (ptr[j] == '+') {
+        if (ptr[j] == '+')
           j += 1;
-        } else if (ptr[j] == '-') {
+        else if (ptr[j] == '-') {
           exp_neg = true;
           j += 1;
         }
@@ -406,30 +382,26 @@ fn parse_float(ptr: [*]const char, len: usize) Option[f64] {
       while (j < len) {
         const d = digit_value(ptr[j]);
 
-        if (d < 0) {
+        if (d < 0)
           break;
-        }
 
         exp_digits += 1;
 
-        if (exp_val < 3000) {
+        if (exp_val < 3000)
           exp_val = exp_val * 10 + d;
-        }
 
         j += 1;
       }
 
-      if (exp_digits == 0) {
+      if (exp_digits == 0)
         return Option.None;
-      }
 
       i = j;
     }
   }
 
-  if (skip_ws(ptr, len, i) != len) {
+  if (skip_ws(ptr, len, i) != len)
     return Option.None;
-  }
 
   let value = int_part + frac_part / frac_scale;
 
@@ -442,16 +414,14 @@ fn parse_float(ptr: [*]const char, len: usize) Option[f64] {
       n += 1;
     }
 
-    if (exp_neg) {
+    if (exp_neg)
       value /= scale;
-    } else {
+    else
       value *= scale;
-    }
   }
 
-  if (neg) {
+  if (neg)
     value = -value;
-  }
 
   Option.Some(value)
 }

@@ -203,15 +203,13 @@ pub struct Stdin {
     while (need > 0) {
       let take: usize = 256;
 
-      if (need < take) {
+      if (need < take)
         take = need;
-      }
 
       const got = fread(@as(*void, &chunk[0]), 1, take, stdin_stream());
 
-      if (got == 0) {
+      if (got == 0)
         return false;
-      }
 
       buf.push_str(chunk[0..got]);
       need -= got;
@@ -229,9 +227,8 @@ pub struct Stdin {
 
     const n = getline(@as(**char, &line), @as(*usize, &cap), stdin_stream());
 
-    if (n < 0) {
+    if (n < 0)
       return false;
-    }
 
     buf.push_str(@as([*]char, line)[0..@as(usize, n)]);
     Allocator.dealloc(@as(*void, line));
@@ -249,23 +246,20 @@ pub struct Stdin {
     while (true) {
       const got = fgets(chunk, 256, stdin_stream());
 
-      if (@as(*void, got) == nullptr) {
+      if (@as(*void, got) == nullptr)
         break;
-      }
 
       any = true;
 
       let i: usize = 0;
       while (i < 256) {
-        if (chunk[i] == '\0') {
+        if (chunk[i] == '\0')
           break;
-        }
 
         buf.push(chunk[i]);
 
-        if (chunk[i] == '\n') {
+        if (chunk[i] == '\n')
           return true;
-        }
 
         i += 1;
       }
@@ -332,9 +326,8 @@ pub interface Read {
       let chunk: [256]char = @uninit();
       let want: usize = 256;
 
-      if (n - total < want) {
+      if (n - total < want)
         want = n - total;
-      }
 
       switch (self.read(chunk[0..want])) {
         .Ok(got) => if (got == 0) {
@@ -430,9 +423,8 @@ pub interface Read {
           buf.push(one[0]);
           total += 1;
 
-          if (one[0] == '\n') {
+          if (one[0] == '\n')
             return Result.Ok(total);
-          }
         },
         .Err(e) => {
           return Result.Err(e);
@@ -527,15 +519,13 @@ implement Cursor {
 
 implement Read : Cursor {
   fn read(*self, buf: []char) Result[usize, IoError] {
-    if (self._pos >= self._data.len || buf.len == 0) {
+    if (self._pos >= self._data.len || buf.len == 0)
       return Result.Ok(@as(usize, 0));
-    }
 
     let take = self._data.len - self._pos;
 
-    if (buf.len < take) {
+    if (buf.len < take)
       take = buf.len;
-    }
 
     let i: usize = 0;
 
@@ -566,9 +556,8 @@ implement Seek : Cursor {
       },
     }
 
-    if (target < 0) {
+    if (target < 0)
       return Result.Err(IoError.new(IoErrorKind.InvalidInput, "negative seek"));
-    }
 
     self._pos = @as(usize, target);
 
@@ -598,16 +587,14 @@ implement[R: Read] BufReader[R] {
 
 implement[R: Read] Read : BufReader[R] {
   fn read(*self, buf: []char) Result[usize, IoError] {
-    if (buf.len == 0) {
+    if (buf.len == 0)
       return Result.Ok(@as(usize, 0));
-    }
 
     if (self._pos == self._filled) {
       switch (self._inner.read(self._buf[..])) {
         .Ok(got) => {
-          if (got == 0) {
+          if (got == 0)
             return Result.Ok(@as(usize, 0));
-          }
 
           self._pos = 0;
           self._filled = got;
@@ -620,9 +607,8 @@ implement[R: Read] Read : BufReader[R] {
 
     let take = self._filled - self._pos;
 
-    if (buf.len < take) {
+    if (buf.len < take)
       take = buf.len;
-    }
 
     let i: usize = 0;
 

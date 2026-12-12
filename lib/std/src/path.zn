@@ -27,9 +27,8 @@ fn has_prefix(raw: []const char) bool {
 
 fn drive_prefix(raw: []const char) []const char {
   @os[windows] {
-    if (has_prefix(raw)) {
+    if (has_prefix(raw))
       return raw[0..2];
-    }
   }
 
   return "";
@@ -37,18 +36,16 @@ fn drive_prefix(raw: []const char) []const char {
 
 fn raw_is_absolute(raw: []const char) bool {
   @os[windows] {
-    if (has_prefix(raw)) {
+    if (has_prefix(raw))
       return raw.len > 2 && is_sep(raw[2]);
-    }
   }
 
   return raw.len > 0 && is_sep(raw[0]);
 }
 
 fn component_eq(a: []const char, b: []const char) bool {
-  if (a.len == 1 && b.len == 1 && is_sep(a[0]) && is_sep(b[0])) {
+  if (a.len == 1 && b.len == 1 && is_sep(a[0]) && is_sep(b[0]))
     return true;
-  }
 
   return a == b;
 }
@@ -92,24 +89,21 @@ implement Path {
       end -= 1;
     }
 
-    if (end == 0) {
+    if (end == 0)
       return Option.None;
-    }
 
     let i = end;
     while (i > 0 && !is_sep(self._raw[i - 1])) {
       i -= 1;
     }
 
-    if (i == 0) {
+    if (i == 0)
       return Option.Some(Path.new(""));
-    }
 
     let at = i - 1;
     if (at == 0) {
-      if (is_sep(self._raw[0])) {
+      if (is_sep(self._raw[0]))
         return Option.Some(Path.new(self._raw[0..1]));
-      }
 
       return Option.Some(Path.new(""));
     }
@@ -128,18 +122,16 @@ implement Path {
       end -= 1;
     }
 
-    if (end == 0) {
+    if (end == 0)
       return Option.None;
-    }
 
     let start = end;
     while (start > 0 && !is_sep(self._raw[start - 1])) {
       start -= 1;
     }
 
-    if (self._raw[start..end] == "." || self._raw[start..end] == "..") {
+    if (self._raw[start..end] == "." || self._raw[start..end] == "..")
       return Option.None;
-    }
 
     return Option.Some(self._raw[start..end]);
   }
@@ -151,27 +143,24 @@ implement Path {
       end -= 1;
     }
 
-    if (end == 0) {
+    if (end == 0)
       return Option.None;
-    }
 
     let start = end;
     while (start > 0 && !is_sep(self._raw[start - 1])) {
       start -= 1;
     }
 
-    if (self._raw[start..end] == "." || self._raw[start..end] == "..") {
+    if (self._raw[start..end] == "." || self._raw[start..end] == "..")
       return Option.None;
-    }
 
     let dot = end;
     while (dot > start + 1 && self._raw[dot - 1] != '.') {
       dot -= 1;
     }
 
-    if (dot <= start + 1) {
+    if (dot <= start + 1)
       return Option.Some(self._raw[start..end]);
-    }
 
     return Option.Some(self._raw[start..dot - 1]);
   }
@@ -183,41 +172,36 @@ implement Path {
       end -= 1;
     }
 
-    if (end == 0) {
+    if (end == 0)
       return Option.None;
-    }
 
     let start = end;
     while (start > 0 && !is_sep(self._raw[start - 1])) {
       start -= 1;
     }
 
-    if (self._raw[start..end] == "." || self._raw[start..end] == "..") {
+    if (self._raw[start..end] == "." || self._raw[start..end] == "..")
       return Option.None;
-    }
 
     let dot = end;
     while (dot > start && self._raw[dot - 1] != '.') {
       dot -= 1;
     }
 
-    if (dot <= start + 1) {
+    if (dot <= start + 1)
       return Option.None;
-    }
 
     return Option.Some(self._raw[dot..end]);
   }
 
   pub fn join(*const self, other: []const char) PathBuf {
-    if (raw_is_absolute(other) || self._raw.len == 0) {
+    if (raw_is_absolute(other) || self._raw.len == 0)
       return PathBuf.from(other);
-    }
 
     let out = String.from(self._raw);
 
-    if (!is_sep(self._raw[self._raw.len - 1])) {
+    if (!is_sep(self._raw[self._raw.len - 1]))
       out.push(sep());
-    }
 
     out.push_str(other);
     return PathBuf.from_string(out);
@@ -243,13 +227,11 @@ implement Path {
     let i: usize = 0;
     while (i < count) {
       const item = mine.next();
-      if (item.is_none()) {
+      if (item.is_none())
         return false;
-      }
 
-      if (!component_eq(item.unwrap(), theirs.next().unwrap())) {
+      if (!component_eq(item.unwrap(), theirs.next().unwrap()))
         return false;
-      }
 
       i += 1;
     }
@@ -261,9 +243,8 @@ implement Path {
     const mine_count = component_count(self._raw);
     const child_count = component_count(child);
 
-    if (child_count > mine_count) {
+    if (child_count > mine_count)
       return false;
-    }
 
     const skip = mine_count - child_count;
     let mine = self.iter();
@@ -277,9 +258,8 @@ implement Path {
 
     i = 0;
     while (i < child_count) {
-      if (!component_eq(mine.next().unwrap(), theirs.next().unwrap())) {
+      if (!component_eq(mine.next().unwrap(), theirs.next().unwrap()))
         return false;
-      }
 
       i += 1;
     }
@@ -288,9 +268,8 @@ implement Path {
   }
 
   pub fn strip_prefix(*const self, base: []const char) Option[Path] {
-    if (!self.starts_with(base)) {
+    if (!self.starts_with(base))
       return Option.None;
-    }
 
     const count = component_count(base);
     let it = self.iter();
@@ -316,18 +295,16 @@ implement Path {
 
   pub fn with_file_name(*const self, name: []const char) PathBuf {
     const up = self.parent();
-    if (up.is_none()) {
+    if (up.is_none())
       return PathBuf.from(name);
-    }
 
     return up.unwrap().join(name);
   }
 
   pub fn with_extension(*const self, ext: []const char) PathBuf {
     const name = self.file_name();
-    if (name.is_none()) {
+    if (name.is_none())
       return self.to_path_buf();
-    }
 
     const stem = self.file_stem().unwrap();
     let out = String.new();
@@ -338,9 +315,8 @@ implement Path {
       if (base.len > 0) {
         out.push_str(base);
 
-        if (!is_sep(base[base.len - 1])) {
+        if (!is_sep(base[base.len - 1]))
           out.push(sep());
-        }
       }
     }
 
@@ -379,36 +355,30 @@ implement Path {
         if (kept.len() > 0) {
           const last = *kept.get_ptr(kept.len() - 1).unwrap();
 
-          if (last == "..") {
-            kept.push(value);
-          } else {
+          if (last == "..")
+            kept.push(value)
+          else
             let _ = kept.pop();
-          }
-        } else if (!rooted) {
+        } else if (!rooted)
           kept.push(value);
-        }
-      } else if (value != ".") {
+      } else if (value != ".")
         kept.push(value);
-      }
 
       part = it.next();
     }
 
     let out = String.new();
 
-    if (prefix.len > 0) {
+    if (prefix.len > 0)
       out.push_str(prefix);
-    }
 
-    if (rooted) {
+    if (rooted)
       out.push(sep());
-    }
 
     let i: usize = 0;
     while (i < kept.len()) {
-      if (i > 0) {
+      if (i > 0)
         out.push(sep());
-      }
 
       out.push_str(*kept.get_ptr(i).unwrap());
       i += 1;
@@ -452,9 +422,8 @@ implement PathBuf {
   }
 
   pub fn push(*self, part: []const char) {
-    if (part.len == 0) {
+    if (part.len == 0)
       return;
-    }
 
     if (self._raw.len() == 0) {
       self._raw.push_str(part);
@@ -469,9 +438,8 @@ implement PathBuf {
 
     const current = self.bytes();
 
-    if (!is_sep(current[current.len - 1])) {
+    if (!is_sep(current[current.len - 1]))
       self._raw.push(sep());
-    }
 
     self._raw.push_str(part);
   }
@@ -537,9 +505,8 @@ implement Iterator : RawComponents {
       self._index += 1;
     }
 
-    if (self._index >= self._raw.len) {
+    if (self._index >= self._raw.len)
       return Option.None;
-    }
 
     const start = self._index;
     while (self._index < self._raw.len && !is_sep(self._raw[self._index])) {
@@ -566,29 +533,24 @@ implement Iterator : Components {
 
   pub fn next(*self) Option[Component] {
     const part = self._inner.next();
-    if (part.is_none()) {
+    if (part.is_none())
       return Option.None;
-    }
 
     const raw = part.unwrap();
     const first = self._first;
     self._first = false;
 
-    if (first && has_prefix(raw)) {
+    if (first && has_prefix(raw))
       return Option.Some(Component.Prefix(raw));
-    }
 
-    if (raw.len == 1 && is_sep(raw[0])) {
+    if (raw.len == 1 && is_sep(raw[0]))
       return Option.Some(Component.RootDir);
-    }
 
-    if (raw == ".") {
+    if (raw == ".")
       return Option.Some(Component.CurDir);
-    }
 
-    if (raw == "..") {
+    if (raw == "..")
       return Option.Some(Component.ParentDir);
-    }
 
     return Option.Some(Component.Normal(raw));
   }
@@ -609,18 +571,16 @@ implement Iterator : Ancestors {
   alias Item = Path;
 
   pub fn next(*self) Option[Path] {
-    if (self._done) {
+    if (self._done)
       return Option.None;
-    }
 
     const out = self._current;
     const up = out.parent();
 
-    if (up.is_some()) {
+    if (up.is_some())
       self._current = up.unwrap();
-    } else {
+    else
       self._done = true;
-    }
 
     return Option.Some(out);
   }

@@ -1,13 +1,11 @@
 implement[N: comptime_uint, T] builtin [N]T {
   /// Swaps the elements at `a` and `b`, panics out of bounds.
   pub fn swap(*self, a: usize, b: usize) {
-    if (a >= N || b >= N) {
+    if (a >= N || b >= N)
       @panic("out of bounds, array len is {} but indices are {} and {}", N, a, b);
-    }
 
-    if (a == b) {
+    if (a == b)
       return;
-    }
 
     let temp: T = self[a];
     self[a] = self[b];
@@ -36,36 +34,32 @@ implement[N: comptime_uint, T: Copy] builtin [N]T {
 
   /// Borrow of the first element.
   pub fn first(*const self) Option[*const T] {
-    if (N == 0) {
+    if (N == 0)
       return Option.None;
-    }
 
     Option.Some(&self[0])
   }
 
   /// Borrow of the last element.
   pub fn last(*const self) Option[*const T] {
-    if (N == 0) {
+    if (N == 0)
       return Option.None;
-    }
 
     Option.Some(&self[N - 1])
   }
 
   /// Borrow of the element at `index`, `None` when out of bounds.
   pub fn get(*const self, index: usize) Option[*const T] {
-    if (index >= N) {
+    if (index >= N)
       return Option.None;
-    }
 
     Option.Some(&self[index])
   }
 
   /// Writable borrow of the element at `index`, `None` when out of bounds.
   pub fn get_mut(*self, index: usize) Option[*T] {
-    if (index >= N) {
+    if (index >= N)
       return Option.None;
-    }
 
     Option.Some(&self[index])
   }
@@ -106,9 +100,8 @@ implement[N: comptime_uint, T: Copy + Eq] builtin [N]T {
     let i: usize = 0;
 
     while (i < N) {
-      if (self[i] == value) {
+      if (self[i] == value)
         return Option.Some(i);
-      }
 
       i += 1;
     }
@@ -121,9 +114,8 @@ implement[N: comptime_uint, T: Copy + Eq] builtin [N]T {
     let i: usize = 0;
 
     while (i < N) {
-      if (self[i] == value) {
+      if (self[i] == value)
         return true;
-      }
 
       i += 1;
     }
