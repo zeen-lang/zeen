@@ -286,3 +286,24 @@ fn keeps_semicolon_on_trailing_if_statement() {
         "fn f() {\n  if (a)\n    1\n}\n",
     );
 }
+
+#[test]
+fn keeps_blocks_in_switch_arms() {
+    check(
+        "fn f() {\n  switch (self.next()) {\n    .Some(item) => {\n      if (x)\n        best = item;\n    },\n    .None => { break; },\n  }\n}\n",
+        "fn f() {\n  switch (self.next()) {\n    .Some(item) => {\n      if (x)\n        best = item;\n    },\n    .None => {\n      break;\n    },\n  }\n}\n",
+    );
+}
+
+#[test]
+fn keeps_generics_before_interface_name() {
+    check(
+        "pub interface[Rhs] Add {\n  pub fn add(*const self, rhs: Rhs) Self;\n}\n",
+        "pub interface[Rhs] Add {\n  pub fn add(*const self, rhs: Rhs) Self;\n}\n",
+    );
+
+    check(
+        "pub interface[T] Sliceable {\n  pub fn slice(*const self, range: Range) []T;\n}\n",
+        "pub interface[T] Sliceable {\n  pub fn slice(*const self, range: Range) []T;\n}\n",
+    );
+}

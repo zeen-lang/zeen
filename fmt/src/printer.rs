@@ -224,9 +224,10 @@ impl<'a> Printer<'a> {
 
                 concat([
                     self.visibility(*is_pub),
-                    text("interface "),
-                    text(self.name(name.0)),
+                    text("interface"),
                     self.generics(*generics),
+                    text(" "),
+                    text(self.name(name.0)),
                     self.member_body(members),
                 ])
             }
@@ -1725,13 +1726,7 @@ impl<'a> Printer<'a> {
 
         match &arm.body.kind {
             ExpressionKind::Block { stmts, trailing } => {
-                if stmts.is_empty()
-                    && let Some(trailing) = trailing
-                {
-                    docs.push(self.expression(trailing, PREC_LOWEST));
-                } else {
-                    docs.push(self.statement_body(stmts, *trailing, arm.body.span));
-                }
+                docs.push(self.statement_body(stmts, *trailing, arm.body.span));
             }
 
             _ => docs.push(self.expression(arm.body, PREC_LOWEST)),
