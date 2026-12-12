@@ -18260,6 +18260,10 @@ mod tests {
                 },
             }
 
+            struct Holder {
+                pub status: Status,
+            }
+
             fn send(status: Status) void {}
 
             fn current() Status {
@@ -18268,6 +18272,8 @@ mod tests {
 
             fn main() {
                 const a: Status = .active;
+                const casted: Status = @as(Status, .idle);
+                const holder: Holder = .{ .status = .active };
                 let b: Status = .code(7);
                 let c: Status = .point { .x = 1, .y = 2 };
                 let list: [2]Status = { .active, .idle };
@@ -18280,6 +18286,8 @@ mod tests {
                 let some: Option[Status] = Option.Some(.idle);
                 let _ = current();
                 let _ = a;
+                let _ = casted;
+                let _ = holder;
                 let _ = b;
                 let _ = c;
                 let _ = list;
@@ -18331,6 +18339,7 @@ mod tests {
                 let s: Status = .active;
                 if (s == .active) {}
                 if (.idle != s) {}
+                if (s == .active && s != .idle) {}
             }
             "#,
         )
