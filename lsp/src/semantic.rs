@@ -1,6 +1,6 @@
 use crate::analysis::{Analysis, Role};
 use tower_lsp_server::ls_types::{SemanticToken, SemanticTokenType, SemanticTokensLegend};
-use zeen_lexer::TokenKind;
+use zeen_lexer::{TokenKind, token::CompilerKeyword};
 
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,12 +140,33 @@ fn is_comptime_type(text: &str) -> bool {
 fn collect(text: &str, idents: bool) -> Vec<RawToken> {
     let starts = line_starts(text);
     let mut items: Vec<RawToken> = Vec::new();
+    let tokens: Vec<_> = zeen_lexer::tokenize_with_comments(text).collect();
+    let mut index = 0;
 
-    for token in zeen_lexer::tokenize_with_comments(text) {
+    while index < tokens.len() {
+        let token = tokens[index];
         let start = token.span.offset().min(text.len());
-        let end = start.saturating_add(token.span.len()).min(text.len());
+        let mut end = start.saturating_add(token.span.len()).min(text.len());
+        let mut addr_of_const = false;
+
+        if matches!(token.kind, TokenKind::Ref)
+            && let Some(next) = tokens.get(index + 1)
+            && matches!(next.kind, TokenKind::Keyword(CompilerKeyword::Const))
+            && next.span.offset() == end
+        {
+            end = end.saturating_add(next.span.len()).min(text.len());
+            index += 1;
+            addr_of_const = true;
+        }
+
+        index += 1;
+
         let slice = &text[start..end];
-        let Some(token_type) = token_kind_index(token.kind, slice, idents) else {
+        let token_type = if addr_of_const {
+            TokenType::Operator
+        } else if let Some(token_type) = token_kind_index(token.kind, slice, idents) {
+            token_type
+        } else {
             continue;
         };
 
@@ -549,5 +570,38 @@ mod tests {
 
             assert_eq!(token.3, parameter_token, "offset {offset}");
         }
+    }
+
+    const ADDR_OF_CONST_SAMPLE: &str =
+        "fn main() {\n    let value = 1;\n    let ptr: *const i32 = &const value;\n}\n";
+
+    #[test]
+    fn addr_of_const_is_single_operator_token() {
+        let uri: Uri = "file:///tmp/zeen-lsp-semantic-addr-of-const.zn"
+            .parse()
+            .unwrap();
+        let output = crate::diagnostics::check(&uri, ADDR_OF_CONST_SAMPLE, &[]);
+        assert!(crate::diagnostics::only_errors(&output.diagnostics).is_empty());
+
+        let tokens = decoded(
+            ADDR_OF_CONST_SAMPLE,
+            &tokens_for(ADDR_OF_CONST_SAMPLE, &output.analysis),
+        );
+
+        let offset = ADDR_OF_CONST_SAMPLE.find("&const").unwrap();
+        let (line, start) = offset_position(ADDR_OF_CONST_SAMPLE, offset);
+        let token = tokens
+            .iter()
+            .find(|token| token.0 == line && token.1 == start)
+            .unwrap();
+
+        assert_eq!(token.2, "&const".len() as u32);
+        assert_eq!(token.3, TokenType::Operator as u32);
+        assert!(
+            !tokens
+                .iter()
+                .any(|token| token.0 == line && token.1 == start + 1),
+            "`const` should not be a separate keyword token"
+        );
     }
 }
