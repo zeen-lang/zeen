@@ -4140,15 +4140,7 @@ impl<'res> TypeChecker<'res> {
             }
 
             HirExprKind::AnonymousEnumVariant { name } => {
-                let variant = self.interner.borrow().resolve(name).to_string().into();
-
-                self.report(TypeError::AnonymousEnumVariantNeedsContext {
-                    variant,
-                    src: expr.source.src(),
-                    span: expr.source.span,
-                });
-
-                self.result.interner.error()
+                self.short_enum_variant_error(*name, &expr.source)
             }
 
             HirExprKind::Literal(lit) => match lit {
@@ -4293,6 +4285,12 @@ impl<'res> TypeChecker<'res> {
             }
 
             HirExprKind::Binary { lhs, rhs, op } => {
+                if matches!(op, BinaryOp::Eq | BinaryOp::Ne)
+                    && let Some((lhs_ty, rhs_ty)) = self.binary_with_short_enum(lhs, rhs)
+                {
+                    return self.check_binary_op(*op, lhs_ty, rhs_ty, expr.id, expr.source.clone());
+                }
+
                 let lhs_ty = self.synth_expr(lhs);
                 let rhs_ty = self.synth_expr(rhs);
 
@@ -5006,7 +5004,11 @@ impl<'res> TypeChecker<'res> {
                     }
                 };
 
-                let value_ty = if matches!(args[1].kind, HirExprKind::AnonymousStructInit { .. }) {
+                let value_ty = if matches!(
+                    args[1].kind,
+                    HirExprKind::AnonymousStructInit { .. }
+                        | HirExprKind::AnonymousEnumVariant { .. }
+                ) {
                     self.check_expr(&args[1], target_ty)
                 } else {
                     self.synth_expr(&args[1])
@@ -5784,6 +5786,41 @@ impl<'res> TypeChecker<'res> {
         });
     }
 
+    fn check_anonymous_enum_struct_init(
+        &mut self,
+        variant_name: Spur,
+        fields: &[HirFieldInit],
+        ty_span: SourceSpan,
+        init_source: &Source,
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let enum_def = expected.and_then(|expected| {
+            if let Type::Enum { def_id, .. } = self.result.interner.get(expected).clone() {
+                Some(def_id)
+            } else {
+                None
+            }
+        });
+
+        let Some(enum_def) = enum_def else {
+            for f in fields {
+                self.synth_expr(&f.value);
+            }
+
+            return self.short_enum_variant_error(variant_name, init_source);
+        };
+
+        self.check_enum_struct_construct(
+            enum_def,
+            Some(variant_name),
+            &[],
+            fields,
+            ty_span,
+            init_source,
+            expected,
+        )
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn check_struct_init(
         &mut self,
@@ -5796,6 +5833,16 @@ impl<'res> TypeChecker<'res> {
         expected: Option<TypeId>,
     ) -> TypeId {
         let Some(def_id) = ty_def else {
+            if let Some(variant_name) = variant_name {
+                return self.check_anonymous_enum_struct_init(
+                    variant_name,
+                    fields,
+                    ty_span,
+                    init_source,
+                    expected,
+                );
+            }
+
             self.report(TypeError::StructInitNotAType {
                 src: init_source.src(),
                 span: ty_span,
@@ -5901,7 +5948,10 @@ impl<'res> TypeChecker<'res> {
                 continue;
             };
 
-            let value_ty = if matches!(f.value.kind, HirExprKind::AnonymousStructInit { .. }) {
+            let value_ty = if matches!(
+                f.value.kind,
+                HirExprKind::AnonymousStructInit { .. } | HirExprKind::AnonymousEnumVariant { .. }
+            ) {
                 continue;
             } else {
                 self.synth_expr(&f.value)
@@ -5960,6 +6010,7 @@ impl<'res> TypeChecker<'res> {
                 HirExprKind::ArrayInit { .. }
                     | HirExprKind::ArrayRepeatInit { .. }
                     | HirExprKind::AnonymousStructInit { .. }
+                    | HirExprKind::AnonymousEnumVariant { .. }
             ) {
                 self.check_expr(&f.value, expected_ty);
             } else {
@@ -6214,6 +6265,24 @@ impl<'res> TypeChecker<'res> {
                 };
                 self.result.record_expr_type(expr.id, ty);
                 ty
+            }
+
+            HirExprKind::AnonymousEnumVariant { name } => {
+                let ty = match self.result.interner.get(expected).clone() {
+                    Type::Enum { def_id, .. } => self.check_enum_variant_access(
+                        expr.id,
+                        def_id,
+                        *name,
+                        expr.source.span,
+                        &expr.source,
+                        &[],
+                        Some(expected),
+                    ),
+                    _ => self.short_enum_variant_error(*name, &expr.source),
+                };
+
+                self.result.record_expr_type(expr.id, ty);
+                return ty;
             }
 
             HirExprKind::Call {
@@ -7187,6 +7256,10 @@ impl<'res> TypeChecker<'res> {
         source: Source,
         expected: Option<TypeId>,
     ) -> TypeId {
+        if let HirExprKind::AnonymousEnumVariant { name } = &callee.kind {
+            return self.check_anonymous_enum_call(call_id, *name, callee, args, source, expected);
+        }
+
         if let HirExprKind::FieldAccess { object, field, .. } = &callee.kind {
             if let HirExprKind::VarRef { def: enum_def, .. } = &object.kind
                 && matches!(self.def_kind(*enum_def), Some(DefKind::Enum))
@@ -8587,6 +8660,18 @@ impl<'res> TypeChecker<'res> {
         Some(self.normalize_associated(ret))
     }
 
+    fn short_enum_variant_error(&mut self, name: Spur, source: &Source) -> TypeId {
+        let variant = self.interner.borrow().resolve(&name).to_string().into();
+
+        self.report(TypeError::AnonymousEnumVariantNeedsContext {
+            variant,
+            src: source.src(),
+            span: source.span,
+        });
+
+        self.result.interner.error()
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn check_enum_variant_access(
         &mut self,
@@ -8711,6 +8796,42 @@ impl<'res> TypeChecker<'res> {
         }
     }
 
+    fn check_anonymous_enum_call(
+        &mut self,
+        call_id: HirId,
+        name: Spur,
+        callee: &HirExpr,
+        args: &[Rc<HirExpr>],
+        source: Source,
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let enum_def = expected.and_then(|expected| {
+            if let Type::Enum { def_id, .. } = self.result.interner.get(expected).clone() {
+                Some(def_id)
+            } else {
+                None
+            }
+        });
+
+        let Some(enum_def) = enum_def else {
+            for arg in args {
+                self.synth_expr(arg);
+            }
+
+            return self.short_enum_variant_error(name, &callee.source);
+        };
+
+        self.check_enum_single_construct(
+            call_id,
+            enum_def,
+            (name, callee.source.span),
+            args,
+            &[],
+            source,
+            expected,
+        )
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn check_enum_single_construct(
         &mut self,
@@ -8831,7 +8952,10 @@ impl<'res> TypeChecker<'res> {
         }
 
         if !enum_generics.is_empty() {
-            let value_ty = if matches!(args[0].kind, HirExprKind::AnonymousStructInit { .. }) {
+            let value_ty = if matches!(
+                args[0].kind,
+                HirExprKind::AnonymousStructInit { .. } | HirExprKind::AnonymousEnumVariant { .. }
+            ) {
                 let substituted = self.substitute_generics(payload_ty, &bindings);
                 self.check_expr(&args[0], substituted)
             } else {
@@ -9094,7 +9218,10 @@ impl<'res> TypeChecker<'res> {
 
         for f in fields {
             self.record_field_name(&mut provided_names, f, init_source);
-            let value_ty = if matches!(f.value.kind, HirExprKind::AnonymousStructInit { .. }) {
+            let value_ty = if matches!(
+                f.value.kind,
+                HirExprKind::AnonymousStructInit { .. } | HirExprKind::AnonymousEnumVariant { .. }
+            ) {
                 continue;
             } else {
                 self.synth_expr(&f.value)
@@ -9171,6 +9298,7 @@ impl<'res> TypeChecker<'res> {
                 HirExprKind::ArrayInit { .. }
                     | HirExprKind::ArrayRepeatInit { .. }
                     | HirExprKind::AnonymousStructInit { .. }
+                    | HirExprKind::AnonymousEnumVariant { .. }
             ) {
                 self.check_expr(&f.value, expected_ty);
             } else {
@@ -13433,6 +13561,27 @@ impl<'res> TypeChecker<'res> {
             }
 
             _ => self.check_binary_op_builtin(op, lhs, rhs, &source),
+        }
+    }
+
+    fn binary_with_short_enum(&mut self, lhs: &HirExpr, rhs: &HirExpr) -> Option<(TypeId, TypeId)> {
+        let lhs_short = matches!(&lhs.kind, HirExprKind::AnonymousEnumVariant { .. });
+        let rhs_short = matches!(&rhs.kind, HirExprKind::AnonymousEnumVariant { .. });
+
+        match (lhs_short, rhs_short) {
+            (false, true) => {
+                let lhs_ty = self.synth_expr(lhs);
+                let rhs_ty = self.check_expr(rhs, lhs_ty);
+
+                Some((lhs_ty, rhs_ty))
+            }
+            (true, false) => {
+                let rhs_ty = self.synth_expr(rhs);
+                let lhs_ty = self.check_expr(lhs, rhs_ty);
+
+                Some((lhs_ty, rhs_ty))
+            }
+            _ => None,
         }
     }
 
@@ -18095,6 +18244,233 @@ mod tests {
             "#,
         )
         .expect("annotation must seed struct-variant construction");
+    }
+
+    #[test]
+    fn short_enum_variant_constructs_from_context() {
+        typecheck_full(
+            r#"
+            enum Status {
+                active,
+                idle,
+                code: i32,
+                point: {
+                    x: i32,
+                    y: i32,
+                },
+            }
+
+            fn send(status: Status) void {}
+
+            fn current() Status {
+                return .active;
+            }
+
+            fn main() {
+                const a: Status = .active;
+                let b: Status = .code(7);
+                let c: Status = .point { .x = 1, .y = 2 };
+                let list: [2]Status = { .active, .idle };
+                send(.code(1));
+                let from_if: Status = if (true) .active else .idle;
+                let picked: Status = switch (1) {
+                    0 => .active,
+                    _ => .idle,
+                };
+                let some: Option[Status] = Option.Some(.idle);
+                let _ = current();
+                let _ = a;
+                let _ = b;
+                let _ = c;
+                let _ = list;
+                let _ = from_if;
+                let _ = picked;
+                let _ = some;
+            }
+            "#,
+        )
+        .expect("short enum variants must infer their type from context");
+    }
+
+    #[test]
+    fn short_enum_variant_seeds_generic_args() {
+        typecheck(
+            r#"
+            enum Opt[T] {
+                Some: T,
+                None,
+            }
+            enum Res[T, E] {
+                Ok: T,
+                Err: E,
+            }
+            fn main() {
+                let a: Opt[i32] = .Some(1);
+                let b: Opt[i32] = .None;
+                let c: Res[i32, i32] = .Ok(7);
+                let d: Res[i32, i32] = .Err(9);
+                let _ = a;
+                let _ = b;
+                let _ = c;
+                let _ = d;
+            }
+            "#,
+        )
+        .expect("annotation must seed short generic enum variants");
+    }
+
+    #[test]
+    fn short_enum_variant_comparison_infers_from_other_operand() {
+        typecheck(
+            r#"
+            enum Status {
+                active,
+                idle,
+            }
+            fn main() {
+                let s: Status = .active;
+                if (s == .active) {}
+                if (.idle != s) {}
+            }
+            "#,
+        )
+        .expect("== and != must infer a short enum variant from the other operand");
+    }
+
+    #[test]
+    fn short_enum_variant_requires_context() {
+        let errors = typecheck(
+            r#"
+            enum Status {
+                active,
+            }
+            fn main() {
+                let value = .active;
+            }
+            "#,
+        )
+        .expect_err("short enum variant without context must be rejected");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::AnonymousEnumVariantNeedsContext { .. })),
+            "expected AnonymousEnumVariantNeedsContext, got: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn short_enum_variant_rejects_non_enum_context() {
+        let errors = typecheck(
+            r#"
+            enum Status {
+                active,
+            }
+            fn main() {
+                let value: i32 = .active;
+            }
+            "#,
+        )
+        .expect_err("short enum variant with a non-enum expected type must be rejected");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::AnonymousEnumVariantNeedsContext { .. })),
+            "expected AnonymousEnumVariantNeedsContext, got: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn short_enum_variant_requires_payload() {
+        let errors = typecheck(
+            r#"
+            enum Status {
+                code: i32,
+            }
+            fn main() {
+                let value: Status = .code;
+            }
+            "#,
+        )
+        .expect_err("payload variant without a value must be rejected");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::EnumVariantRequiresValue { .. })),
+            "expected EnumVariantRequiresValue, got: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn short_enum_variant_rejects_unknown_name() {
+        let errors = typecheck(
+            r#"
+            enum Status {
+                active,
+            }
+            fn main() {
+                let value: Status = .missing;
+            }
+            "#,
+        )
+        .expect_err("unknown short enum variant must be rejected");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::UnknownEnumVariant { .. })),
+            "expected UnknownEnumVariant, got: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn short_enum_variant_call_rejects_empty_variant() {
+        let errors = typecheck(
+            r#"
+            enum Status {
+                active,
+            }
+            fn main() {
+                let value: Status = .active();
+            }
+            "#,
+        )
+        .expect_err("calling an empty variant must be rejected");
+
+        assert!(
+            errors
+                .iter()
+                .any(|err| matches!(err, TypeError::EnumCallOnEmpty { .. })),
+            "expected EnumCallOnEmpty, got: {errors:?}"
+        );
+    }
+
+    #[test]
+    fn short_enum_variant_struct_payload_checks_fields() {
+        let errors = typecheck(
+            r#"
+            enum Status {
+                point: {
+                    x: i32,
+                    y: i32,
+                },
+            }
+            fn main() {
+                let value: Status = .point { .x = 1 };
+            }
+            "#,
+        )
+        .expect_err("missing struct payload fields must be rejected");
+
+        assert!(
+            errors.iter().any(|err| matches!(
+                err,
+                TypeError::MissingFields { fields, .. } if fields.as_str() == "`y`"
+            )),
+            "expected MissingFields, got: {errors:?}"
+        );
     }
 
     #[test]
