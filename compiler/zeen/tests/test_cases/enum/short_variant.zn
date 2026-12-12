@@ -1,0 +1,41 @@
+enum Color {
+  red,
+  green,
+  blue,
+}
+
+enum Shape {
+  dot,
+  size: i32,
+  point: {
+    x: i32,
+    y: i32,
+  },
+}
+
+fn paint(color: Color) u8 {
+  return @enumTag(color);
+}
+
+fn first() Color {
+  return .red;
+}
+
+fn main() {
+  const a: Color = .green;
+  const b: Shape = .size(7);
+  const c: Shape = .point { .x = 3, .y = 4 };
+  const colors: [2]Color = { .red, .blue };
+  const same = a == .green;
+  const diff = .red != a;
+  const chosen: Color = if (true) .green else .red;
+  const picked: Color = switch (1) {
+    0 => .red,
+    _ => .blue,
+  };
+
+  @println("{} {} {}", @enumTag(a), @enumTag(colors[0]), @enumTag(colors[1]));
+  @println("{} {} {}", b.size, c.point.x, c.point.y);
+  @println("{} {} {} {}", same, diff, paint(.blue), @enumTag(first()));
+  @println("{} {}", @enumTag(chosen), @enumTag(picked));
+}
