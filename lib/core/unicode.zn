@@ -113,7 +113,7 @@ implement Rune {
       *index = offset + 1;
 
       return Option.Some(Rune.from_u32_unchecked(first));
-    };
+    }
 
     const width = Rune.sequence_len(first);
 
@@ -126,11 +126,11 @@ implement Rune {
       return Option.None;
 
     if (width == 2) {
-      const value = ((first & 0x1F) << 6) | (second & 0x3F);
+      const value = (first & 0x1F) << 6 | second & 0x3F;
       *index = offset + 2;
 
       return Option.Some(Rune.from_u32_unchecked(value));
-    };
+    }
 
     const third = @as(u32, ptr[offset + 2]);
 
@@ -144,11 +144,11 @@ implement Rune {
       if (first == 0xED && second > 0x9F)
         return Option.None;
 
-      const value = ((first & 0x0F) << 12) | ((second & 0x3F) << 6) | (third & 0x3F);
+      const value = (first & 0x0F) << 12 | (second & 0x3F) << 6 | third & 0x3F;
       *index = offset + 3;
 
       return Option.Some(Rune.from_u32_unchecked(value));
-    };
+    }
 
     const fourth = @as(u32, ptr[offset + 3]);
 
@@ -161,8 +161,10 @@ implement Rune {
     if (first == 0xF4 && second > 0x8F)
       return Option.None;
 
-    const value = ((first & 0x07) << 18) | ((second & 0x3F) << 12)
-      | ((third & 0x3F) << 6) | (fourth & 0x3F);
+    const value = (first & 0x07) << 18
+      | (second & 0x3F) << 12
+      | (third & 0x3F) << 6
+      | fourth & 0x3F;
     *index = offset + 4;
 
     return Option.Some(Rune.from_u32_unchecked(value));
@@ -199,7 +201,7 @@ implement Rune {
     while (index < len) {
       let _ = Rune.decode_ptr_lossy(ptr, len, &index);
       total += 1;
-    };
+    }
 
     return total;
   }
@@ -220,7 +222,7 @@ implement Rune {
 
       start -= 1;
       steps += 1;
-    };
+    }
 
     return start;
   }
@@ -262,27 +264,27 @@ implement Rune {
       (*out)[0] = @as(u8, code);
 
       return 1;
-    };
+    }
 
     if (code < 0x800) {
-      (*out)[0] = @as(u8, 0xC0 | (code >> 6));
-      (*out)[1] = @as(u8, 0x80 | (code & 0x3F));
+      (*out)[0] = @as(u8, 0xC0 | code >> 6);
+      (*out)[1] = @as(u8, 0x80 | code & 0x3F);
 
       return 2;
-    };
+    }
 
     if (code < 0x10000) {
-      (*out)[0] = @as(u8, 0xE0 | (code >> 12));
-      (*out)[1] = @as(u8, 0x80 | ((code >> 6) & 0x3F));
-      (*out)[2] = @as(u8, 0x80 | (code & 0x3F));
+      (*out)[0] = @as(u8, 0xE0 | code >> 12);
+      (*out)[1] = @as(u8, 0x80 | code >> 6 & 0x3F);
+      (*out)[2] = @as(u8, 0x80 | code & 0x3F);
 
       return 3;
     };
 
-    (*out)[0] = @as(u8, 0xF0 | (code >> 18));
-    (*out)[1] = @as(u8, 0x80 | ((code >> 12) & 0x3F));
-    (*out)[2] = @as(u8, 0x80 | ((code >> 6) & 0x3F));
-    (*out)[3] = @as(u8, 0x80 | (code & 0x3F));
+    (*out)[0] = @as(u8, 0xF0 | code >> 18);
+    (*out)[1] = @as(u8, 0x80 | code >> 12 & 0x3F);
+    (*out)[2] = @as(u8, 0x80 | code >> 6 & 0x3F);
+    (*out)[3] = @as(u8, 0x80 | code & 0x3F);
 
     return 4;
   }
@@ -303,7 +305,7 @@ implement Rune {
       (*out)[0] = @as(u16, code);
 
       return 1;
-    };
+    }
 
     const value = code - 0x10000;
 
@@ -325,7 +327,7 @@ implement Rune {
 
   /// Checks that the rune is an ASCII letter.
   pub fn is_ascii_alphabetic(self) bool {
-    return (self.inner >= 65 && self.inner <= 90) || (self.inner >= 97 && self.inner <= 122);
+    return self.inner >= 65 && self.inner <= 90 || self.inner >= 97 && self.inner <= 122;
   }
 
   /// Checks that the rune is an ASCII digit or letter.
@@ -335,7 +337,7 @@ implement Rune {
 
   /// Checks that the rune is an ASCII whitespace.
   pub fn is_ascii_whitespace(self) bool {
-    return self.inner == 32 || (self.inner >= 9 && self.inner <= 13);
+    return self.inner == 32 || self.inner >= 9 && self.inner <= 13;
   }
 
   /// Checks that the rune is an ASCII control character.
@@ -443,7 +445,7 @@ implement Debug : Rune {
       let len = (*self).encode_utf8(&buffer);
 
       out.write_str_raw(@as([*]const char, &buffer[0]), len);
-    };
+    }
 
     out.write_str_single('\'');
   }
@@ -456,7 +458,7 @@ fn write_escape[W: StrWriter](out: *W, code: u32) void {
   let started = false;
 
   while (shift >= 0) {
-    let digit = (code >> @as(u32, shift)) & 0xF;
+    let digit = code >> @as(u32, shift) & 0xF;
 
     if (digit > 0 || started || shift == 0) {
       started = true;
@@ -465,10 +467,10 @@ fn write_escape[W: StrWriter](out: *W, code: u32) void {
         out.write_str_single(@as(char, digit + 48))
       else
         out.write_str_single(@as(char, digit + 55));
-    };
+    }
 
     shift -= 4;
-  };
+  }
 
   out.write_str_single('}');
 }

@@ -37,7 +37,7 @@ implement Iterator : Range {
     if (!done) {
       self.start = Option.Some(start + 1);
       return Option.Some(start);
-    };
+    }
 
     Option.None
   }

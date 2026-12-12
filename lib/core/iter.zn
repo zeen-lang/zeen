@@ -71,7 +71,9 @@ pub interface Iterator {
           if (compare(&item, &best) == Ordering.Less)
             best = item;
         },
-        .None => { break; },
+        .None => {
+          break;
+        },
       }
     }
 
@@ -91,7 +93,9 @@ pub interface Iterator {
           if (compare(&item, &best) == Ordering.Greater)
             best = item;
         },
-        .None => { break; },
+        .None => {
+          break;
+        },
       }
     }
 
@@ -106,7 +110,9 @@ pub interface Iterator {
           if (pred(item))
             return true;
         },
-        .None => { return false; },
+        .None => {
+          return false;
+        },
       }
     }
 
@@ -121,7 +127,9 @@ pub interface Iterator {
           if (!pred(item))
             return false;
         },
-        .None => { return true; },
+        .None => {
+          return true;
+        },
       }
     }
 
@@ -134,8 +142,12 @@ pub interface Iterator {
 
     while (true) {
       switch (self.next()) {
-        .Some(item) => { last = Option.Some(item); },
-        .None => { break; },
+        .Some(item) => {
+          last = Option.Some(item);
+        },
+        .None => {
+          break;
+        },
       }
     }
 
@@ -154,7 +166,9 @@ pub interface Iterator {
 
           current += 1;
         },
-        .None => { return Option.None; },
+        .None => {
+          return Option.None;
+        },
       }
     }
 
@@ -168,8 +182,12 @@ pub interface Iterator {
 
     while (true) {
       switch (self.next()) {
-        .Some(item) => { out.push(item); },
-        .None => { break; },
+        .Some(item) => {
+          out.push(item);
+        },
+        .None => {
+          break;
+        },
       }
     }
 
@@ -182,8 +200,12 @@ pub interface Iterator {
 
     while (true) {
       switch (self.next()) {
-        .Some(&_) => { total += 1; },
-        .None => { break; },
+        .Some(&_) => {
+          total += 1;
+        },
+        .None => {
+          break;
+        },
       }
     }
 
@@ -194,8 +216,12 @@ pub interface Iterator {
   pub fn for_each[F: Callable(Item) void](self, f: F) {
     while (true) {
       switch (self.next()) {
-        .Some(item) => { f(item); },
-        .None => { break; },
+        .Some(item) => {
+          f(item);
+        },
+        .None => {
+          break;
+        },
       }
     }
   }
@@ -206,8 +232,12 @@ pub interface Iterator {
 
     while (true) {
       switch (self.next()) {
-        .Some(item) => { acc = f(acc, item); },
-        .None => { break; },
+        .Some(item) => {
+          acc = f(acc, item);
+        },
+        .None => {
+          break;
+        },
       }
     }
 
@@ -232,8 +262,12 @@ implement[I: Iterator, U, F: Callable(I.Item) U] Iterator : MapIter[I, U, F] {
 
   fn next(*self) Option[U] {
     switch (self.inner.next()) {
-      .Some(item) => { return Option.Some((self.f)(item)); },
-      .None => { return Option.None; },
+      .Some(item) => {
+        return Option.Some(self.f(item));
+      },
+      .None => {
+        return Option.None;
+      },
     }
   }
 }
@@ -245,10 +279,12 @@ implement[I: Iterator, P: Callable(I.Item) bool] Iterator : FilterIter[I, P] {
     while (true) {
       switch (self.inner.next()) {
         .Some(item) => {
-          if ((self.pred)(item))
+          if (self.pred(item))
             return Option.Some(item);
         },
-        .None => { return Option.None; },
+        .None => {
+          return Option.None;
+        },
       }
     }
 
@@ -290,7 +326,9 @@ implement[I: Iterator] Iterator : SkipIter[I] {
 
       switch (self.inner.next()) {
         .Some(&_) => {},
-        .None => { return Option.None; },
+        .None => {
+          return Option.None;
+        },
       }
     }
 
@@ -319,7 +357,9 @@ implement[I: Iterator] Iterator : EnumerateIter[I] {
         self.index += 1;
         return Option.Some(IterPair#[usize, I.Item] { .first = index, .second = item });
       },
-      .None => { return Option.None; },
+      .None => {
+        return Option.None;
+      },
     }
   }
 }
@@ -342,18 +382,23 @@ implement[I: Iterator, J: Iterator] Iterator : ZipIter[I, J] {
     if (first.is_none()) {
       self.done = true;
       return Option.None;
-    };
+    }
 
     const second = self.second.next();
     if (second.is_none()) {
       self.done = true;
       return Option.None;
-    };
+    }
 
-    return Option.Some(IterPair#[I.Item, J.Item] {
-      .first = first.unwrap(),
-      .second = second.unwrap(),
-    });
+    return Option.Some(
+      IterPair#[
+        I.Item,
+        J.Item,
+      ] {
+        .first = first.unwrap(),
+        .second = second.unwrap(),
+      },
+    );
   }
 }
 
@@ -370,8 +415,12 @@ implement[I: Iterator] Iterator : ChainIter[I] {
   fn next(*self) Option[I.Item] {
     if (!self.on_second) {
       switch (self.first.next()) {
-        .Some(item) => { return Option.Some(item); },
-        .None => { self.on_second = true; },
+        .Some(item) => {
+          return Option.Some(item);
+        },
+        .None => {
+          self.on_second = true;
+        },
       }
     }
 
@@ -395,10 +444,10 @@ implement[I: Iterator, P: Callable(I.Item) bool] Iterator : TakeWhileIter[I, P] 
 
     switch (self.inner.next()) {
       .Some(item) => {
-        if (!(self.pred)(item)) {
+        if (!self.pred(item)) {
           self.active = false;
           return Option.None;
-        };
+        }
 
         return Option.Some(item);
       },
@@ -423,12 +472,16 @@ implement[I: Iterator, U, F: Callable(I.Item) Option[U]] Iterator : FilterMapIte
     while (true) {
       switch (self.inner.next()) {
         .Some(item) => {
-          switch ((self.f)(item)) {
-            .Some(mapped) => { return Option.Some(mapped); },
+          switch (self.f(item)) {
+            .Some(mapped) => {
+              return Option.Some(mapped);
+            },
             .None => {},
           }
         },
-        .None => { return Option.None; },
+        .None => {
+          return Option.None;
+        },
       }
     }
 
