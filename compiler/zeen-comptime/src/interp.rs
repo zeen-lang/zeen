@@ -2069,6 +2069,17 @@ impl<'arena> Interp<'arena> {
                 }
             }
 
+            ExpressionKind::AnonymousEnumVariant { .. } => {
+                self.errors.push(Error::Unsupported {
+                    message:
+                        "short enum variant needs a runtime type, use `Type.Variant` in comptime"
+                            .into(),
+                    src: self.current_src(),
+                    span: expr.span,
+                });
+                Err(Unwind::Break)
+            }
+
             ExpressionKind::Type(ty) => Ok(Value::Type(ty)),
 
             ExpressionKind::FieldAccess { object, field } => {

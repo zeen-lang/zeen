@@ -712,6 +712,7 @@ impl<'ctx> MirLowering<'ctx> {
             HirExprKind::Unary { expr: inner, .. } => {
                 self.collect_global_expr_deps(inner, out);
             }
+            HirExprKind::AnonymousEnumVariant { .. } => {}
             HirExprKind::Call { callee, args, .. } => {
                 self.collect_global_expr_deps(callee, out);
                 for arg in args {
@@ -2703,6 +2704,54 @@ impl<'ctx> MirLowering<'ctx> {
         );
     }
 
+    fn lower_enum_empty_variant(
+        &mut self,
+        fb: &mut FnBuilder,
+        expr: &HirExpr,
+        enum_def: DefId,
+        variant_def: DefId,
+        block: BlockId,
+    ) -> (BlockId, Operand) {
+        let index = self
+            .typecheck
+            .enum_variants
+            .get(&enum_def)
+            .and_then(|variants| variants.iter().position(|&v| v == variant_def))
+            .unwrap_or(0) as i64;
+
+        if self.enum_has_payloads(enum_def) {
+            let ty = self.expr_type(fb, expr);
+            self.register_enum_layout(ty, enum_def);
+            let temp = fb.new_temp(ty);
+            fb.push_stmt(
+                block,
+                MirStatement::Assign {
+                    place: Place::from_local(temp),
+                    rvalue: Rvalue::Aggregate {
+                        kind: AggregateKind::Enum {
+                            enum_def,
+                            variant_def,
+                        },
+                        operands: vec![],
+                    },
+                    source: Some(expr.source.clone()),
+                },
+            );
+            return (
+                block,
+                self.place_to_operand(Place::from_local(temp), ty, Some(expr.source.clone())),
+            );
+        }
+
+        let ty = self.expr_type(fb, expr);
+        self.register_enum_layout(ty, enum_def);
+
+        (
+            block,
+            Operand::Constant(ConstValue::Int(index as i128), Some(expr.source.clone())),
+        )
+    }
+
     fn lower_enum_single_construct(
         &mut self,
         fb: &mut FnBuilder,
@@ -4509,6 +4558,18 @@ impl<'ctx> MirLowering<'ctx> {
                 )
             }
 
+            HirExprKind::AnonymousEnumVariant { .. } => {
+                let ty = self.expr_type(fb, expr);
+                let Type::Enum { def_id, .. } = self.typecheck.interner.get(ty).clone() else {
+                    panic!("short enum variant must type to an enum");
+                };
+                let variant_def = self
+                    .field_resolution(expr.id)
+                    .expect("typecheck resolves short enum variant");
+
+                self.lower_enum_empty_variant(fb, expr, def_id, variant_def, block)
+            }
+
             HirExprKind::FieldAccess { object, field, .. } => {
                 if let HirExprKind::VarRef { def: enum_def, .. } = &object.kind
                     && matches!(
@@ -4516,54 +4577,11 @@ impl<'ctx> MirLowering<'ctx> {
                         Some(DefKind::Enum)
                     )
                 {
-                    let variant_def = self.field_resolution(expr.id);
-                    let index = self
-                        .typecheck
-                        .enum_variants
-                        .get(enum_def)
-                        .and_then(|variants| variants.iter().position(|&v| Some(v) == variant_def))
-                        .unwrap_or(0) as i64;
+                    let variant_def = self
+                        .field_resolution(expr.id)
+                        .expect("typecheck resolves empty variant in a payload enum");
 
-                    if self.enum_has_payloads(*enum_def) {
-                        let ty = self.expr_type(fb, expr);
-                        self.register_enum_layout(ty, *enum_def);
-                        let temp = fb.new_temp(ty);
-                        fb.push_stmt(
-                            block,
-                            MirStatement::Assign {
-                                place: Place::from_local(temp),
-                                rvalue: Rvalue::Aggregate {
-                                    kind: AggregateKind::Enum {
-                                        enum_def: *enum_def,
-                                        variant_def: variant_def.expect(
-                                            "typecheck resolves empty variant in a payload enum",
-                                        ),
-                                    },
-                                    operands: vec![],
-                                },
-                                source: Some(expr.source.clone()),
-                            },
-                        );
-                        return (
-                            block,
-                            self.place_to_operand(
-                                Place::from_local(temp),
-                                ty,
-                                Some(expr.source.clone()),
-                            ),
-                        );
-                    }
-
-                    let ty = self.expr_type(fb, expr);
-                    self.register_enum_layout(ty, *enum_def);
-
-                    return (
-                        block,
-                        Operand::Constant(
-                            ConstValue::Int(index as i128),
-                            Some(expr.source.clone()),
-                        ),
-                    );
+                    return self.lower_enum_empty_variant(fb, expr, *enum_def, variant_def, block);
                 }
 
                 let obj_ty = self.expr_type(fb, object);
@@ -4874,6 +4892,25 @@ impl<'ctx> MirLowering<'ctx> {
 
             HirExprKind::Call { callee, args, .. } => {
                 let call_id = expr.id;
+
+                if matches!(&callee.kind, HirExprKind::AnonymousEnumVariant { .. }) {
+                    let ty = self.expr_type(fb, expr);
+
+                    if let Type::Enum { def_id, .. } = self.typecheck.interner.get(ty).clone() {
+                        let variant_def = self
+                            .field_resolution(call_id)
+                            .expect("typecheck resolves short enum variant");
+
+                        return self.lower_enum_single_construct(
+                            fb,
+                            def_id,
+                            variant_def,
+                            args,
+                            block,
+                            expr,
+                        );
+                    }
+                }
 
                 if let HirExprKind::FieldAccess { object, .. } = &callee.kind
                     && let HirExprKind::VarRef { def: enum_def, .. } = &object.kind

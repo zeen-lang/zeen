@@ -186,6 +186,24 @@ pub enum TypeError {
         span: SourceSpan,
     },
 
+    #[error("cannot infer the enum type of `.{variant}`, expected an enum")]
+    #[diagnostic(
+        severity(Error),
+        code(zeen::typechecker::anonymous_enum_variant_needs_context),
+        url(
+            "https://zeen-lang.tech/diagnostics/#zeen-typechecker-anonymous_enum_variant_needs_context"
+        ),
+        help("annotate the type, for example `let x: Status = .active;`")
+    )]
+    AnonymousEnumVariantNeedsContext {
+        variant: SmolStr,
+
+        #[source_code]
+        src: NamedSource<Arc<String>>,
+        #[label]
+        span: SourceSpan,
+    },
+
     #[error("struct init needs a struct or enum type")]
     #[diagnostic(
         severity(Error),

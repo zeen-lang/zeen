@@ -1277,6 +1277,8 @@ impl<'ctx> NameResolver {
                 }
             }
 
+            ExpressionKind::AnonymousEnumVariant { .. } => {}
+
             ExpressionKind::ArrayInit { elements } => {
                 for elem in elements {
                     self.collect_global_deps(elem, out);
@@ -2240,6 +2242,8 @@ impl<'ctx> NameResolver {
                     self.resolve_expr(field.value);
                 }
             }
+
+            ExpressionKind::AnonymousEnumVariant { .. } => {}
 
             ExpressionKind::ArrayInit { elements } => {
                 for elem in elements {

@@ -456,6 +456,8 @@ impl<'ctx> IncludeResolver<'ctx> {
                 }
             }
 
+            ExpressionKind::AnonymousEnumVariant { .. } => {}
+
             ExpressionKind::ArrayInit { elements } => {
                 for element in elements.iter() {
                     self.expr_usage(element, flags);

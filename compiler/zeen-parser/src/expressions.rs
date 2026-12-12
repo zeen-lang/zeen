@@ -604,7 +604,13 @@ impl<'tok, 'ctx, 'pr> ExprParser<'tok, 'ctx, 'pr> {
             TokenKind::OpenParen => self.parse_grouped(),
             TokenKind::OpenBracket => self.report_bracket_array_init(),
             TokenKind::OpenBrace => self.parse_brace_array_init(),
-            TokenKind::Dot => self.parse_anonymous_struct_init(),
+            TokenKind::Dot => {
+                if matches!(self.p.peek_ahead_kind(0), Some(TokenKind::Ident)) {
+                    self.parse_anonymous_enum_variant()
+                } else {
+                    self.parse_anonymous_struct_init()
+                }
+            }
 
             TokenKind::Eof => {
                 self.p.report(ParserError::UnexpectedEof {
@@ -1066,6 +1072,20 @@ impl<'tok, 'ctx, 'pr> ExprParser<'tok, 'ctx, 'pr> {
         });
 
         Some(expr)
+    }
+
+    fn parse_anonymous_enum_variant(&mut self) -> Option<&'ctx Expression<'ctx>> {
+        let dot_token = self.p.expect(TokenKind::Dot, ".")?;
+        let name_token = self.p.expect(TokenKind::Ident, "identifier")?;
+        let name_slice = self.p.src
+            [name_token.span.offset()..name_token.span.offset() + name_token.span.len()]
+            .to_string();
+        let name = self.p.get_or_intern(name_slice);
+
+        Some(self.p.arena.alloc(Expression {
+            kind: ExpressionKind::AnonymousEnumVariant { name },
+            span: dot_token.merge_span(name_token.span),
+        }))
     }
 
     fn parse_anonymous_struct_init(&mut self) -> Option<&'ctx Expression<'ctx>> {
@@ -2742,6 +2762,68 @@ mod tests {
         };
 
         assert_eq!(fields.len(), 1);
+    }
+
+    #[test]
+    fn anonymous_enum_variant() {
+        const SRC: &str = ".active";
+
+        make_expr_parser!(SRC, tokens, bump, rodeo, parser, expr_parser);
+
+        let parsed = expr_parser
+            .parse()
+            .expect("short enum variant should parse");
+
+        let ExpressionKind::AnonymousEnumVariant { name } = parsed.kind else {
+            panic!("expected AnonymousEnumVariant, got {:?}", parsed.kind);
+        };
+
+        assert_eq!(name, rodeo.borrow_mut().get_or_intern("active"));
+        assert_eq!(parsed.span, (0, 7).into());
+    }
+
+    #[test]
+    fn anonymous_enum_variant_call() {
+        const SRC: &str = ".code(7)";
+
+        make_expr_parser!(SRC, tokens, bump, rodeo, parser, expr_parser);
+
+        let parsed = expr_parser
+            .parse()
+            .expect("short enum variant call should parse");
+
+        let ExpressionKind::Call { callee, args } = parsed.kind else {
+            panic!("expected Call, got {:?}", parsed.kind);
+        };
+
+        let ExpressionKind::AnonymousEnumVariant { name } = callee.kind else {
+            panic!("expected AnonymousEnumVariant, got {:?}", callee.kind);
+        };
+
+        assert_eq!(name, rodeo.borrow_mut().get_or_intern("code"));
+        assert_eq!(args.len(), 1);
+    }
+
+    #[test]
+    fn anonymous_enum_variant_struct_payload() {
+        const SRC: &str = ".point { .x = 1 }";
+
+        make_expr_parser!(SRC, tokens, bump, rodeo, parser, expr_parser);
+
+        let parsed = expr_parser
+            .parse()
+            .expect("short enum struct payload should parse");
+
+        let ExpressionKind::StructInit { ty, fields } = parsed.kind else {
+            panic!("expected StructInit, got {:?}", parsed.kind);
+        };
+
+        let ExpressionKind::AnonymousEnumVariant { name } = ty.kind else {
+            panic!("expected AnonymousEnumVariant, got {:?}", ty.kind);
+        };
+
+        assert_eq!(name, rodeo.borrow_mut().get_or_intern("point"));
+        assert_eq!(fields.map(|fields| fields.len()), Some(1));
     }
 
     #[test]

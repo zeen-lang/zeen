@@ -1401,6 +1401,8 @@ impl<'arena> Interp<'arena> {
                 Ok(Some(self.arena.alloc(rebuilt)))
             }
 
+            ExpressionKind::AnonymousEnumVariant { .. } => Ok(None),
+
             ExpressionKind::AnonymousStructInit { fields } => {
                 let mut new_fields: Vec<FieldInit<'arena>> = Vec::with_capacity(fields.len());
                 let mut changed = false;

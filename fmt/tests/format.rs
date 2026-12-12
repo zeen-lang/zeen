@@ -30,6 +30,14 @@ fn keeps_const_address_of() {
 }
 
 #[test]
+fn keeps_short_enum_variants() {
+    check(
+        "fn main() {\n  let a: Status = .active;\n  let b: Status = .code(7);\n  let c: Status = .point { .x = 1 };\n}\n",
+        "fn main() {\n  let a: Status = .active;\n  let b: Status = .code(7);\n  let c: Status = .point { .x = 1 };\n}\n",
+    );
+}
+
+#[test]
 fn keeps_user_blank_lines() {
     check(
         "fn a() {}\n\n\n\nfn b() {}\n",

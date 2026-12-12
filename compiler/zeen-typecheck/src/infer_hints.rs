@@ -272,6 +272,8 @@ impl Collector {
                 }
             }
 
+            HirExprKind::AnonymousEnumVariant { .. } => {}
+
             HirExprKind::ArrayInit { elements } => {
                 for element in elements {
                     self.expr(element);
