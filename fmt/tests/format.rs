@@ -255,3 +255,16 @@ fn collect_zn(path: &Path, sources: &mut Vec<PathBuf>) {
         sources.push(path.to_path_buf());
     }
 }
+
+#[test]
+fn preserves_if_expression_line_breaks() {
+    check(
+        "fn f() {\n  const a = if (x)\n    1\n  else\n    2;\n}\n",
+        "fn f() {\n  const a = if (x)\n    1\n  else\n    2;\n}\n",
+    );
+
+    check(
+        "fn f() {\n  const a = if (x) 1 else 2;\n}\n",
+        "fn f() {\n  const a = if (x) 1 else 2;\n}\n",
+    );
+}

@@ -1270,7 +1270,12 @@ impl<'a> Printer<'a> {
             docs.push(text(" "));
             docs.push(self.block_statement(then_block));
         } else {
-            docs.push(nest(concat([hardline(), self.statement(then_block)])));
+            let then_doc = if else_block.is_some() {
+                self.statement_as_expression(then_block)
+            } else {
+                self.statement(then_block)
+            };
+            docs.push(nest(concat([hardline(), then_doc])));
         }
 
         if let Some(else_block) = else_block {
@@ -1311,6 +1316,18 @@ impl<'a> Printer<'a> {
         ]))
     }
 
+    fn if_expression_is_multiline(
+        &self,
+        condition: &Expression<'a>,
+        then_block: &Statement<'a>,
+        else_block: Option<&Statement<'a>>,
+    ) -> bool {
+        let start = self.comments.line_of(condition.span.offset());
+        let last = else_block.unwrap_or(then_block);
+        let end = last.span.offset() + last.span.len();
+        self.comments.line_of(end.saturating_sub(1)) > start
+    }
+
     fn if_expression(
         &mut self,
         condition: &'a Expression<'a>,
@@ -1322,17 +1339,22 @@ impl<'a> Printer<'a> {
             || else_block.is_some_and(|block| statement_if(block).is_some());
 
         if !then_is_block && !else_is_block {
+            let multiline = self.if_expression_is_multiline(condition, then_block, else_block);
+            let separator = || if multiline { hardline() } else { line() };
             let mut docs = vec![
                 text("if "),
                 self.condition(condition),
-                nest(concat([line(), self.statement_as_expression(then_block)])),
+                nest(concat([
+                    separator(),
+                    self.statement_as_expression(then_block),
+                ])),
             ];
 
             if let Some(else_block) = else_block {
-                docs.push(line());
+                docs.push(separator());
                 docs.push(text("else"));
                 docs.push(nest(concat([
-                    line(),
+                    separator(),
                     self.statement_as_expression(else_block),
                 ])));
             }
