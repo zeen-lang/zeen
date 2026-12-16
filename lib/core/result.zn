@@ -42,10 +42,10 @@ implement[T, E] Result[T, E] {
   }
 
   /// Returns the `Ok` value or the result of `f`.
-  pub fn unwrap_or_else[F: CallableOnce() T](self, f: F) T {
+  pub fn unwrap_or_else[F: CallableOnce(E) T](self, f: F) T {
     switch (self) {
       .Ok(value) => value,
-      .Err(_error) => f(),
+      .Err(error) => f(error),
     }
   }
 
