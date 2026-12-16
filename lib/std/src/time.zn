@@ -199,7 +199,7 @@ implement SystemTime {
 
       return SystemTime { .secs = secs, .nanos = nanos };
     } else @os[linux | android | darwin | freebsd] {
-      const ts = c_Timespec { .tv_sec = 0, .tv_nsec = 0 };
+      let ts = c_Timespec { .tv_sec = 0, .tv_nsec = 0 };
       const rc = clock_gettime(CLOCK_REALTIME, &ts);
 
       if (rc != 0)

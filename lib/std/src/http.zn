@@ -786,7 +786,7 @@ implement Client {
     const request = build_request(method, &target, headers, body);
     const _ = stream.write_all(request.slice(..))?;
 
-    const raw = String.new();
+    let raw = String.new();
     const _ = stream.read_to_string(&raw)?;
 
     return parse_response(method, &raw);
