@@ -189,7 +189,7 @@ pub struct SystemTime {
 implement SystemTime {
   pub fn now() Self {
     @os[windows] {
-      const ft = c_FileTime { .low = 0, .high = 0 };
+      let ft = c_FileTime { .low = 0, .high = 0 };
 
       GetSystemTimeAsFileTime(&ft);
 
