@@ -4783,6 +4783,12 @@ impl<'res> TypeChecker<'res> {
     }
 
     fn expr_diverges(&self, expr: &HirExpr) -> bool {
+        if let Some(&ty) = self.result.expr_types.get(&expr.id)
+            && matches!(self.result.interner.get(ty), Type::Never)
+        {
+            return true;
+        }
+
         match &expr.kind {
             HirExprKind::If {
                 then_block,

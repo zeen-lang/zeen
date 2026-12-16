@@ -11403,6 +11403,7 @@ impl<'ctx> MirLowering<'ctx> {
                             );
 
                             if !cur_diverges
+                                && !fb.finalized_unreachable.contains(&block)
                                 && matches!(
                                     fb.func.block(block).terminator,
                                     Terminator::Unreachable
@@ -11416,6 +11417,7 @@ impl<'ctx> MirLowering<'ctx> {
 
                         None => {
                             if !fb.diverged
+                                && !fb.finalized_unreachable.contains(&cur)
                                 && matches!(fb.func.block(cur).terminator, Terminator::Unreachable)
                             {
                                 fb.set_terminator(
@@ -11429,6 +11431,7 @@ impl<'ctx> MirLowering<'ctx> {
                 } else {
                     let cur = self.lower_stmt(&mut fb, body, entry);
                     if !fb.diverged
+                        && !fb.finalized_unreachable.contains(&cur)
                         && matches!(fb.func.block(cur).terminator, Terminator::Unreachable)
                     {
                         fb.set_terminator(
@@ -11442,7 +11445,9 @@ impl<'ctx> MirLowering<'ctx> {
 
             _ => {
                 let cur = self.lower_stmt(&mut fb, body, entry);
-                if !fb.diverged && matches!(fb.func.block(cur).terminator, Terminator::Unreachable)
+                if !fb.diverged
+                    && !fb.finalized_unreachable.contains(&cur)
+                    && matches!(fb.func.block(cur).terminator, Terminator::Unreachable)
                 {
                     fb.set_terminator(
                         cur,

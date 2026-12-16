@@ -1,0 +1,14 @@
+fn pick(fail: bool) Result[i32, i32] {
+  if (fail)
+    return Result.Err(-1);
+
+  Result.Ok(7)
+}
+
+fn main() {
+  const value = pick(false).unwrap_or_else(|_error| {
+    @panic("unreachable");
+  });
+
+  @println("{}", value);
+}
