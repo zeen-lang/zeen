@@ -2060,15 +2060,15 @@ pub fn struct_init_complete(
 }
 
 pub fn repair_for_completion(text: &str, offset: usize) -> Option<String> {
-    repair_impl(text, offset, 0, false)
+    repair_impl(text, offset, 0, false, false)
 }
 
 pub fn repair_for_completion_closed(text: &str, offset: usize) -> Option<String> {
-    repair_impl(text, offset, 1, false)
+    repair_impl(text, offset, 1, false, false)
 }
 
 pub fn repair_for_completion_nested(text: &str, offset: usize, extra: usize) -> Option<String> {
-    repair_impl(text, offset, extra.min(3), false)
+    repair_impl(text, offset, extra.min(3), false, false)
 }
 
 pub fn repair_for_completion_semi(
@@ -2077,16 +2077,40 @@ pub fn repair_for_completion_semi(
     extra: usize,
     semi: bool,
 ) -> Option<String> {
-    repair_impl(text, offset, extra.min(3), semi)
+    repair_impl(text, offset, extra.min(3), semi, false)
 }
 
-fn repair_impl(text: &str, offset: usize, extra_closes: usize, semi: bool) -> Option<String> {
+pub fn repair_for_completion_typed(
+    text: &str,
+    offset: usize,
+    extra: usize,
+    semi: bool,
+) -> Option<String> {
+    repair_impl(text, offset, extra.min(3), semi, true)
+}
+
+fn repair_impl(
+    text: &str,
+    offset: usize,
+    extra_closes: usize,
+    semi: bool,
+    allow_prefix: bool,
+) -> Option<String> {
     let offset = offset.min(text.len());
     let bytes = text.as_bytes();
+    let mut prefix_start = offset;
 
-    if offset == 0 || bytes.get(offset - 1) != Some(&b'.') {
+    if allow_prefix {
+        while prefix_start > 0 && is_ident_byte(bytes[prefix_start - 1]) {
+            prefix_start -= 1;
+        }
+    }
+
+    if prefix_start == 0 || bytes[prefix_start - 1] != b'.' {
         return None;
     }
+
+    let dot = prefix_start - 1;
 
     if offset < bytes.len() {
         let next = bytes[offset];
@@ -2096,7 +2120,7 @@ fn repair_impl(text: &str, offset: usize, extra_closes: usize, semi: bool) -> Op
         }
     }
 
-    if offset >= 2 && bytes[offset - 2].is_ascii_digit() {
+    if dot >= 1 && bytes[dot - 1].is_ascii_digit() {
         return None;
     }
 
@@ -2104,7 +2128,7 @@ fn repair_impl(text: &str, offset: usize, extra_closes: usize, semi: bool) -> Op
 
     if in_field {
         let mut repaired = String::with_capacity(text.len() + 24);
-        repaired.push_str(&text[..offset]);
+        repaired.push_str(&text[..prefix_start]);
         repaired.push_str("__zeen_complete = 0");
 
         if extra_closes > 0 {
@@ -2150,7 +2174,7 @@ fn repair_impl(text: &str, offset: usize, extra_closes: usize, semi: bool) -> Op
     }
 
     let mut repaired = String::with_capacity(text.len() + 1);
-    repaired.push_str(&text[..offset - 1]);
+    repaired.push_str(&text[..dot]);
 
     let mut rest = offset;
 
@@ -4613,6 +4637,98 @@ mod tests {
         assert_eq!(details.description.as_deref(), Some("lib"));
         assert_eq!(item.insert_text.as_deref(), Some("c_open"));
         assert_eq!(item.filter_text.as_deref(), Some("c_open"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn complete_call_after_dot(text: &str, offset: usize) -> Vec<CompletionItem> {
+        let trigger = call_dot_before(text, offset).expect("call dot trigger");
+        let uri: tower_lsp_server::ls_types::Uri =
+            "file:///tmp/zeen-lsp-core-result.zn".parse().unwrap();
+        let document = crate::diagnostics::check(&uri, text, &[]);
+        let items = call_complete(text, &document.analysis, trigger, ResolvePaths::default());
+
+        if !items.is_empty() {
+            return items;
+        }
+
+        let repaired = if offset > trigger.dot + 1 {
+            repair_for_completion_typed(text, offset, 0, false)
+        } else {
+            repair_for_completion(text, offset)
+        }
+        .expect("repair after dot");
+        let output = crate::diagnostics::check_completion(&uri, &repaired, &[]);
+        call_complete(text, &output.analysis, trigger, ResolvePaths::default())
+    }
+
+    #[test]
+    fn core_result_call_dot_completes_methods() {
+        let head = "use std.string;\n\nfn foo() Result[i32, String] {\n  Result.Ok(123)\n}\n\nfn main() {\n";
+        let samples = [
+            format!("{head}  foo().\n}}\n"),
+            format!("{head}  const _ = foo().\n}}\n"),
+        ];
+
+        for text in samples {
+            let offset = text.find("foo().").unwrap() + "foo().".len();
+            let items = complete_call_after_dot(&text, offset);
+            let names = labels(&items);
+
+            assert!(names.contains(&"unwrap(...)"), "{names:?}");
+            assert!(names.contains(&"unwrap_or_else(...)"), "{names:?}");
+            assert!(names.contains(&"is_ok()"), "{names:?}");
+            assert!(!names.contains(&"Ok"), "{names:?}");
+        }
+    }
+
+    #[test]
+    fn core_result_call_dot_filters_typed_prefix() {
+        let head = "use std.string;\n\nfn foo() Result[i32, String] {\n  Result.Ok(123)\n}\n\nfn main() {\n";
+        let samples = [
+            format!("{head}  const _ = foo().unw\n}}\n"),
+            format!("{head}  const _ = foo().unw;\n}}\n"),
+        ];
+
+        for text in samples {
+            let offset = text.find("foo().unw").unwrap() + "foo().unw".len();
+            let items = complete_call_after_dot(&text, offset);
+            let names = labels(&items);
+
+            assert_eq!(
+                names,
+                vec![
+                    "unwrap(...)",
+                    "unwrap_err(...)",
+                    "unwrap_or(...)",
+                    "unwrap_or_else(...)"
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn ordinary_call_dot_completes_methods_with_typed_prefix() {
+        let dir = import_project("call-dot");
+        std::fs::write(
+            dir.join("lib.zn"),
+            "pub struct Widget {\n    pub value: i32,\n}\n\nimplement Widget {\n    pub fn render(*const self) i32 {\n        return self.value;\n    }\n}\n\npub fn make() Widget {\n    return Widget { .value = 3 };\n}\n",
+        )
+        .unwrap();
+
+        let text = "use lib;\n\nfn main() {\n  const _ = make().ren\n}\n";
+        let main = dir.join("main.zn");
+        std::fs::write(&main, text).unwrap();
+        let uri: tower_lsp_server::ls_types::Uri =
+            format!("file://{}", main.display()).parse().unwrap();
+        let offset = text.find("make().ren").unwrap() + "make().ren".len();
+        let trigger = call_dot_before(text, offset).expect("call dot trigger");
+        let repaired =
+            repair_for_completion_typed(text, offset, 0, false).expect("repair after dot");
+        let output = crate::diagnostics::check_completion(&uri, &repaired, &[]);
+        let items = call_complete(text, &output.analysis, trigger, ResolvePaths::default());
+
+        assert_eq!(labels(&items), vec!["render()"]);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

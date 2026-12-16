@@ -1386,6 +1386,10 @@ impl<'ctx> Walker<'ctx> {
                 self.analysis.type_defs.insert(name, decl.def_id);
                 self.analysis.type_kinds.insert(decl.def_id, TypeKind::Enum);
                 self.collect_enum_variants(decl.def_id, enumeration);
+
+                for method in &enumeration.methods {
+                    self.collect_method(decl.def_id, method, false);
+                }
             }
 
             HirDeclKind::Struct(strukt) => {
@@ -1394,11 +1398,47 @@ impl<'ctx> Walker<'ctx> {
                 self.analysis
                     .type_kinds
                     .insert(decl.def_id, TypeKind::Struct);
+
+                for field in &strukt.fields {
+                    self.analysis.member_owner.insert(field.def_id, decl.def_id);
+
+                    self.analysis
+                        .members
+                        .entry(decl.def_id)
+                        .or_default()
+                        .push(Member {
+                            name: self.interner.resolve(&field.name).to_string(),
+                            kind: MemberKind::Field,
+                            def: field.def_id,
+                            signature: None,
+                            is_static: false,
+                            is_pub: field.is_pub,
+                            is_interface: false,
+                            arity: None,
+                        });
+                }
+
+                for method in &strukt.methods {
+                    self.collect_method(decl.def_id, method, false);
+                }
             }
 
             HirDeclKind::Implement(implement) => {
                 if let (Some(interface), Some(object)) = (implement.interface, implement.object) {
                     self.analysis.implements.push((interface, object));
+                }
+
+                if let Some(owner) = implement.object {
+                    let is_builtin = matches!(
+                        self.resolution.defs.get(&owner).map(|info| &info.kind),
+                        Some(DefKind::Builtin(_) | DefKind::BuiltinShape(_))
+                    );
+
+                    if !is_builtin {
+                        for method in &implement.methods {
+                            self.collect_method(owner, method, true);
+                        }
+                    }
                 }
             }
 

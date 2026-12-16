@@ -429,6 +429,11 @@ impl Backend {
             analysis: crate::analysis::Analysis::default(),
         };
         let mut seen = String::new();
+        let typed = match branch {
+            CompletionBranch::Dot(dot) => offset > dot + 1,
+            CompletionBranch::Call(trigger) => offset > trigger.dot + 1,
+            _ => false,
+        };
 
         for extra in 0..=3 {
             for semi in [false, true] {
@@ -444,8 +449,20 @@ impl Backend {
                             None
                         }
                     }
-                    _ if extra == 0 && !semi => completion::repair_for_completion(text, offset),
-                    _ => completion::repair_for_completion_semi(text, offset, extra, semi),
+                    _ if extra == 0 && !semi => {
+                        if typed {
+                            completion::repair_for_completion_typed(text, offset, 0, false)
+                        } else {
+                            completion::repair_for_completion(text, offset)
+                        }
+                    }
+                    _ => {
+                        if typed {
+                            completion::repair_for_completion_typed(text, offset, extra, semi)
+                        } else {
+                            completion::repair_for_completion_semi(text, offset, extra, semi)
+                        }
+                    }
                 };
 
                 if let Some(next) = candidate
