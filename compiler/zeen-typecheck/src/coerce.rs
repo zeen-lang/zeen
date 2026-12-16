@@ -284,38 +284,85 @@ pub fn type_contains_error(interner: &TypeInterner, ty: TypeId) -> bool {
 }
 
 fn nested_literal_pins(interner: &TypeInterner, from: TypeId, to: TypeId) -> bool {
-    match (interner.get(from), interner.get(to)) {
-        (Type::IntLiteral, Type::Builtin(b)) => builtin_is_integer(*b),
-        (Type::FloatLiteral, Type::Builtin(b)) => builtin_is_float(*b),
-        (Type::Pointer { inner: fi, .. }, Type::Pointer { inner: ti, .. })
-        | (Type::ManyPointer { inner: fi, .. }, Type::ManyPointer { inner: ti, .. }) => {
-            nested_literal_pins(interner, *fi, *ti)
+    fn walk(interner: &TypeInterner, from: TypeId, to: TypeId) -> (bool, bool) {
+        if from == to {
+            return (true, false);
         }
-        (Type::Slice { element: fi, .. }, Type::Slice { element: ti, .. })
-        | (Type::Array { element: fi, .. }, Type::Array { element: ti, .. }) => {
-            nested_literal_pins(interner, *fi, *ti)
+
+        match (interner.get(from), interner.get(to)) {
+            (Type::IntLiteral, Type::Builtin(b)) if builtin_is_integer(*b) => (true, true),
+            (Type::FloatLiteral, Type::Builtin(b)) if builtin_is_float(*b) => (true, true),
+            (
+                Type::Pointer {
+                    inner: fi,
+                    is_const: fc,
+                },
+                Type::Pointer {
+                    inner: ti,
+                    is_const: tc,
+                },
+            )
+            | (
+                Type::ManyPointer {
+                    inner: fi,
+                    is_const: fc,
+                },
+                Type::ManyPointer {
+                    inner: ti,
+                    is_const: tc,
+                },
+            ) if !*fc || *tc => walk(interner, *fi, *ti),
+            (
+                Type::Slice {
+                    element: fi,
+                    is_const: fc,
+                },
+                Type::Slice {
+                    element: ti,
+                    is_const: tc,
+                },
+            ) if !*fc || *tc => walk(interner, *fi, *ti),
+            (
+                Type::Array {
+                    element: fi,
+                    len: fl,
+                },
+                Type::Array {
+                    element: ti,
+                    len: tl,
+                },
+            ) if fl == tl => walk(interner, *fi, *ti),
+            (
+                Type::Struct {
+                    def_id: fd,
+                    generic_args: fa,
+                },
+                Type::Struct {
+                    def_id: td,
+                    generic_args: ta,
+                },
+            ) if fd == td && fa.len() == ta.len() && !fa.is_empty() => {
+                let mut pinned = false;
+
+                for (f, t) in fa.iter().zip(ta) {
+                    let (compatible, pin) = walk(interner, *f, *t);
+
+                    if !compatible {
+                        return (false, false);
+                    }
+
+                    pinned |= pin;
+                }
+
+                (true, pinned)
+            }
+            _ => (false, false),
         }
-        (
-            Type::Struct {
-                def_id: fd,
-                generic_args: fa,
-                ..
-            },
-            Type::Struct {
-                def_id: td,
-                generic_args: ta,
-                ..
-            },
-        ) => {
-            fd == td
-                && fa.len() == ta.len()
-                && fa
-                    .iter()
-                    .zip(ta)
-                    .all(|(f, t)| nested_literal_pins(interner, *f, *t))
-        }
-        _ => false,
     }
+
+    let (compatible, pinned) = walk(interner, from, to);
+
+    compatible && pinned
 }
 
 pub fn is_coercible(interner: &mut TypeInterner, from: TypeId, to: TypeId) -> bool {
@@ -533,6 +580,66 @@ mod tests {
             coerce(&mut it, Type::FloatLiteral, builtin(BuiltinType::i32)),
             CoerceResult::Fail
         );
+    }
+
+    #[test]
+    fn nested_literal_pins_through_pointer() {
+        let mut it = TypeInterner::new();
+        let literal = it.intern(Type::IntLiteral);
+        let i64_ty = it.intern(builtin(BuiltinType::i64));
+
+        let from = it.intern(Type::Pointer {
+            inner: literal,
+            is_const: false,
+        });
+        let to = it.intern(Type::Pointer {
+            inner: i64_ty,
+            is_const: false,
+        });
+
+        assert_eq!(try_coerce(&mut it, from, to), CoerceResult::PinLiteral);
+    }
+
+    #[test]
+    fn nested_literal_pins_reject_const_struct_pointer() {
+        let mut it = TypeInterner::new();
+        let def = zeen_resolve::DefId(1);
+        let inner = it.intern(Type::Struct {
+            def_id: def,
+            generic_args: Vec::new(),
+        });
+
+        let from = it.intern(Type::Pointer {
+            inner,
+            is_const: true,
+        });
+        let to = it.intern(Type::Pointer {
+            inner,
+            is_const: false,
+        });
+
+        assert_eq!(try_coerce(&mut it, from, to), CoerceResult::RemoveConst);
+    }
+
+    #[test]
+    fn nested_literal_pins_add_const_to_struct_pointer() {
+        let mut it = TypeInterner::new();
+        let def = zeen_resolve::DefId(1);
+        let inner = it.intern(Type::Struct {
+            def_id: def,
+            generic_args: Vec::new(),
+        });
+
+        let from = it.intern(Type::Pointer {
+            inner,
+            is_const: false,
+        });
+        let to = it.intern(Type::Pointer {
+            inner,
+            is_const: true,
+        });
+
+        assert_eq!(try_coerce(&mut it, from, to), CoerceResult::AddConst);
     }
 
     #[test]

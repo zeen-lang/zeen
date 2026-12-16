@@ -15990,6 +15990,48 @@ mod tests {
     }
 
     #[test]
+    fn addr_of_const_struct_binding_does_not_coerce_to_mutable() {
+        let result = typecheck(
+            r#"
+            struct Buf {
+              value: i32,
+            }
+
+            fn main() {
+              const buf = Buf { .value = 0 };
+              let ptr: *Buf = &buf;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_err(),
+            "`&` on a const struct binding should not coerce to a mutable pointer"
+        );
+    }
+
+    #[test]
+    fn addr_of_const_qualifier_on_struct_does_not_coerce_to_mutable() {
+        let result = typecheck(
+            r#"
+            struct Buf {
+              value: i32,
+            }
+
+            fn main() {
+              let buf = Buf { .value = 0 };
+              let ptr: *Buf = &const buf;
+            }
+            "#,
+        );
+
+        assert!(
+            result.is_err(),
+            "`&const` on a struct should not coerce to a mutable pointer"
+        );
+    }
+
+    #[test]
     fn addr_of_const_qualifier_rejects_assignment() {
         let errors = typecheck(
             r#"
