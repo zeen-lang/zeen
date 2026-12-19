@@ -312,6 +312,70 @@ fn keeps_blocks_in_switch_arms() {
 }
 
 #[test]
+fn escapes_char_literals_in_patterns() {
+    let source = concat!(
+        "fn f(c: char) i32 {\n",
+        "  switch (c) {\n",
+        "    '\\\\' => 1,\n",
+        "    '\\'' => 2,\n",
+        "    '\\n' => 3,\n",
+        "    '\\0' => 4,\n",
+        "    '\\x07' => 5,\n",
+        "    '\\u{7f}' => 6,\n",
+        "    'λ' => 7,\n",
+        "    'a'..='z' => 8,\n",
+        "    _ => 0,\n",
+        "  }\n",
+        "}\n",
+    );
+    let expected = concat!(
+        "fn f(c: char) i32 {\n",
+        "  switch (c) {\n",
+        "    '\\\\' => 1,\n",
+        "    '\\'' => 2,\n",
+        "    '\\n' => 3,\n",
+        "    '\\0' => 4,\n",
+        "    '\\a' => 5,\n",
+        "    '\\u{7f}' => 6,\n",
+        "    'λ' => 7,\n",
+        "    'a'..='z' => 8,\n",
+        "    _ => 0,\n",
+        "  }\n",
+        "}\n",
+    );
+
+    check(source, expected);
+}
+
+#[test]
+fn escapes_byte_char_literals_in_patterns() {
+    let source = concat!(
+        "fn f(c: u8) i32 {\n",
+        "  switch (c) {\n",
+        "    b'\\\\' => 1,\n",
+        "    b'\\x80' => 2,\n",
+        "    b'\\n' => 3,\n",
+        "    b'\\'' => 4,\n",
+        "    _ => 0,\n",
+        "  }\n",
+        "}\n",
+    );
+    let expected = concat!(
+        "fn f(c: u8) i32 {\n",
+        "  switch (c) {\n",
+        "    b'\\\\' => 1,\n",
+        "    b'\\x80' => 2,\n",
+        "    b'\\n' => 3,\n",
+        "    b'\\'' => 4,\n",
+        "    _ => 0,\n",
+        "  }\n",
+        "}\n",
+    );
+
+    check(source, expected);
+}
+
+#[test]
 fn keeps_switch_string_patterns_quoted() {
     check(
         "fn f(x: String) i32 {\n  switch (x) {\n    \"int\" => 1,\n    _ => 0,\n  }\n}\n",

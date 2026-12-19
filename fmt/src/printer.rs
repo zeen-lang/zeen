@@ -2232,8 +2232,8 @@ impl<'a> Printer<'a> {
 
                 text
             }
-            Literal::Char(value) => format!("'{value}'"),
-            Literal::ByteChar(value) => format!("'{value}'"),
+            Literal::Char(value) => char_literal(*value, false),
+            Literal::ByteChar(value) => char_literal(*value, true),
             Literal::Bool(value) => (if *value { "true" } else { "false" }).to_string(),
             Literal::String(value) => format!("{:?}", self.name(*value)),
             Literal::Null => "nullptr".to_string(),
@@ -2251,6 +2251,31 @@ impl<'a> Printer<'a> {
             None => variant.span,
         }
     }
+}
+
+fn char_literal(value: char, byte: bool) -> String {
+    let code = value as u32;
+
+    let body = match value {
+        '\0' => "\\0".to_string(),
+        '\x07' => "\\a".to_string(),
+        '\x08' => "\\b".to_string(),
+        '\x1b' => "\\e".to_string(),
+        '\x0c' => "\\f".to_string(),
+        '\n' => "\\n".to_string(),
+        '\r' => "\\r".to_string(),
+        '\t' => "\\t".to_string(),
+        '\x0b' => "\\v".to_string(),
+        '\\' => "\\\\".to_string(),
+        '\'' => "\\'".to_string(),
+        _ if byte && code > 0x7e => format!("\\x{code:02x}"),
+        _ if value.is_control() => format!("\\u{{{code:x}}}"),
+        _ => value.to_string(),
+    };
+
+    let prefix = if byte { "b" } else { "" };
+
+    format!("{prefix}'{body}'")
 }
 
 fn line_gap(previous: usize, line: usize) -> usize {
