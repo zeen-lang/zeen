@@ -312,6 +312,44 @@ fn keeps_blocks_in_switch_arms() {
 }
 
 #[test]
+fn keeps_switch_string_patterns_quoted() {
+    check(
+        "fn f(x: String) i32 {\n  switch (x) {\n    \"int\" => 1,\n    _ => 0,\n  }\n}\n",
+        "fn f(x: String) i32 {\n  switch (x) {\n    \"int\" => 1,\n    _ => 0,\n  }\n}\n",
+    );
+}
+
+#[test]
+fn keeps_comments_in_switch_arms() {
+    check(
+        concat!(
+            "fn f(x: i32) i32 {\n",
+            "    switch (x) {\n",
+            "        // 123123\n\n",
+            "        // 123\n\n",
+            "        // int => Option.Some(Self.Int),\n",
+            "        1 => 2,\n",
+            "        // trailing\n",
+            "        _ => 0,\n",
+            "    }\n",
+            "}\n",
+        ),
+        concat!(
+            "fn f(x: i32) i32 {\n",
+            "  switch (x) {\n",
+            "    // 123123\n\n",
+            "    // 123\n\n",
+            "    // int => Option.Some(Self.Int),\n",
+            "    1 => 2,\n",
+            "    // trailing\n",
+            "    _ => 0,\n",
+            "  }\n",
+            "}\n",
+        ),
+    );
+}
+
+#[test]
 fn keeps_generics_before_interface_name() {
     check(
         "pub interface[Rhs] Add {\n  pub fn add(*const self, rhs: Rhs) Self;\n}\n",

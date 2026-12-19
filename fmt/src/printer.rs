@@ -1517,14 +1517,24 @@ impl<'a> Printer<'a> {
             } => self.if_expression(condition, then_block, *else_block),
 
             ExpressionKind::Switch { object, arms } => {
-                if arms.is_empty() {
-                    return concat([text("switch "), self.condition(object), text(" {}")]);
-                }
-
                 let mut items = Vec::new();
+                let mut previous_end: Option<usize> = None;
 
                 for arm in arms.iter() {
-                    items.push(self.arm(arm));
+                    let offset = arm.body.span.offset();
+                    let leading = self.comments.take_before(offset);
+                    let line = leading
+                        .first()
+                        .map_or_else(|| self.comments.line_of(offset), |comment| comment.line);
+                    let blank = self.blank_lines(previous_end, line);
+                    let doc = self.arm(arm);
+                    let doc = self.with_trailing(arm.body.span, doc);
+
+                    items.push(Item {
+                        blank,
+                        doc: concat([self.comments_after(leading, offset), doc]),
+                    });
+                    previous_end = Some(self.span_end_line(arm.body.span));
                 }
 
                 let leftover = self
@@ -1532,16 +1542,19 @@ impl<'a> Printer<'a> {
                     .take_before(expression.span.offset() + expression.span.len());
 
                 if !leftover.is_empty() {
-                    items.push(self.comments_joined(leftover));
+                    let line = leftover[0].line;
+                    let blank = self.blank_lines(previous_end, line);
+                    items.push(Item {
+                        blank,
+                        doc: self.comments_joined(leftover),
+                    });
                 }
 
                 concat([
                     text("switch "),
                     self.condition(object),
-                    text(" {"),
-                    nest(concat([hardline(), join(items, hardline())])),
-                    hardline(),
-                    text("}"),
+                    text(" "),
+                    self.body(items),
                 ])
             }
 
@@ -2222,7 +2235,7 @@ impl<'a> Printer<'a> {
             Literal::Char(value) => format!("'{value}'"),
             Literal::ByteChar(value) => format!("'{value}'"),
             Literal::Bool(value) => (if *value { "true" } else { "false" }).to_string(),
-            Literal::String(value) => self.name(*value),
+            Literal::String(value) => format!("{:?}", self.name(*value)),
             Literal::Null => "nullptr".to_string(),
         }
     }
